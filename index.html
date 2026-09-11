@@ -1,0 +1,1083 @@
+<!--
+======================================================================
+SOURBOI — PWA v2
+Neu gegenüber v1: laufender Fütterrhythmus (Raum/Kühlschrank), Verwerfen-
+Block, Vor-/Rückwärts-Zeitplan mit Arbeitszeitfenstern und Optimal-Suche,
+Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
+(Brot, Verwerfen-Rezepte, Pizza-Brücke), eigener Schimmel-Sicherheitshinweis.
+======================================================================
+-->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SourBoi</title>
+<meta name="theme-color" content="#D97706">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --flour-white: #FAF6EE;
+    --sour-amber: #D97706;
+    --crust-brown: #3B1E08;
+    --bubble-mint: #14B8A6;
+    --charcoal-black: #18181B;
+    --warn-red: #B91C1C;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--flour-white);
+    color: var(--crust-brown);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 30px 15px 60px;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app-frame {
+    width: 100%;
+    max-width: 420px;
+    background-color: var(--flour-white);
+    border: 4px solid var(--crust-brown);
+    border-radius: 32px;
+    padding: 24px 20px;
+    box-shadow: 8px 8px 0px var(--crust-brown);
+    position: relative;
+  }
+  .app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    gap: 10px;
+  }
+  .brand-logo {
+    font-family: 'Permanent Marker', cursive;
+    font-size: 2.2rem;
+    color: var(--sour-amber);
+    transform: rotate(-1.5deg);
+    display: inline-block;
+    text-shadow: 2.5px 2.5px 0px var(--crust-brown), -1px -1px 0px var(--crust-brown), 1px -1px 0px var(--crust-brown), 0 0 12px var(--bubble-mint);
+  }
+  .starter-badge {
+    background: var(--bubble-mint);
+    border: 2px solid var(--crust-brown);
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    box-shadow: 2px 2px 0px var(--crust-brown);
+    color: var(--crust-brown);
+    white-space: nowrap;
+  }
+  .nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    border-bottom: 3px solid var(--crust-brown);
+    margin-bottom: 20px;
+  }
+  .tab-item {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    padding: 8px 4px;
+    border: 2px solid transparent;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+    color: var(--crust-brown);
+    background: transparent;
+    text-align: center;
+  }
+  .tab-item.active {
+    background: var(--sour-amber);
+    color: #FFFFFF;
+    border: 2px solid var(--crust-brown);
+    border-bottom: none;
+    box-shadow: 2px -2px 0px var(--crust-brown);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: #FFFFFF;
+    border: 3px solid var(--crust-brown);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 5px 5px 0px var(--crust-brown);
+    margin-bottom: 18px;
+    position: relative;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--sour-amber), var(--bubble-mint));
+    border-radius: 8px 8px 0 0;
+  }
+  .card.compact { padding: 14px; }
+  .card-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-subtitle {
+    font-size: 0.83rem;
+    color: #6b5a45;
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+
+  .tracker-box {
+    background: #FFF9F2;
+    border: 2px dashed var(--sour-amber);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  .tracker-status { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; color: #666; margin-bottom: 4px; }
+  .tracker-time { font-family: 'Space Grotesk', sans-serif; font-size: 1.9rem; font-weight: 700; color: var(--sour-amber); line-height: 1; margin-bottom: 6px; }
+  .tracker-pill { font-size: 0.75rem; font-weight: 700; background: var(--crust-brown); color: var(--bubble-mint); display: inline-block; padding: 3px 10px; border-radius: 12px; }
+  .tracker-pill.warn { color: #FFD9D9; }
+  .tracker-sub { font-size: 0.75rem; color: #8a7455; margin-top: 8px; }
+
+  .segmented { display: flex; gap: 6px; margin-bottom: 14px; }
+  .seg-btn {
+    flex: 1;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 8px 6px;
+    border: 2px solid var(--crust-brown);
+    border-radius: 8px;
+    background: var(--flour-white);
+    color: var(--crust-brown);
+    cursor: pointer;
+    text-align: center;
+  }
+  .seg-btn.active { background: var(--sour-amber); color: #fff; box-shadow: 2px 2px 0px var(--crust-brown); }
+
+  .ratio-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .ratio-btn {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 8px 12px;
+    border: 2px solid var(--crust-brown);
+    border-radius: 8px;
+    background: var(--flour-white);
+    color: var(--crust-brown);
+    cursor: pointer;
+    flex: 1;
+  }
+  .ratio-btn.active { background: var(--bubble-mint); box-shadow: 2px 2px 0px var(--crust-brown); }
+  .ratio-grams { font-size: 0.78rem; color: #6b5a45; margin-bottom: 14px; text-align: center; }
+
+  .btn-main {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    width: 100%;
+    background: var(--sour-amber);
+    color: #FFFFFF;
+    border: 3px solid var(--crust-brown);
+    border-radius: 8px;
+    padding: 11px;
+    cursor: pointer;
+    box-shadow: 4px 4px 0px var(--crust-brown);
+  }
+  .btn-main:hover { background: var(--bubble-mint); color: var(--crust-brown); }
+  .btn-main:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0px var(--crust-brown); }
+  .btn-secondary {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    width: 100%;
+    background: var(--flour-white);
+    color: var(--crust-brown);
+    border: 2px solid var(--crust-brown);
+    border-radius: 8px;
+    padding: 9px;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  .btn-small {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    background: var(--flour-white);
+    color: var(--crust-brown);
+    border: 2px solid var(--crust-brown);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+
+  .history-list { margin-top: 12px; font-size: 0.8rem; }
+  .history-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee2cf; }
+  .history-item:last-child { border-bottom: none; }
+
+  .day-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eee2cf; align-items: flex-start; }
+  .day-item:last-child { border-bottom: none; }
+  .day-checkbox { width: 24px; height: 24px; flex-shrink: 0; border: 2px solid var(--crust-brown); border-radius: 6px; cursor: pointer; accent-color: var(--sour-amber); margin-top: 2px; }
+  .day-content.done .day-title { text-decoration: line-through; color: #9a8a72; }
+  .day-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.95rem; margin-bottom: 3px; }
+  .day-text { font-size: 0.85rem; line-height: 1.45; color: #4a3620; margin-bottom: 4px; }
+  .day-sinn { font-size: 0.78rem; line-height: 1.4; color: #6b5a45; font-style: italic; margin-bottom: 4px; }
+  .day-tip { font-size: 0.76rem; line-height: 1.4; color: var(--warn-red); background: #FDEEEE; border-left: 3px solid var(--warn-red); padding: 6px 8px; border-radius: 4px; margin-top: 4px; }
+
+  .warn-card {
+    background: #FDEEEE;
+    border: 3px solid var(--warn-red);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .warn-card .card-title { color: var(--warn-red); margin-bottom: 8px; }
+  .warn-card p { font-size: 0.85rem; line-height: 1.5; color: #5a1a1a; margin-bottom: 8px; }
+  .warn-card p:last-child { margin-bottom: 0; }
+
+  details.problem { background: #FFFFFF; border: 3px solid var(--crust-brown); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+  details.problem summary { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.92rem; padding: 14px 16px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.problem summary::-webkit-details-marker { display: none; }
+  details.problem summary::after { content: '+'; font-size: 1.3rem; color: var(--sour-amber); }
+  details.problem[open] summary::after { content: '\2212'; }
+  details.problem .problem-body { padding: 0 16px 16px; font-size: 0.85rem; line-height: 1.5; color: #4a3620; }
+  details.problem .problem-body strong { color: var(--crust-brown); }
+
+  .input-group { margin-bottom: 12px; }
+  .input-group label { display: block; font-size: 0.78rem; font-weight: 700; font-family: 'Space Grotesk', sans-serif; margin-bottom: 4px; }
+  .input-group input {
+    width: 100%; padding: 10px; border: 2px solid var(--crust-brown); border-radius: 8px;
+    font-size: 0.95rem; font-family: system-ui, sans-serif; background: #fff;
+  }
+  .input-row { display: flex; gap: 8px; }
+  .input-row .input-group { flex: 1; }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .stat-box { background: var(--flour-white); border: 2px solid var(--crust-brown); border-radius: 8px; padding: 10px; font-size: 0.8rem; }
+  .stat-box strong { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 1.02rem; color: var(--crust-brown); margin-top: 2px; }
+
+  .ingredient-list { margin-top: 8px; }
+  .ingredient-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eee2cf; font-size: 0.85rem; }
+  .ingredient-row:last-child { border-bottom: none; }
+  .ingredient-row strong { font-family: 'Space Grotesk', sans-serif; }
+
+  .timeline-list { margin-top: 12px; }
+  .timeline-row { padding: 9px 0; border-bottom: 1px dashed #d8c7a8; }
+  .timeline-row:last-child { border-bottom: none; }
+  .timeline-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; }
+  .timeline-head .t-time { font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: var(--sour-amber); white-space: nowrap; }
+  .timeline-desc { font-size: 0.76rem; color: #6b5a45; line-height: 1.4; margin-top: 3px; }
+  .timeline-tip { font-size: 0.76rem; line-height: 1.4; color: var(--warn-red); background: #FDEEEE; border-left: 3px solid var(--warn-red); padding: 5px 7px; border-radius: 4px; margin-top: 4px; }
+
+  .fold-box { background: #FFF9F2; border: 2px dashed var(--bubble-mint); border-radius: 8px; padding: 12px; margin-top: 4px; }
+  .fold-count { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; }
+  .fold-timer { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.4rem; color: var(--bubble-mint); margin-bottom: 8px; }
+  .shortcut-link { display: inline-block; font-size: 0.72rem; color: var(--crust-brown); text-decoration: underline; margin-top: 6px; }
+  .shortcut-note { font-size: 0.7rem; color: #8a7455; margin-top: 3px; line-height: 1.4; }
+
+  .copy-row { display: flex; gap: 8px; margin-top: 14px; }
+  .copy-row .btn-secondary { margin-top: 0; }
+  .copy-confirm { font-size: 0.78rem; color: var(--bubble-mint); font-weight: 700; margin-top: 6px; display: none; }
+
+  .empty-hint { font-size: 0.85rem; line-height: 1.5; color: #4a3620; margin-bottom: 14px; }
+  .footer-note { font-size: 0.72rem; color: #9a8a72; text-align: center; margin-top: 10px; line-height: 1.4; }
+  .recipe-subpanel { display: none; }
+  .recipe-subpanel.active { display: block; }
+</style>
+</head>
+<body>
+
+<div class="app-frame">
+
+  <header class="app-header">
+    <h1 class="brand-logo">SourBoi</h1>
+    <span class="starter-badge" id="header-badge">🫧 kein Starter</span>
+  </header>
+
+  <nav class="nav-tabs">
+    <button class="tab-item active" data-tab="ansetzen">Ansetzen</button>
+    <button class="tab-item" data-tab="fuettern">Füttern</button>
+    <button class="tab-item" data-tab="problem">Problem?</button>
+    <button class="tab-item" data-tab="rezepte">Rezepte</button>
+  </nav>
+
+  <!-- ANSETZEN -->
+  <section class="tab-panel active" id="tab-ansetzen">
+    <div class="card">
+      <div class="card-title"><span>Starter ansetzen</span></div>
+      <p class="card-subtitle">Ungefähr 7 bis 14 Tage bis zum ersten Backen. Je nach Mehl und Raumtemperatur kann es länger dauern, das ist normal.</p>
+      <div id="day-list"></div>
+      <button class="btn-main" id="btn-mark-active">Starter ist aktiv</button>
+      <button class="btn-secondary" id="btn-reset-ansetzen">Ansetzen zurücksetzen</button>
+    </div>
+  </section>
+
+  <!-- FÜTTERN -->
+  <section class="tab-panel" id="tab-fuettern">
+    <div id="fuettern-empty" class="card" style="display:none;">
+      <div class="card-title"><span>Noch kein aktiver Starter</span></div>
+      <p class="empty-hint">Schließ zuerst den Ansetz-Prozess im Tab "Ansetzen" ab, dann taucht hier der Fütterungs-Tracker auf.</p>
+    </div>
+
+    <div id="fuettern-active">
+      <div class="card compact">
+        <div class="card-title"><span>Aufbewahrung</span></div>
+        <div class="segmented" id="storage-seg">
+          <button class="seg-btn" data-storage="raum">Raumtemperatur</button>
+          <button class="seg-btn" data-storage="kuehlschrank">Kühlschrank</button>
+        </div>
+        <div class="input-group" id="roomtemp-group">
+          <label for="input-roomtemp">Raumtemperatur (°C)</label>
+          <input type="number" id="input-roomtemp" value="22" min="15" max="32" step="1">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Starter Status</span>
+          <span id="stage-label" style="font-size: 0.82rem;"></span>
+        </div>
+        <div class="tracker-box">
+          <p class="tracker-status" id="tracker-status-label">Letzte Fütterung her</p>
+          <div class="tracker-time" id="elapsed-time">00:00:00</div>
+          <span class="tracker-pill" id="stage-pill">–</span>
+          <div class="tracker-sub" id="tracker-sub"></div>
+        </div>
+        <div class="ratio-row" id="ratio-row">
+          <button class="ratio-btn" data-ratio="1:1:1">1:1:1</button>
+          <button class="ratio-btn" data-ratio="1:2:2">1:2:2</button>
+          <button class="ratio-btn" data-ratio="1:5:5">1:5:5</button>
+        </div>
+        <div class="input-group">
+          <label for="input-starteramount">Anstellgut-Menge (g)</label>
+          <input type="number" id="input-starteramount" value="50" min="10" step="5">
+        </div>
+        <div class="ratio-grams" id="ratio-grams"></div>
+        <button class="btn-main" id="btn-feed-now">Jetzt gefüttert</button>
+        <div class="history-list" id="history-list"></div>
+      </div>
+
+      <div class="card compact">
+        <div class="card-title"><span>Verwerfen (Discard)</span></div>
+        <p class="card-subtitle" style="margin-bottom:6px;">Beim Füttern bleibt meist ein Teil vom alten Anstellgut übrig, den man nicht mit hochfüttert, sonst wird der Behälter jedes Mal größer. Das ist normal und kein Fehler.</p>
+        <p class="card-subtitle" style="margin-bottom:0;">Fütterst du seltener und mit größerem Verhältnis wie 1:5:5, fällt kaum Verwerfen an. Wirf es nicht einfach weg, im Tab Rezepte unter "Verwerfen" gibt's Pfannkuchen und Cracker dafür.</p>
+      </div>
+
+      <p class="footer-note">Die Statusanzeige ist ein Richtwert. Wie schnell dein Starter reift, hängt von Raumtemperatur, Mehltyp und Fütterungsverhältnis ab. Verlass dich am Ende auf Blick, Geruch und Schwimmtest, nicht nur auf die Uhr.</p>
+    </div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section class="tab-panel" id="tab-problem">
+    <div class="warn-card">
+      <div class="card-title">Sicherheitshinweis: Schimmel</div>
+      <p>Rosa, orange oder schwarze Flecken, oder ein pelziger, watteartiger Belag, sind kein Hooch mehr, sondern Schimmel. Anders als bei Hooch (klare bis leicht graue Flüssigkeit) siehst du hier Farbe und Struktur, die vorher nicht da waren.</p>
+      <p>In dem Fall: Starter komplett entsorgen, nicht die betroffene Stelle abschöpfen und weitermachen. Gefäß gründlich mit heißem Wasser reinigen, bevor du neu ansetzt.</p>
+      <p>Ich bin nicht sicher, ob sich jeder Grenzfall eindeutig von einer harmlosen Mehl- oder Mineralverfärbung unterscheiden lässt. Im Zweifel ist Wegwerfen die sichere Wahl, das kann ich dir über den Bildschirm nicht zuverlässig abnehmen.</p>
+    </div>
+
+    <details class="problem" open>
+      <summary>Flüssigkeit oben auf dem Starter (Hooch)</summary>
+      <div class="problem-body">
+        <strong>Ursache:</strong> Der Starter ist hungrig, die letzte Fütterung liegt zu lange zurück.<br><br>
+        <strong>Lösung:</strong> Flüssigkeit abgießen oder unterrühren, danach normal füttern. Passiert das öfter, Fütterungsintervall verkürzen oder Anteil an Vollkornmehl senken.
+      </div>
+    </details>
+    <details class="problem">
+      <summary>Starter geht nicht auf</summary>
+      <div class="problem-body">
+        <strong>Ursache:</strong> Zu kühler Standort, Starter noch zu jung, oder Fütterungsverhältnis zu mager.<br><br>
+        <strong>Lösung:</strong> Wärmerer Platz, 24 bis 26 Grad sind ideal. In den ersten zwei Wochen ist Geduld normal, auch wenn sich noch nicht viel tut.
+      </div>
+    </details>
+    <details class="problem">
+      <summary>Riecht nach Nagellackentferner</summary>
+      <div class="problem-body">
+        <strong>Ursache:</strong> Der Starter hungert, Hefen produzieren dabei Aceton-artige Aromen.<br><br>
+        <strong>Lösung:</strong> Sofort füttern. Danach das Fütterungsintervall verkürzen, bis der Geruch wieder mild und leicht säuerlich ist.
+      </div>
+    </details>
+    <details class="problem">
+      <summary>Brot geht beim Backen nicht auf</summary>
+      <div class="problem-body">
+        <strong>Ursache:</strong> Starter war beim Ansetzen des Teigs vermutlich noch nicht aktiv genug.<br><br>
+        <strong>Lösung:</strong> Schwimmtest vor dem Verwenden: ein Löffel Starter in ein Glas Wasser. Schwimmt er, ist er einsatzbereit. Geht er unter, noch warten oder nochmal füttern.
+      </div>
+    </details>
+    <details class="problem">
+      <summary>Brot schmeckt zu sauer oder zu mild</summary>
+      <div class="problem-body">
+        <strong>Steuerbar über:</strong> Fütterungsverhältnis, Temperatur und Reifezeit.<br><br>
+        Milder: Fütterung häufiger und wärmer, Teigführung kürzer.<br>
+        Saurer: Fütterung seltener und kühler, lange Stückgare im Kühlschrank über Nacht.
+      </div>
+    </details>
+  </section>
+
+  <!-- REZEPTE -->
+  <section class="tab-panel" id="tab-rezepte">
+    <div class="segmented" id="recipe-seg">
+      <button class="seg-btn active" data-recipetab="brot">Brot</button>
+      <button class="seg-btn" data-recipetab="verwerfen">Verwerfen</button>
+      <button class="seg-btn" data-recipetab="pizza">Pizza-Brücke</button>
+    </div>
+
+    <!-- BROT -->
+    <div class="recipe-subpanel active" id="recipe-brot">
+      <div class="card">
+        <div class="card-title"><span id="recipe-name">San Francisco Style</span><span class="starter-badge" id="ta-badge">TA 170</span></div>
+        <div class="segmented" id="preset-row">
+          <button class="seg-btn active" data-preset="sf">SF Style</button>
+          <button class="seg-btn" data-preset="alltag">Alltag</button>
+          <button class="seg-btn" data-preset="vollkorn">Vollkorn</button>
+        </div>
+        <div class="input-group">
+          <label for="input-weight">Zielgewicht Teig (g)</label>
+          <input type="number" id="input-weight" value="900" min="200" step="10">
+        </div>
+        <div class="stats-grid" id="recipe-stats"></div>
+      </div>
+
+      <div class="card compact">
+        <div class="card-title"><span>Arbeitszeitfenster</span></div>
+        <p class="card-subtitle" style="margin-bottom:10px;">Zeiten, in denen du normalerweise Zeit für Kneten, Falten oder Formen hast. Wird für den Optimal-Knopf unten genutzt.</p>
+        <div class="input-row">
+          <div class="input-group"><label for="win1-start">Fenster 1 von</label><input type="time" id="win1-start"></div>
+          <div class="input-group"><label for="win1-end">bis</label><input type="time" id="win1-end"></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="win2-start">Fenster 2 von</label><input type="time" id="win2-start"></div>
+          <div class="input-group"><label for="win2-end">bis</label><input type="time" id="win2-end"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Zeitplan</span></div>
+        <p class="card-subtitle">Zeiten sind Richtwerte, angepasst an deine Raumtemperatur aus dem Füttern-Tab. Auf 5 Minuten gerundet, mit Wochentag.</p>
+        <div class="segmented" id="mode-seg">
+          <button class="seg-btn active" data-mode="rueckwaerts">Fertig um</button>
+          <button class="seg-btn" data-mode="vorwaerts">Gefüttert um</button>
+        </div>
+        <div class="input-group">
+          <label for="input-bake-time" id="bake-time-label">Brot fertig gebacken um</label>
+          <input type="datetime-local" id="input-bake-time">
+        </div>
+        <button class="btn-main" id="btn-calc-timeline">Zeitplan berechnen</button>
+        <button class="btn-secondary" id="btn-optimal" style="display:block;">Nächsten optimalen Termin finden</button>
+        <div class="timeline-list" id="timeline-list"></div>
+        <div class="copy-row" id="copy-row" style="display:none;">
+          <button class="btn-secondary" id="btn-copy-timeline">Zeitplan kopieren</button>
+        </div>
+        <div class="copy-confirm" id="copy-confirm">In die Zwischenablage kopiert.</div>
+      </div>
+    </div>
+
+    <!-- VERWERFEN -->
+    <div class="recipe-subpanel" id="recipe-verwerfen">
+      <div class="card">
+        <div class="card-title"><span id="discard-name">Sourdough Pancakes</span></div>
+        <div class="segmented" id="discard-preset-row">
+          <button class="seg-btn active" data-discard="pancakes">Pfannkuchen</button>
+          <button class="seg-btn" data-discard="cracker">Cracker</button>
+        </div>
+        <div class="input-group">
+          <label for="input-discard-amount">Menge Verwerfen (g)</label>
+          <input type="number" id="input-discard-amount" value="150" min="20" step="10">
+        </div>
+        <div class="ingredient-list" id="discard-ingredients"></div>
+        <p class="card-subtitle" id="discard-steps" style="margin-top:12px; margin-bottom:0;"></p>
+      </div>
+      <p class="footer-note">Mengen sind Richtwerte für ungefähr 100 g Verwerfen als Basis, hochgerechnet auf deine Menge. Zucker und Salz nach Geschmack anpassen.</p>
+    </div>
+
+    <!-- PIZZA-BRÜCKE -->
+    <div class="recipe-subpanel" id="recipe-pizza">
+      <div class="card">
+        <div class="card-title"><span>Sauerteig für DoughBoi</span></div>
+        <p class="card-subtitle">Rechnet dir aus, wie viel aktiven Sauerteig du für eine bestimmte Pizzateig-Menge brauchst. Trag das Ergebnis dann in DoughBoi als Sauerteig-Menge ein.</p>
+        <div class="input-group">
+          <label for="input-pizza-weight">Zielgewicht Pizzateig (g)</label>
+          <input type="number" id="input-pizza-weight" value="250" min="150" step="10">
+        </div>
+        <div class="stats-grid" id="pizza-stats"></div>
+        <p class="card-subtitle" style="margin-top:12px; margin-bottom:0;">Ich bin nicht sicher, ob DoughBoi intern genau denselben Sauerteig-Anteil von 20 % ansetzt wie hier bei SourBoi. Das lohnt sich, kurz gegenzuprüfen, bevor du dich drauf verlässt.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'sourboi_v2';
+
+  const defaultState = {
+    starterName: 'Henri',
+    ansetzenLog: {},
+    starterActive: false,
+    lastFeed: null,
+    feedRatio: '1:2:2',
+    feedHistory: [],
+    storageMode: 'raum',
+    roomTemp: 22,
+    starterAmount: 50,
+    workWindows: [{ start: '07:00', end: '08:00' }, { start: '17:00', end: '21:00' }],
+    foldCount: 0,
+    foldTimerEnd: null,
+    scheduleMode: 'rueckwaerts'
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { ...defaultState };
+      return { ...defaultState, ...JSON.parse(raw) };
+    } catch (e) {
+      return { ...defaultState };
+    }
+  }
+  function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+  let state = loadState();
+
+  function round5(date) {
+    const ms = 5 * 60 * 1000;
+    return new Date(Math.round(date.getTime() / ms) * ms);
+  }
+  function fmtDateTime(d) {
+    return d.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function toDatetimeLocalValue(d) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  // ---------- TABS ----------
+  const tabButtons = document.querySelectorAll('.tab-item');
+  const tabPanels = document.querySelectorAll('.tab-panel');
+  tabButtons.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+  function switchTab(name) {
+    tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    tabPanels.forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  }
+
+  document.getElementById('recipe-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    document.querySelectorAll('#recipe-seg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.recipe-subpanel').forEach(p => p.classList.toggle('active', p.id === 'recipe-' + btn.dataset.recipetab));
+  });
+
+  function renderHeaderBadge() {
+    const el = document.getElementById('header-badge');
+    el.textContent = state.starterActive ? '🫧 ' + state.starterName + ' (Aktiv)' : '🫧 kein Starter';
+  }
+
+  // ---------- ANSETZEN ----------
+  const ansetzenDays = [
+    { day: 1, title: 'Tag 1: Ansetzen', text: '50 g Roggenvollkornmehl mit 50 g lauwarmem Wasser verrühren. Abgedeckt (nicht luftdicht) bei 24 bis 26 Grad stehen lassen.', sinn: 'Sieht aus wie dicker, grauer Kleister. Es passiert optisch noch nichts.' },
+    { day: 2, title: 'Tag 2: Beobachten', text: 'Nicht füttern.', sinn: 'Erste kleine Blasen oder ein leicht käsig-unangenehmer Geruch sind normal, das ist die erste, wilde Bakterienphase.' },
+    { day: 3, title: 'Tag 3: Erste Fütterung', text: '50 g vom Ansatz abnehmen, mit 50 g Mehl und 50 g Wasser füttern (1:1:1). Rest kann entsorgt werden.', sinn: 'Geruch wird milder, erste sichtbare Blasenstruktur.', tip: 'Bildet sich schon jetzt Flüssigkeit obenauf, ist das kein Problem: abgießen und normal weiterfüttern (siehe Tab Problem).' },
+    { day: 4, title: 'Tag 4: Füttern', text: 'Wieder 1:1:1 füttern, gleiche Menge wie Tag 3.', sinn: 'Der Starter geht nach der Fütterung sichtbar etwas auf, auch wenn noch nicht viel.' },
+    { day: 5, title: 'Tag 5: Füttern', text: 'Weiter 1:1:1 füttern.', sinn: 'Geruch wird angenehm säuerlich, weniger streng.' },
+    { day: 6, title: 'Tag 6: Füttern', text: 'Weiter täglich füttern.', sinn: 'Starter sollte sich jetzt innerhalb von 4 bis 6 Stunden sichtbar vergrößern und Blasen an der Oberfläche zeigen.', tip: 'Passiert das noch nicht, einfach weiter täglich füttern, das kann bei kühleren Räumen zwei bis drei Wochen dauern (siehe Tab Problem).' },
+    { day: 7, title: 'Tag 7: Schwimmtest', text: 'Löffel Starter in ein Glas Wasser geben.', sinn: 'Schwimmt er, ist er aktiv und einsatzbereit.', tip: 'Schwimmt er nicht, ist das kein Fehlschlag: einfach weiter füttern und in ein paar Tagen nochmal testen.' }
+  ];
+
+  function renderAnsetzen() {
+    const list = document.getElementById('day-list');
+    list.innerHTML = '';
+    ansetzenDays.forEach(d => {
+      const done = !!state.ansetzenLog[d.day];
+      const row = document.createElement('div');
+      row.className = 'day-item';
+      row.innerHTML = `
+        <input type="checkbox" class="day-checkbox" data-day="${d.day}" ${done ? 'checked' : ''}>
+        <div class="day-content ${done ? 'done' : ''}">
+          <div class="day-title">${d.title}</div>
+          <div class="day-text">${d.text}</div>
+          <div class="day-sinn">${d.sinn}</div>
+          ${d.tip ? `<div class="day-tip">${d.tip}</div>` : ''}
+        </div>`;
+      list.appendChild(row);
+    });
+    list.querySelectorAll('.day-checkbox').forEach(cb => {
+      cb.addEventListener('change', () => {
+        state.ansetzenLog[cb.dataset.day] = cb.checked;
+        saveState();
+        renderAnsetzen();
+      });
+    });
+  }
+
+  document.getElementById('btn-mark-active').addEventListener('click', () => {
+    state.starterActive = true;
+    state.lastFeed = new Date().toISOString();
+    saveState();
+    renderHeaderBadge();
+    renderFuettern();
+    switchTab('fuettern');
+  });
+  document.getElementById('btn-reset-ansetzen').addEventListener('click', () => {
+    if (!confirm('Ansetz-Fortschritt wirklich zurücksetzen?')) return;
+    state.ansetzenLog = {};
+    saveState();
+    renderAnsetzen();
+  });
+
+  // ---------- FÜTTERN ----------
+  function stageFromEffectiveHours(h) {
+    if (h < 2) return { label: 'Frisch gefüttert', pill: 'Ruhig, baut noch auf', warn: false };
+    if (h < 6) return { label: 'Aktiv, wächst', pill: 'Auf gutem Weg', warn: false };
+    if (h < 10) return { label: 'Peak, jetzt backen', pill: 'Bester Zeitpunkt für Teig', warn: false };
+    return { label: 'Überreif', pill: 'Riecht evtl. sauer, jetzt füttern', warn: true };
+  }
+
+  document.getElementById('storage-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.storageMode = btn.dataset.storage;
+    saveState();
+    renderFuettern();
+  });
+  document.getElementById('input-roomtemp').addEventListener('input', (e) => {
+    state.roomTemp = parseFloat(e.target.value) || 22;
+    saveState();
+  });
+  document.getElementById('input-starteramount').addEventListener('input', (e) => {
+    state.starterAmount = parseFloat(e.target.value) || 50;
+    saveState();
+    renderRatioGrams();
+  });
+
+  function renderRatioGrams() {
+    const [s, f, w] = state.feedRatio.split(':').map(Number);
+    const unit = state.starterAmount / s;
+    document.getElementById('ratio-grams').textContent =
+      `${Math.round(unit * s)} g Anstellgut + ${Math.round(unit * f)} g Mehl + ${Math.round(unit * w)} g Wasser`;
+  }
+
+  function renderFuettern() {
+    const empty = document.getElementById('fuettern-empty');
+    const active = document.getElementById('fuettern-active');
+    if (!state.starterActive) {
+      empty.style.display = 'block';
+      active.style.display = 'none';
+      return;
+    }
+    empty.style.display = 'none';
+    active.style.display = 'block';
+
+    document.querySelectorAll('#storage-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.storage === state.storageMode));
+    document.getElementById('roomtemp-group').style.display = state.storageMode === 'raum' ? 'block' : 'none';
+    document.getElementById('input-roomtemp').value = state.roomTemp;
+    document.getElementById('input-starteramount').value = state.starterAmount;
+
+    document.querySelectorAll('.ratio-btn').forEach(b => b.classList.toggle('active', b.dataset.ratio === state.feedRatio));
+    renderRatioGrams();
+    renderHistory();
+    tickClock();
+  }
+
+  function tickClock() {
+    if (!state.lastFeed) return;
+    const diffMs = Date.now() - new Date(state.lastFeed).getTime();
+    const statusLabel = document.getElementById('tracker-status-label');
+    const timeEl = document.getElementById('elapsed-time');
+    const stageLabelEl = document.getElementById('stage-label');
+    const pillEl = document.getElementById('stage-pill');
+    const subEl = document.getElementById('tracker-sub');
+
+    if (state.storageMode === 'kuehlschrank') {
+      statusLabel.textContent = 'Nächste Fütterung fällig in';
+      const dueMs = 7 * 24 * 3600 * 1000 - diffMs;
+      const overdue = dueMs < 0;
+      const abs = Math.abs(dueMs);
+      const days = Math.floor(abs / (24 * 3600 * 1000));
+      const hours = Math.floor((abs % (24 * 3600 * 1000)) / 3600000);
+      timeEl.textContent = (overdue ? '-' : '') + days + 'T ' + hours + 'Std';
+      stageLabelEl.textContent = '';
+      pillEl.textContent = overdue ? 'Fütterung überfällig' : 'Ruht im Kühlschrank';
+      pillEl.classList.toggle('warn', overdue);
+      subEl.textContent = 'Im Kühlschrank reicht Füttern alle 5 bis 7 Tage.';
+      return;
+    }
+
+    statusLabel.textContent = 'Letzte Fütterung her';
+    const totalSec = Math.max(0, Math.floor(diffMs / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    timeEl.textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+
+    const factor = state.roomTemp / 22;
+    const effectiveHours = (h + m / 60) * factor;
+    const stage = stageFromEffectiveHours(effectiveHours);
+    stageLabelEl.textContent = stage.label;
+    pillEl.textContent = stage.pill;
+    pillEl.classList.toggle('warn', stage.warn);
+    subEl.textContent = state.roomTemp !== 22 ? `Angepasst an ${state.roomTemp}°C Raumtemperatur.` : '';
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('history-list');
+    list.innerHTML = '';
+    const recent = state.feedHistory.slice(-5).reverse();
+    if (recent.length === 0) {
+      list.innerHTML = '<div class="history-item"><span>Noch keine Fütterung protokolliert</span></div>';
+      return;
+    }
+    recent.forEach(f => {
+      const d = new Date(f.time);
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      row.innerHTML = `<span>${fmtDateTime(d)}</span><span>${f.ratio}</span>`;
+      list.appendChild(row);
+    });
+  }
+
+  document.getElementById('ratio-row').addEventListener('click', (e) => {
+    const btn = e.target.closest('.ratio-btn');
+    if (!btn) return;
+    state.feedRatio = btn.dataset.ratio;
+    saveState();
+    renderFuettern();
+  });
+
+  document.getElementById('btn-feed-now').addEventListener('click', () => {
+    state.lastFeed = new Date().toISOString();
+    state.feedHistory.push({ time: state.lastFeed, ratio: state.feedRatio });
+    if (state.feedHistory.length > 50) state.feedHistory = state.feedHistory.slice(-50);
+    saveState();
+    renderFuettern();
+  });
+
+  // ---------- ARBEITSZEITFENSTER ----------
+  function renderWorkWindows() {
+    document.getElementById('win1-start').value = state.workWindows[0].start;
+    document.getElementById('win1-end').value = state.workWindows[0].end;
+    document.getElementById('win2-start').value = state.workWindows[1].start;
+    document.getElementById('win2-end').value = state.workWindows[1].end;
+  }
+  ['win1-start', 'win1-end', 'win2-start', 'win2-end'].forEach(id => {
+    document.getElementById(id).addEventListener('change', (e) => {
+      const idx = id.startsWith('win1') ? 0 : 1;
+      const key = id.endsWith('start') ? 'start' : 'end';
+      state.workWindows[idx][key] = e.target.value;
+      saveState();
+    });
+  });
+  function isInWorkWindow(date) {
+    const hh = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+    return state.workWindows.some(w => w.start && w.end && hh >= w.start && hh <= w.end);
+  }
+
+  // ---------- ZEITPLAN (REZEPTE > BROT) ----------
+  const scheduleSteps = [
+    { h: 0, label: 'Starter füttern', desc: 'Frisch gefüttert, Fütterungsverhältnis wie im Tab Füttern eingestellt.' },
+    { h: 8, label: 'Starter bei Peak, Autolyse ansetzen', desc: 'Starter hat sich mehr als verdoppelt, Blasen an der Oberfläche, mild-säuerlicher Geruch. Mehl und Wasser für den Hauptteig vermischen, 30 bis 60 Minuten ruhen lassen.', tip: 'Riecht er schon deutlich nach Nagellackentferner, ist er überreif, siehe Tab Problem.' },
+    { h: 8.5, label: 'Kneten, Salz einarbeiten', desc: 'Teig fühlt sich noch klebrig an, das gibt sich beim Falten.' },
+    { h: 9, label: 'Dehnen und Falten, 3x alle 30 Minuten', desc: 'Teig wird nach jeder Faltung spürbar straffer und glatter.', fold: true },
+    { h: 13, label: 'Stockgare Ende, Teig formen', desc: 'Teig hat sichtbar an Volumen zugenommen, wirkt luftig-leicht beim Anheben.' },
+    { h: 13.5, label: 'Stückgare im Kühlschrank, über Nacht', desc: 'Reift langsam weiter, entwickelt mehr Aroma.', tip: 'Länger im Kühlschrank macht das Brot saurer, kürzer macht es milder (siehe Tab Problem).' },
+    { h: 19, label: 'Ofen vorheizen mit Topf oder Stein', desc: 'Teig ist deutlich aufgegangen, Fingerdruck geht langsam zurück.' },
+    { h: 19.5, label: 'Einschneiden und backen', desc: '' },
+    { h: 20, label: 'Fertig gebacken', desc: 'Kruste dunkelbraun, beim Klopfen auf den Boden ein hohler Klang.' }
+  ];
+
+  function scheduleFactor() { return 22 / (state.roomTemp || 22); }
+
+  function computeSchedule(feedDate) {
+    const factor = scheduleFactor();
+    return scheduleSteps.map(s => ({ ...s, time: round5(new Date(feedDate.getTime() + s.h * factor * 3600 * 1000)) }));
+  }
+
+  document.getElementById('mode-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.scheduleMode = btn.dataset.mode;
+    saveState();
+    document.querySelectorAll('#mode-seg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('bake-time-label').textContent = state.scheduleMode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Starter gefüttert um';
+    document.getElementById('btn-optimal').style.display = state.scheduleMode === 'rueckwaerts' ? 'block' : 'none';
+  });
+
+  let currentSchedule = [];
+
+  function renderTimeline(schedule) {
+    currentSchedule = schedule;
+    const list = document.getElementById('timeline-list');
+    list.innerHTML = '';
+    schedule.forEach((s, idx) => {
+      const row = document.createElement('div');
+      row.className = 'timeline-row';
+      let inner = `<div class="timeline-head"><span>${s.label}</span><span class="t-time">${fmtDateTime(s.time)}</span></div>`;
+      if (s.desc) inner += `<div class="timeline-desc">${s.desc}</div>`;
+      if (s.tip) inner += `<div class="timeline-tip">${s.tip}</div>`;
+      row.innerHTML = inner;
+      if (s.fold) {
+        const foldDiv = document.createElement('div');
+        foldDiv.className = 'fold-box';
+        foldDiv.id = 'fold-box';
+        row.appendChild(foldDiv);
+      }
+      list.appendChild(row);
+    });
+    renderFold();
+    document.getElementById('copy-row').style.display = 'flex';
+    document.getElementById('copy-confirm').style.display = 'none';
+  }
+
+  function calcAndRender() {
+    const val = document.getElementById('input-bake-time').value;
+    if (!val) {
+      document.getElementById('timeline-list').innerHTML = '<div class="timeline-row"><span>Bitte zuerst eine Uhrzeit eintragen.</span></div>';
+      return;
+    }
+    const inputDate = new Date(val);
+    const factor = scheduleFactor();
+    let feedDate;
+    if (state.scheduleMode === 'rueckwaerts') {
+      feedDate = new Date(inputDate.getTime() - 20 * factor * 3600 * 1000);
+    } else {
+      feedDate = inputDate;
+    }
+    state.foldCount = 0;
+    state.foldTimerEnd = null;
+    saveState();
+    renderTimeline(computeSchedule(feedDate));
+  }
+  document.getElementById('btn-calc-timeline').addEventListener('click', calcAndRender);
+
+  document.getElementById('btn-optimal').addEventListener('click', () => {
+    const factor = scheduleFactor();
+    const shapeOffsetH = 13 * factor;
+    let found = null;
+    let t = round5(new Date(Date.now() + 5 * 60 * 1000));
+    const limit = new Date(Date.now() + 4 * 24 * 3600 * 1000);
+    while (t < limit) {
+      const shapeTime = new Date(t.getTime() + shapeOffsetH * 3600 * 1000);
+      if (isInWorkWindow(t) && isInWorkWindow(shapeTime)) { found = t; break; }
+      t = new Date(t.getTime() + 5 * 60 * 1000);
+    }
+    if (!found) {
+      document.getElementById('timeline-list').innerHTML = '<div class="timeline-row"><span>Keine passende Kombination in den nächsten 4 Tagen gefunden, Fenster oder Zeiten manuell prüfen.</span></div>';
+      document.getElementById('copy-row').style.display = 'none';
+      return;
+    }
+    state.scheduleMode = 'vorwaerts';
+    saveState();
+    document.querySelectorAll('#mode-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === 'vorwaerts'));
+    document.getElementById('bake-time-label').textContent = 'Starter gefüttert um';
+    document.getElementById('btn-optimal').style.display = 'none';
+    document.getElementById('input-bake-time').value = toDatetimeLocalValue(found);
+    state.foldCount = 0;
+    state.foldTimerEnd = null;
+    saveState();
+    renderTimeline(computeSchedule(found));
+  });
+
+  document.getElementById('btn-copy-timeline').addEventListener('click', () => {
+    const lines = ['SourBoi Zeitplan'].concat(currentSchedule.map(s => `${fmtDateTime(s.time)}  ${s.label}`));
+    const text = lines.join('\n');
+    const done = () => {
+      const c = document.getElementById('copy-confirm');
+      c.style.display = 'block';
+      setTimeout(() => { c.style.display = 'none'; }, 2500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  });
+  function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  // ---------- FOLD TIMER ----------
+  function renderFold() {
+    const box = document.getElementById('fold-box');
+    if (!box) return;
+    if (state.foldCount >= 3) {
+      box.innerHTML = '<div class="fold-count">Alle 3 Faltungen erledigt.</div>';
+      return;
+    }
+    const active = !!state.foldTimerEnd;
+    let html = `<div class="fold-count">Faltung ${state.foldCount + 1} von 3</div>`;
+    if (active) {
+      html += `<div class="fold-timer" id="fold-countdown">--:--</div>
+        <button class="btn-small" id="btn-fold-done">Faltung erledigt</button>
+        <a href="shortcuts://x-callback-url/run-shortcut?name=SourBoi%20Timer&input=text&text=30" class="shortcut-link">Als iOS-Timer starten</a>
+        <div class="shortcut-note">Braucht einen selbst angelegten Kurzbefehl namens "SourBoi Timer", der eine Zahl als Minuten entgegennimmt und einen Timer startet. Den kann ich dir nicht automatisch anlegen.</div>`;
+    } else {
+      html += `<button class="btn-small" id="btn-fold-start">Jetzt falten, Timer 30 Min</button>`;
+    }
+    box.innerHTML = html;
+    const startBtn = document.getElementById('btn-fold-start');
+    if (startBtn) startBtn.addEventListener('click', () => {
+      state.foldTimerEnd = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      saveState();
+      renderFold();
+    });
+    const doneBtn = document.getElementById('btn-fold-done');
+    if (doneBtn) doneBtn.addEventListener('click', () => {
+      state.foldCount += 1;
+      state.foldTimerEnd = null;
+      saveState();
+      renderFold();
+    });
+    tickFold();
+  }
+  function tickFold() {
+    const el = document.getElementById('fold-countdown');
+    if (!el || !state.foldTimerEnd) return;
+    const remain = new Date(state.foldTimerEnd).getTime() - Date.now();
+    if (remain <= 0) { el.textContent = 'Fertig!'; return; }
+    const m = Math.floor(remain / 60000);
+    const s = Math.floor((remain % 60000) / 1000);
+    el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  // ---------- REZEPTE: BROT ----------
+  const presets = {
+    sf: { name: 'San Francisco Style', ta: 170, hydration: 0.70, starterPct: 0.20, saltPct: 0.02 },
+    alltag: { name: 'Alltagsbrot', ta: 165, hydration: 0.65, starterPct: 0.15, saltPct: 0.02 },
+    vollkorn: { name: 'Vollkorn Kastenbrot', ta: 178, hydration: 0.72, starterPct: 0.25, saltPct: 0.018 }
+  };
+  let activePreset = 'sf';
+
+  function renderRecipe() {
+    const p = presets[activePreset];
+    document.getElementById('recipe-name').textContent = p.name;
+    document.getElementById('ta-badge').textContent = 'TA ' + p.ta;
+    const totalWeight = parseFloat(document.getElementById('input-weight').value) || 900;
+    const starterWeight = totalWeight * p.starterPct;
+    const remaining = totalWeight - starterWeight;
+    const flourFromStarter = starterWeight / 2;
+    const waterFromStarter = starterWeight / 2;
+    const flourMain = remaining / (1 + p.hydration + p.saltPct);
+    const waterMain = flourMain * p.hydration;
+    const salt = flourMain * p.saltPct;
+    const totalFlour = flourMain + flourFromStarter;
+    const totalWater = waterMain + waterFromStarter;
+    document.getElementById('recipe-stats').innerHTML = `
+      <div class="stat-box">Mehl gesamt<strong>${Math.round(totalFlour)} g</strong></div>
+      <div class="stat-box">Wasser gesamt<strong>${Math.round(totalWater)} g</strong></div>
+      <div class="stat-box">Sauerteig aktiv<strong>${Math.round(starterWeight)} g</strong></div>
+      <div class="stat-box">Salz<strong>${salt.toFixed(1)} g</strong></div>`;
+  }
+  document.getElementById('preset-row').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    activePreset = btn.dataset.preset;
+    document.querySelectorAll('#preset-row .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderRecipe();
+  });
+  document.getElementById('input-weight').addEventListener('input', renderRecipe);
+
+  // ---------- REZEPTE: VERWERFEN ----------
+  const discardRecipes = {
+    pancakes: {
+      name: 'Sourdough Pancakes',
+      base: [
+        { name: 'Verwerfen (Anstellgut)', amount: 100, unit: 'g' },
+        { name: 'Ei', amount: 1, unit: 'Stk' },
+        { name: 'Milch', amount: 80, unit: 'ml' },
+        { name: 'Zucker', amount: 1, unit: 'EL' },
+        { name: 'Salz', amount: 0.5, unit: 'TL' },
+        { name: 'Natron', amount: 0.5, unit: 'TL' },
+        { name: 'Butter, geschmolzen', amount: 20, unit: 'g' }
+      ],
+      steps: 'Alles verrühren, portionsweise in einer Pfanne bei mittlerer Hitze goldbraun backen.'
+    },
+    cracker: {
+      name: 'Sauerteig-Cracker',
+      base: [
+        { name: 'Verwerfen (Anstellgut)', amount: 100, unit: 'g' },
+        { name: 'Mehl', amount: 30, unit: 'g' },
+        { name: 'Öl', amount: 15, unit: 'g' },
+        { name: 'Salz', amount: 0.5, unit: 'TL' }
+      ],
+      steps: 'Zu einem Teig verkneten, dünn ausrollen, in Stücke schneiden, bei 180 Grad ca. 15 bis 20 Minuten backen bis knusprig.'
+    }
+  };
+  let activeDiscard = 'pancakes';
+
+  function renderDiscard() {
+    const r = discardRecipes[activeDiscard];
+    document.getElementById('discard-name').textContent = r.name;
+    const amount = parseFloat(document.getElementById('input-discard-amount').value) || 150;
+    const factor = amount / 100;
+    const list = document.getElementById('discard-ingredients');
+    list.innerHTML = r.base.map(ing => {
+      const scaled = ing.amount * factor;
+      const display = ing.unit === 'Stk' ? Math.max(1, Math.round(scaled)) : (Number.isInteger(scaled) ? scaled : scaled.toFixed(1));
+      return `<div class="ingredient-row"><span>${ing.name}</span><strong>${display} ${ing.unit}</strong></div>`;
+    }).join('');
+    document.getElementById('discard-steps').textContent = r.steps;
+  }
+  document.getElementById('discard-preset-row').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    activeDiscard = btn.dataset.discard;
+    document.querySelectorAll('#discard-preset-row .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderDiscard();
+  });
+  document.getElementById('input-discard-amount').addEventListener('input', renderDiscard);
+
+  // ---------- REZEPTE: PIZZA-BRÜCKE ----------
+  function renderPizzaBridge() {
+    const weight = parseFloat(document.getElementById('input-pizza-weight').value) || 250;
+    const starterPct = 0.20;
+    const starterAmount = weight * starterPct;
+    document.getElementById('pizza-stats').innerHTML = `
+      <div class="stat-box">Pizzateig<strong>${Math.round(weight)} g</strong></div>
+      <div class="stat-box">Sauerteig-Menge<strong>${Math.round(starterAmount)} g</strong></div>`;
+  }
+  document.getElementById('input-pizza-weight').addEventListener('input', renderPizzaBridge);
+
+  // ---------- INIT ----------
+  renderHeaderBadge();
+  renderAnsetzen();
+  renderWorkWindows();
+  renderFuettern();
+  renderRecipe();
+  renderDiscard();
+  renderPizzaBridge();
+  switchTab(state.starterActive ? 'fuettern' : 'ansetzen');
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { tickClock(); tickFold(); }
+  });
+  setInterval(() => { tickClock(); tickFold(); }, 1000);
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
