@@ -1,10 +1,11 @@
 <!--
 ======================================================================
-SOURBOI — PWA v2
-Neu gegenüber v1: laufender Fütterrhythmus (Raum/Kühlschrank), Verwerfen-
-Block, Vor-/Rückwärts-Zeitplan mit Arbeitszeitfenstern und Optimal-Suche,
-Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
-(Brot, Verwerfen-Rezepte, Pizza-Brücke), eigener Schimmel-Sicherheitshinweis.
+SOURBOI — PWA v3
+Neu gegenüber v2: mehrere Starter gleichzeitig führen (eigener Name,
+Mehltyp), neuer Starter wahlweise von Grund auf / schon vorhanden /
+aus bestehendem Starter umgezüchtet, Starter-Umschalter im Füttern-Tab,
+Breiten-Fix für Eingabefelder und Segmented Controls auf schmalen
+Bildschirmen.
 ======================================================================
 -->
 <!DOCTYPE html>
@@ -29,7 +30,11 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     --charcoal-black: #18181B;
     --warn-red: #B91C1C;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+
+  html, body { overflow-x: hidden; }
+
   body {
     background-color: var(--flour-white);
     color: var(--crust-brown);
@@ -39,16 +44,19 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     justify-content: center;
     min-height: 100vh;
   }
+
   .app-frame {
     width: 100%;
     max-width: 420px;
     background-color: var(--flour-white);
     border: 4px solid var(--crust-brown);
     border-radius: 32px;
-    padding: 24px 20px;
+    padding: 24px 16px;
     box-shadow: 8px 8px 0px var(--crust-brown);
     position: relative;
+    overflow-x: hidden;
   }
+
   .app-header {
     display: flex;
     justify-content: space-between;
@@ -56,14 +64,21 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     margin-bottom: 20px;
     gap: 10px;
   }
+
   .brand-logo {
     font-family: 'Permanent Marker', cursive;
     font-size: 2.2rem;
     color: var(--sour-amber);
     transform: rotate(-1.5deg);
     display: inline-block;
-    text-shadow: 2.5px 2.5px 0px var(--crust-brown), -1px -1px 0px var(--crust-brown), 1px -1px 0px var(--crust-brown), 0 0 12px var(--bubble-mint);
+    flex-shrink: 0;
+    text-shadow:
+      2.5px 2.5px 0px var(--crust-brown),
+      -1px -1px 0px var(--crust-brown),
+      1px -1px 0px var(--crust-brown),
+      0 0 12px var(--bubble-mint);
   }
+
   .starter-badge {
     background: var(--bubble-mint);
     border: 2px solid var(--crust-brown);
@@ -71,11 +86,16 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     border-radius: 20px;
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     box-shadow: 2px 2px 0px var(--crust-brown);
     color: var(--crust-brown);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 58%;
+    cursor: pointer;
   }
+
   .nav-tabs {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -83,18 +103,22 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     border-bottom: 3px solid var(--crust-brown);
     margin-bottom: 20px;
   }
+
   .tab-item {
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: 0.75rem;
-    padding: 8px 4px;
+    font-size: 0.72rem;
+    padding: 8px 2px;
     border: 2px solid transparent;
     border-radius: 8px 8px 0 0;
     cursor: pointer;
     color: var(--crust-brown);
     background: transparent;
     text-align: center;
+    white-space: normal;
+    line-height: 1.15;
   }
+
   .tab-item.active {
     background: var(--sour-amber);
     color: #FFFFFF;
@@ -102,6 +126,7 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     border-bottom: none;
     box-shadow: 2px -2px 0px var(--crust-brown);
   }
+
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
 
@@ -109,11 +134,12 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     background: #FFFFFF;
     border: 3px solid var(--crust-brown);
     border-radius: 12px;
-    padding: 18px;
+    padding: 16px;
     box-shadow: 5px 5px 0px var(--crust-brown);
     margin-bottom: 18px;
     position: relative;
   }
+
   .card::before {
     content: '';
     position: absolute;
@@ -122,7 +148,9 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     background: linear-gradient(90deg, var(--sour-amber), var(--bubble-mint));
     border-radius: 8px 8px 0 0;
   }
+
   .card.compact { padding: 14px; }
+
   .card-title {
     font-family: 'Space Grotesk', sans-serif;
     font-size: 1.1rem;
@@ -132,13 +160,123 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
   }
+
   .card-subtitle {
     font-size: 0.83rem;
     color: #6b5a45;
     margin-bottom: 14px;
     line-height: 1.4;
   }
+
+  .back-link {
+    display: inline-block;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--crust-brown);
+    text-decoration: underline;
+    margin-bottom: 14px;
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+  }
+
+  /* ---------- STARTER LIST ---------- */
+  .starter-card {
+    background: #FFFFFF;
+    border: 3px solid var(--crust-brown);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 4px 4px 0px var(--crust-brown);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .starter-card-main { flex: 1; cursor: pointer; min-width: 0; }
+  .starter-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+  }
+  .starter-card-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .type-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--flour-white);
+    border: 2px solid var(--crust-brown);
+    border-radius: 10px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  .starter-card-status { font-size: 0.78rem; color: #6b5a45; line-height: 1.4; }
+  .btn-manage {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.72rem;
+    background: var(--flour-white);
+    color: var(--crust-brown);
+    border: 2px solid var(--crust-brown);
+    border-radius: 8px;
+    padding: 8px 9px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .option-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: var(--flour-white);
+    border: 3px solid var(--crust-brown);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+  }
+  .option-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .option-btn-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.92rem;
+    margin-bottom: 3px;
+  }
+  .option-btn-desc { font-size: 0.78rem; color: #6b5a45; line-height: 1.4; }
+
+  .chip-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chip-btn {
+    flex-shrink: 0;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.8rem;
+    padding: 8px 12px;
+    border: 2px solid var(--crust-brown);
+    border-radius: 20px;
+    background: var(--flour-white);
+    color: var(--crust-brown);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip-btn.active { background: var(--sour-amber); color: #fff; box-shadow: 2px 2px 0px var(--crust-brown); }
 
   .tracker-box {
     background: #FFF9F2;
@@ -148,40 +286,45 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     margin-bottom: 16px;
     text-align: center;
   }
+
   .tracker-status { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; color: #666; margin-bottom: 4px; }
-  .tracker-time { font-family: 'Space Grotesk', sans-serif; font-size: 1.9rem; font-weight: 700; color: var(--sour-amber); line-height: 1; margin-bottom: 6px; }
+  .tracker-time { font-family: 'Space Grotesk', sans-serif; font-size: 1.7rem; font-weight: 700; color: var(--sour-amber); line-height: 1.2; margin-bottom: 6px; word-break: break-word; }
   .tracker-pill { font-size: 0.75rem; font-weight: 700; background: var(--crust-brown); color: var(--bubble-mint); display: inline-block; padding: 3px 10px; border-radius: 12px; }
   .tracker-pill.warn { color: #FFD9D9; }
   .tracker-sub { font-size: 0.75rem; color: #8a7455; margin-top: 8px; }
 
-  .segmented { display: flex; gap: 6px; margin-bottom: 14px; }
+  .segmented { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
   .seg-btn {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 72px;
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: 0.78rem;
-    padding: 8px 6px;
+    font-size: 0.72rem;
+    padding: 8px 4px;
     border: 2px solid var(--crust-brown);
     border-radius: 8px;
     background: var(--flour-white);
     color: var(--crust-brown);
     cursor: pointer;
     text-align: center;
+    white-space: normal;
+    line-height: 1.15;
   }
   .seg-btn.active { background: var(--sour-amber); color: #fff; box-shadow: 2px 2px 0px var(--crust-brown); }
 
   .ratio-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
   .ratio-btn {
+    flex: 1 1 0;
+    min-width: 72px;
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
     font-size: 0.85rem;
-    padding: 8px 12px;
+    padding: 8px 6px;
     border: 2px solid var(--crust-brown);
     border-radius: 8px;
     background: var(--flour-white);
     color: var(--crust-brown);
     cursor: pointer;
-    flex: 1;
   }
   .ratio-btn.active { background: var(--bubble-mint); box-shadow: 2px 2px 0px var(--crust-brown); }
   .ratio-grams { font-size: 0.78rem; color: #6b5a45; margin-bottom: 14px; text-align: center; }
@@ -214,6 +357,19 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     cursor: pointer;
     margin-top: 8px;
   }
+  .btn-danger {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.8rem;
+    width: 100%;
+    background: #FDEEEE;
+    color: var(--warn-red);
+    border: 2px solid var(--warn-red);
+    border-radius: 8px;
+    padding: 9px;
+    cursor: pointer;
+    margin-top: 16px;
+  }
   .btn-small {
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
@@ -227,12 +383,13 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
   }
 
   .history-list { margin-top: 12px; font-size: 0.8rem; }
-  .history-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee2cf; }
+  .history-item { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee2cf; }
   .history-item:last-child { border-bottom: none; }
 
   .day-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eee2cf; align-items: flex-start; }
   .day-item:last-child { border-bottom: none; }
   .day-checkbox { width: 24px; height: 24px; flex-shrink: 0; border: 2px solid var(--crust-brown); border-radius: 6px; cursor: pointer; accent-color: var(--sour-amber); margin-top: 2px; }
+  .day-content { min-width: 0; }
   .day-content.done .day-title { text-decoration: line-through; color: #9a8a72; }
   .day-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.95rem; margin-bottom: 3px; }
   .day-text { font-size: 0.85rem; line-height: 1.45; color: #4a3620; margin-bottom: 4px; }
@@ -251,35 +408,43 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
   .warn-card p:last-child { margin-bottom: 0; }
 
   details.problem { background: #FFFFFF; border: 3px solid var(--crust-brown); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
-  details.problem summary { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.92rem; padding: 14px 16px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.problem summary { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.92rem; padding: 14px 16px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   details.problem summary::-webkit-details-marker { display: none; }
-  details.problem summary::after { content: '+'; font-size: 1.3rem; color: var(--sour-amber); }
+  details.problem summary::after { content: '+'; font-size: 1.3rem; color: var(--sour-amber); flex-shrink: 0; }
   details.problem[open] summary::after { content: '\2212'; }
   details.problem .problem-body { padding: 0 16px 16px; font-size: 0.85rem; line-height: 1.5; color: #4a3620; }
   details.problem .problem-body strong { color: var(--crust-brown); }
 
-  .input-group { margin-bottom: 12px; }
+  .input-group { margin-bottom: 12px; min-width: 0; }
   .input-group label { display: block; font-size: 0.78rem; font-weight: 700; font-family: 'Space Grotesk', sans-serif; margin-bottom: 4px; }
-  .input-group input {
-    width: 100%; padding: 10px; border: 2px solid var(--crust-brown); border-radius: 8px;
-    font-size: 0.95rem; font-family: system-ui, sans-serif; background: #fff;
+  .input-group input, .input-group select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 8px;
+    border: 2px solid var(--crust-brown);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-family: system-ui, sans-serif;
+    background: #fff;
+    color: var(--crust-brown);
   }
-  .input-row { display: flex; gap: 8px; }
-  .input-row .input-group { flex: 1; }
+  .input-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .input-row .input-group { flex: 1 1 130px; min-width: 0; }
 
   .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-  .stat-box { background: var(--flour-white); border: 2px solid var(--crust-brown); border-radius: 8px; padding: 10px; font-size: 0.8rem; }
+  .stat-box { background: var(--flour-white); border: 2px solid var(--crust-brown); border-radius: 8px; padding: 10px; font-size: 0.8rem; min-width: 0; }
   .stat-box strong { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 1.02rem; color: var(--crust-brown); margin-top: 2px; }
 
   .ingredient-list { margin-top: 8px; }
-  .ingredient-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eee2cf; font-size: 0.85rem; }
+  .ingredient-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid #eee2cf; font-size: 0.85rem; }
   .ingredient-row:last-child { border-bottom: none; }
-  .ingredient-row strong { font-family: 'Space Grotesk', sans-serif; }
+  .ingredient-row strong { font-family: 'Space Grotesk', sans-serif; flex-shrink: 0; }
 
   .timeline-list { margin-top: 12px; }
   .timeline-row { padding: 9px 0; border-bottom: 1px dashed #d8c7a8; }
   .timeline-row:last-child { border-bottom: none; }
-  .timeline-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; }
+  .timeline-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; flex-wrap: wrap; }
   .timeline-head .t-time { font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: var(--sour-amber); white-space: nowrap; }
   .timeline-desc { font-size: 0.76rem; color: #6b5a45; line-height: 1.4; margin-top: 3px; }
   .timeline-tip { font-size: 0.76rem; line-height: 1.4; color: var(--warn-red); background: #FDEEEE; border-left: 3px solid var(--warn-red); padding: 5px 7px; border-radius: 4px; margin-top: 4px; }
@@ -310,31 +475,36 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
   </header>
 
   <nav class="nav-tabs">
-    <button class="tab-item active" data-tab="ansetzen">Ansetzen</button>
+    <button class="tab-item active" data-tab="ansetzen">Starter</button>
     <button class="tab-item" data-tab="fuettern">Füttern</button>
     <button class="tab-item" data-tab="problem">Problem?</button>
     <button class="tab-item" data-tab="rezepte">Rezepte</button>
   </nav>
 
-  <!-- ANSETZEN -->
+  <!-- STARTER (Übersicht, Anlegen, Ansetzen/Umzüchten-Checkliste, Verwalten) -->
   <section class="tab-panel active" id="tab-ansetzen">
-    <div class="card">
-      <div class="card-title"><span>Starter ansetzen</span></div>
-      <p class="card-subtitle">Ungefähr 7 bis 14 Tage bis zum ersten Backen. Je nach Mehl und Raumtemperatur kann es länger dauern, das ist normal.</p>
-      <div id="day-list"></div>
-      <button class="btn-main" id="btn-mark-active">Starter ist aktiv</button>
-      <button class="btn-secondary" id="btn-reset-ansetzen">Ansetzen zurücksetzen</button>
+
+    <div id="starter-overview">
+      <div id="starter-list"></div>
+      <button class="btn-main" id="btn-add-starter">+ Neuer Sauerteig</button>
     </div>
+
+    <div class="card" id="add-starter-flow" style="display:none;"></div>
+
+    <div class="card" id="starter-detail" style="display:none;"></div>
+
   </section>
 
   <!-- FÜTTERN -->
   <section class="tab-panel" id="tab-fuettern">
     <div id="fuettern-empty" class="card" style="display:none;">
       <div class="card-title"><span>Noch kein aktiver Starter</span></div>
-      <p class="empty-hint">Schließ zuerst den Ansetz-Prozess im Tab "Ansetzen" ab, dann taucht hier der Fütterungs-Tracker auf.</p>
+      <p class="empty-hint" id="fuettern-empty-text">Leg im Tab "Starter" einen neuen Sauerteig an, oder markiere einen bestehenden als aktiv.</p>
     </div>
 
     <div id="fuettern-active">
+      <div class="chip-row" id="starter-switcher" style="display:none;"></div>
+
       <div class="card compact">
         <div class="card-title"><span>Aufbewahrung</span></div>
         <div class="segmented" id="storage-seg">
@@ -349,8 +519,8 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
 
       <div class="card">
         <div class="card-title">
-          <span>Starter Status</span>
-          <span id="stage-label" style="font-size: 0.82rem;"></span>
+          <span id="fuettern-starter-name">Starter Status</span>
+          <span id="stage-label" style="font-size: 0.8rem;"></span>
         </div>
         <div class="tracker-box">
           <p class="tracker-status" id="tracker-status-label">Letzte Fütterung her</p>
@@ -440,7 +610,8 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     <!-- BROT -->
     <div class="recipe-subpanel active" id="recipe-brot">
       <div class="card">
-        <div class="card-title"><span id="recipe-name">San Francisco Style</span><span class="starter-badge" id="ta-badge">TA 170</span></div>
+        <div class="card-title"><span id="recipe-name">San Francisco Style</span><span class="starter-badge" id="ta-badge" style="cursor:default;">TA 170</span></div>
+        <p class="card-subtitle" id="recipe-starter-ref" style="margin-bottom:10px;"></p>
         <div class="segmented" id="preset-row">
           <button class="seg-btn active" data-preset="sf">SF Style</button>
           <button class="seg-btn" data-preset="alltag">Alltag</button>
@@ -468,7 +639,7 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
 
       <div class="card">
         <div class="card-title"><span>Zeitplan</span></div>
-        <p class="card-subtitle">Zeiten sind Richtwerte, angepasst an deine Raumtemperatur aus dem Füttern-Tab. Auf 5 Minuten gerundet, mit Wochentag.</p>
+        <p class="card-subtitle">Zeiten sind Richtwerte, angepasst an die Raumtemperatur deines aktiven Starters. Auf 5 Minuten gerundet, mit Wochentag.</p>
         <div class="segmented" id="mode-seg">
           <button class="seg-btn active" data-mode="rueckwaerts">Fertig um</button>
           <button class="seg-btn" data-mode="vorwaerts">Gefüttert um</button>
@@ -524,18 +695,70 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
 
 <script>
 (function () {
-  const STORAGE_KEY = 'sourboi_v2';
+  const STORAGE_KEY = 'sourboi_v3';
+  const LEGACY_KEY = 'sourboi_v2';
+
+  const typeLabels = {
+    weizen: '🌾 Weizen',
+    roggen: '🍂 Roggen',
+    dinkel: '🌻 Dinkel',
+    sonstiges: '🧪 '
+  };
+
+  function uid() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function newStarter(opts) {
+    return {
+      id: uid(),
+      name: opts.name || 'Starter',
+      type: opts.type || 'weizen',
+      typeLabel: opts.type === 'sonstiges' ? (opts.typeLabel || 'Sonstiges') : '',
+      origin: opts.origin || 'scratch', // 'scratch' | 'existing' | 'bred'
+      parentId: opts.parentId || null,
+      parentName: opts.parentName || null,
+      ansetzenLog: {},
+      starterActive: false,
+      lastFeed: null,
+      feedRatio: '1:2:2',
+      feedHistory: [],
+      storageMode: 'raum',
+      roomTemp: 22,
+      starterAmount: 50
+    };
+  }
+
+  function migrateLegacy() {
+    try {
+      const raw = localStorage.getItem(LEGACY_KEY);
+      if (!raw) return null;
+      const old = JSON.parse(raw);
+      const s = newStarter({
+        name: old.starterName || 'Starter 1',
+        type: 'weizen',
+        origin: old.starterActive ? 'existing' : 'scratch'
+      });
+      s.ansetzenLog = old.ansetzenLog || {};
+      s.starterActive = !!old.starterActive;
+      s.lastFeed = old.lastFeed || null;
+      s.feedRatio = old.feedRatio || '1:2:2';
+      s.feedHistory = old.feedHistory || [];
+      s.storageMode = old.storageMode || 'raum';
+      s.roomTemp = old.roomTemp || 22;
+      s.starterAmount = old.starterAmount || 50;
+      return {
+        starters: [s],
+        activeStarterId: s.starterActive ? s.id : null,
+        workWindows: old.workWindows || [{ start: '07:00', end: '08:00' }, { start: '17:00', end: '21:00' }],
+        foldCount: 0,
+        foldTimerEnd: null,
+        scheduleMode: 'rueckwaerts'
+      };
+    } catch (e) { return null; }
+  }
 
   const defaultState = {
-    starterName: 'Henri',
-    ansetzenLog: {},
-    starterActive: false,
-    lastFeed: null,
-    feedRatio: '1:2:2',
-    feedHistory: [],
-    storageMode: 'raum',
-    roomTemp: 22,
-    starterAmount: 50,
+    starters: [],
+    activeStarterId: null,
     workWindows: [{ start: '07:00', end: '08:00' }, { start: '17:00', end: '21:00' }],
     foldCount: 0,
     foldTimerEnd: null,
@@ -545,8 +768,10 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return { ...defaultState };
-      return { ...defaultState, ...JSON.parse(raw) };
+      if (raw) return { ...defaultState, ...JSON.parse(raw) };
+      const migrated = migrateLegacy();
+      if (migrated) return { ...defaultState, ...migrated };
+      return { ...defaultState };
     } catch (e) {
       return { ...defaultState };
     }
@@ -555,16 +780,27 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
 
   let state = loadState();
 
+  function getStarter(id) { return state.starters.find(s => s.id === id) || null; }
+  function getActiveStarter() { return getStarter(state.activeStarterId); }
+  function activeStarters() { return state.starters.filter(s => s.starterActive); }
+  function typeLabelFor(s) { return s.type === 'sonstiges' ? ('🧪 ' + (s.typeLabel || 'Sonstiges')) : typeLabels[s.type]; }
+
   function round5(date) {
     const ms = 5 * 60 * 1000;
     return new Date(Math.round(date.getTime() / ms) * ms);
   }
-  function fmtDateTime(d) {
-    return d.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  }
+  function fmtDateTime(d) { return d.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }); }
   function toDatetimeLocalValue(d) {
     const pad = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function relativeFeedText(iso) {
+    if (!iso) return '–';
+    const diffMs = Date.now() - new Date(iso).getTime();
+    const h = Math.floor(diffMs / 3600000);
+    if (h < 1) return 'vor wenigen Minuten';
+    if (h < 24) return `vor ${h} Std`;
+    return `vor ${Math.floor(h / 24)} Tagen`;
   }
 
   // ---------- TABS ----------
@@ -574,7 +810,11 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
   function switchTab(name) {
     tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     tabPanels.forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+    if (name === 'fuettern') renderFuettern();
+    if (name === 'ansetzen') { closeAddFlow(); closeDetail(); renderStarterList(); }
   }
+
+  document.getElementById('header-badge').addEventListener('click', () => switchTab('ansetzen'));
 
   document.getElementById('recipe-seg').addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
@@ -585,10 +825,13 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
 
   function renderHeaderBadge() {
     const el = document.getElementById('header-badge');
-    el.textContent = state.starterActive ? '🫧 ' + state.starterName + ' (Aktiv)' : '🫧 kein Starter';
+    const s = getActiveStarter();
+    el.textContent = s ? `🫧 ${s.name} · ${typeLabelFor(s)}` : '🫧 kein Starter';
   }
 
-  // ---------- ANSETZEN ----------
+  // ===================================================================
+  // STARTER-VERWALTUNG (Übersicht, Anlegen, Checkliste, Verwalten)
+  // ===================================================================
   const ansetzenDays = [
     { day: 1, title: 'Tag 1: Ansetzen', text: '50 g Roggenvollkornmehl mit 50 g lauwarmem Wasser verrühren. Abgedeckt (nicht luftdicht) bei 24 bis 26 Grad stehen lassen.', sinn: 'Sieht aus wie dicker, grauer Kleister. Es passiert optisch noch nichts.' },
     { day: 2, title: 'Tag 2: Beobachten', text: 'Nicht füttern.', sinn: 'Erste kleine Blasen oder ein leicht käsig-unangenehmer Geruch sind normal, das ist die erste, wilde Bakterienphase.' },
@@ -599,11 +842,309 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     { day: 7, title: 'Tag 7: Schwimmtest', text: 'Löffel Starter in ein Glas Wasser geben.', sinn: 'Schwimmt er, ist er aktiv und einsatzbereit.', tip: 'Schwimmt er nicht, ist das kein Fehlschlag: einfach weiter füttern und in ein paar Tagen nochmal testen.' }
   ];
 
-  function renderAnsetzen() {
-    const list = document.getElementById('day-list');
+  const breedingDays = [
+    { day: 1, title: 'Tag 1: Abspalten und neu füttern', text: 'Einen Löffel vom Mutterstarter abnehmen und in ein neues Glas geben. Mit dem neuen Mehl füttern, Verhältnis 1:1:1.', sinn: 'Sieht erstmal noch genauso aus wie der Mutterstarter, nur jetzt mit dem neuen Mehl vermischt.' },
+    { day: 2, title: 'Tag 2: Füttern', text: 'Erneut im Verhältnis 1:1:1 mit dem neuen Mehl füttern.', sinn: 'Geruch und Konsistenz können sich leicht verändern, das ist die Anpassung an das neue Mehl.' },
+    { day: 3, title: 'Tag 3: Füttern', text: 'Noch einmal 1:1:1 füttern.', sinn: 'Starter sollte sich jetzt wieder normal innerhalb weniger Stunden vergrößern.' },
+    { day: 4, title: 'Tag 4: Schwimmtest', text: 'Löffel Starter in ein Glas Wasser geben.', sinn: 'Schwimmt er, ist er an das neue Mehl gewöhnt und einsatzbereit.', tip: 'Schwimmt er noch nicht, einfach ein bis zwei weitere Tage im gleichen Verhältnis weiterfüttern.' }
+  ];
+
+  function dayListFor(s) { return s.origin === 'bred' ? breedingDays : ansetzenDays; }
+
+  function renderStarterList() {
+    const list = document.getElementById('starter-list');
+    if (state.starters.length === 0) {
+      list.innerHTML = '<p class="empty-hint">Noch kein Sauerteig angelegt. Leg deinen ersten über den Button unten an.</p>';
+      return;
+    }
     list.innerHTML = '';
-    ansetzenDays.forEach(d => {
-      const done = !!state.ansetzenLog[d.day];
+    state.starters.forEach(s => {
+      const parentTag = s.origin === 'bred' && s.parentName ? ` (aus ${s.parentName})` : '';
+      let status;
+      if (!s.starterActive) {
+        const done = Object.values(s.ansetzenLog).filter(Boolean).length;
+        const total = dayListFor(s).length;
+        status = `Im Ansetzen${s.origin === 'bred' ? ' (Umzüchten)' : ''} — Tag ${done} von ${total} erledigt${parentTag}`;
+      } else {
+        status = `Aktiv${parentTag} · zuletzt gefüttert ${relativeFeedText(s.lastFeed)}`;
+      }
+      const row = document.createElement('div');
+      row.className = 'starter-card';
+      row.innerHTML = `
+        <div class="starter-card-main" data-id="${s.id}" data-action="open">
+          <div class="starter-card-top">
+            <span class="starter-card-name">${s.name}</span>
+            <span class="type-badge">${typeLabelFor(s)}</span>
+          </div>
+          <div class="starter-card-status">${status}</div>
+        </div>
+        <button class="btn-manage" data-id="${s.id}" data-action="manage">Verwalten</button>
+      `;
+      list.appendChild(row);
+    });
+    list.querySelectorAll('[data-action="open"]').forEach(el => {
+      el.addEventListener('click', () => {
+        const s = getStarter(el.dataset.id);
+        if (!s) return;
+        if (s.starterActive) {
+          state.activeStarterId = s.id;
+          saveState();
+          renderHeaderBadge();
+          switchTab('fuettern');
+        } else {
+          openDetail(s.id);
+        }
+      });
+    });
+    list.querySelectorAll('[data-action="manage"]').forEach(el => {
+      el.addEventListener('click', () => openDetail(el.dataset.id));
+    });
+  }
+
+  document.getElementById('btn-add-starter').addEventListener('click', () => openAddFlow());
+
+  // ---------- ADD FLOW ----------
+  let flow = null;
+
+  function openAddFlow() {
+    flow = { step: 'basics', name: '', type: 'weizen', typeLabel: '', origin: null, parentId: null };
+    document.getElementById('starter-overview').style.display = 'none';
+    document.getElementById('starter-detail').style.display = 'none';
+    const el = document.getElementById('add-starter-flow');
+    el.style.display = 'block';
+    renderAddFlow();
+  }
+  function closeAddFlow() {
+    flow = null;
+    document.getElementById('add-starter-flow').style.display = 'none';
+    document.getElementById('starter-overview').style.display = 'block';
+    renderStarterList();
+  }
+
+  function renderAddFlow() {
+    const el = document.getElementById('add-starter-flow');
+    if (!flow) return;
+
+    if (flow.step === 'basics') {
+      el.innerHTML = `
+        <button class="back-link" id="flow-back-list">← Abbrechen</button>
+        <div class="card-title"><span>Neuer Sauerteig</span></div>
+        <div class="input-group">
+          <label for="flow-name">Name</label>
+          <input type="text" id="flow-name" placeholder="z. B. Resi" value="${flow.name}">
+        </div>
+        <div class="input-group">
+          <label>Mehltyp</label>
+          <div class="segmented" id="flow-type-seg">
+            <button class="seg-btn ${flow.type === 'weizen' ? 'active' : ''}" data-type="weizen">Weizen</button>
+            <button class="seg-btn ${flow.type === 'roggen' ? 'active' : ''}" data-type="roggen">Roggen</button>
+            <button class="seg-btn ${flow.type === 'dinkel' ? 'active' : ''}" data-type="dinkel">Dinkel</button>
+            <button class="seg-btn ${flow.type === 'sonstiges' ? 'active' : ''}" data-type="sonstiges">Sonstiges</button>
+          </div>
+        </div>
+        <div class="input-group" id="flow-typelabel-group" style="display:${flow.type === 'sonstiges' ? 'block' : 'none'};">
+          <label for="flow-typelabel">Welches Mehl?</label>
+          <input type="text" id="flow-typelabel" placeholder="z. B. Buchweizen" value="${flow.typeLabel}">
+        </div>
+        <button class="btn-main" id="flow-to-origin">Weiter</button>
+      `;
+      document.getElementById('flow-back-list').addEventListener('click', closeAddFlow);
+      document.getElementById('flow-name').addEventListener('input', e => flow.name = e.target.value);
+      document.getElementById('flow-typelabel').addEventListener('input', e => flow.typeLabel = e.target.value);
+      document.getElementById('flow-type-seg').addEventListener('click', e => {
+        const b = e.target.closest('.seg-btn');
+        if (!b) return;
+        flow.type = b.dataset.type;
+        renderAddFlow();
+      });
+      document.getElementById('flow-to-origin').addEventListener('click', () => {
+        if (!flow.name.trim()) flow.name = 'Starter ' + (state.starters.length + 1);
+        flow.step = 'origin';
+        renderAddFlow();
+      });
+      return;
+    }
+
+    if (flow.step === 'origin') {
+      const hasExisting = state.starters.length > 0;
+      el.innerHTML = `
+        <button class="back-link" id="flow-back-basics">← Zurück</button>
+        <div class="card-title"><span>Woher kommt ${flow.name}?</span></div>
+        <button class="option-btn" id="flow-origin-scratch">
+          <div class="option-btn-title">Von Grund auf ansetzen</div>
+          <div class="option-btn-desc">Wilder Sauerteig aus Mehl und Wasser, 7 bis 14 Tage Ansetz-Prozess mit Checkliste.</div>
+        </button>
+        <button class="option-btn" id="flow-origin-existing">
+          <div class="option-btn-title">Ist schon aktiv</div>
+          <div class="option-btn-desc">Du hast schon einen fertigen Sauerteig, z. B. geschenkt bekommen. Steigt direkt beim Füttern-Tracker ein.</div>
+        </button>
+        <button class="option-btn" id="flow-origin-bred" ${hasExisting ? '' : 'disabled'}>
+          <div class="option-btn-title">Aus bestehendem Sauerteig umzüchten</div>
+          <div class="option-btn-desc">${hasExisting ? 'Ein Teil eines vorhandenen Starters bekommt neues Mehl, braucht nur wenige Tage Eingewöhnung.' : 'Braucht mindestens einen vorhandenen Sauerteig, den du zuerst anlegst.'}</div>
+        </button>
+      `;
+      document.getElementById('flow-back-basics').addEventListener('click', () => { flow.step = 'basics'; renderAddFlow(); });
+      document.getElementById('flow-origin-scratch').addEventListener('click', () => {
+        const s = newStarter({ name: flow.name, type: flow.type, typeLabel: flow.typeLabel, origin: 'scratch' });
+        state.starters.push(s);
+        saveState();
+        closeAddFlow();
+        openDetail(s.id);
+      });
+      document.getElementById('flow-origin-existing').addEventListener('click', () => {
+        flow.step = 'existing-time';
+        flow.lastFeedValue = toDatetimeLocalValue(new Date());
+        renderAddFlow();
+      });
+      if (hasExisting) {
+        document.getElementById('flow-origin-bred').addEventListener('click', () => {
+          flow.step = 'bred-parent';
+          flow.parentId = state.starters[0].id;
+          renderAddFlow();
+        });
+      }
+      return;
+    }
+
+    if (flow.step === 'existing-time') {
+      el.innerHTML = `
+        <button class="back-link" id="flow-back-origin">← Zurück</button>
+        <div class="card-title"><span>${flow.name} ist schon aktiv</span></div>
+        <div class="input-group">
+          <label for="flow-lastfeed">Letzte Fütterung war am</label>
+          <input type="datetime-local" id="flow-lastfeed" value="${flow.lastFeedValue}">
+        </div>
+        <button class="btn-main" id="flow-finish-existing">Fertig, zum Füttern-Tracker</button>
+      `;
+      document.getElementById('flow-back-origin').addEventListener('click', () => { flow.step = 'origin'; renderAddFlow(); });
+      document.getElementById('flow-lastfeed').addEventListener('input', e => flow.lastFeedValue = e.target.value);
+      document.getElementById('flow-finish-existing').addEventListener('click', () => {
+        const s = newStarter({ name: flow.name, type: flow.type, typeLabel: flow.typeLabel, origin: 'existing' });
+        s.starterActive = true;
+        s.lastFeed = flow.lastFeedValue ? new Date(flow.lastFeedValue).toISOString() : new Date().toISOString();
+        state.starters.push(s);
+        state.activeStarterId = s.id;
+        saveState();
+        closeAddFlow();
+        renderHeaderBadge();
+        switchTab('fuettern');
+      });
+      return;
+    }
+
+    if (flow.step === 'bred-parent') {
+      const options = state.starters.map(s => `<option value="${s.id}" ${s.id === flow.parentId ? 'selected' : ''}>${s.name} (${typeLabelFor(s)})</option>`).join('');
+      el.innerHTML = `
+        <button class="back-link" id="flow-back-origin">← Zurück</button>
+        <div class="card-title"><span>${flow.name} umzüchten aus</span></div>
+        <div class="input-group">
+          <label for="flow-parent-select">Mutterstarter</label>
+          <select id="flow-parent-select">${options}</select>
+        </div>
+        <p class="card-subtitle">Der Mutterstarter bleibt unverändert bestehen, es wird nur ein Teil davon mit dem neuen Mehl eingewöhnt.</p>
+        <button class="btn-main" id="flow-finish-bred">Umzüchten starten</button>
+      `;
+      document.getElementById('flow-back-origin').addEventListener('click', () => { flow.step = 'origin'; renderAddFlow(); });
+      document.getElementById('flow-parent-select').addEventListener('change', e => flow.parentId = e.target.value);
+      document.getElementById('flow-finish-bred').addEventListener('click', () => {
+        const parent = getStarter(flow.parentId);
+        const s = newStarter({
+          name: flow.name, type: flow.type, typeLabel: flow.typeLabel, origin: 'bred',
+          parentId: flow.parentId, parentName: parent ? parent.name : null
+        });
+        state.starters.push(s);
+        saveState();
+        closeAddFlow();
+        openDetail(s.id);
+      });
+      return;
+    }
+  }
+
+  // ---------- DETAIL / VERWALTEN ----------
+  function openDetail(id) {
+    document.getElementById('starter-overview').style.display = 'none';
+    document.getElementById('add-starter-flow').style.display = 'none';
+    const el = document.getElementById('starter-detail');
+    el.style.display = 'block';
+    renderDetail(id);
+  }
+  function closeDetail() {
+    document.getElementById('starter-detail').style.display = 'none';
+    document.getElementById('starter-overview').style.display = 'block';
+    renderStarterList();
+  }
+
+  function renderDetail(id) {
+    const s = getStarter(id);
+    const el = document.getElementById('starter-detail');
+    if (!s) { closeDetail(); return; }
+
+    let html = `<button class="back-link" id="detail-back">← Zurück zur Übersicht</button>`;
+    html += `<div class="card-title"><span>${s.name}</span><span class="type-badge">${typeLabelFor(s)}</span></div>`;
+
+    if (s.origin === 'bred' && s.parentName) {
+      html += `<p class="card-subtitle">Umgezüchtet aus ${s.parentName}.</p>`;
+    }
+
+    if (!s.starterActive) {
+      html += `<p class="card-subtitle">${s.origin === 'bred' ? 'Eingewöhnung ans neue Mehl, ca. 3 bis 4 Tage.' : 'Ungefähr 7 bis 14 Tage bis zum ersten Backen. Je nach Mehl und Raumtemperatur kann es länger dauern, das ist normal.'}</p>`;
+      html += `<div id="detail-day-list"></div>`;
+      html += `<button class="btn-main" id="detail-mark-active">Starter ist aktiv</button>`;
+      html += `<button class="btn-secondary" id="detail-reset">Fortschritt zurücksetzen</button>`;
+    } else {
+      html += `<p class="card-subtitle">Zuletzt gefüttert ${relativeFeedText(s.lastFeed)}.</p>`;
+      html += `<button class="btn-main" id="detail-to-feed">Zum Füttern-Tracker</button>`;
+    }
+
+    html += `<button class="btn-danger" id="detail-delete">Sauerteig löschen</button>`;
+    el.innerHTML = html;
+
+    document.getElementById('detail-back').addEventListener('click', closeDetail);
+    document.getElementById('detail-delete').addEventListener('click', () => {
+      if (!confirm(`${s.name} wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return;
+      state.starters = state.starters.filter(x => x.id !== s.id);
+      if (state.activeStarterId === s.id) state.activeStarterId = null;
+      saveState();
+      renderHeaderBadge();
+      closeDetail();
+      renderStarterList();
+    });
+
+    if (!s.starterActive) {
+      renderDetailDayList(s);
+      document.getElementById('detail-mark-active').addEventListener('click', () => {
+        s.starterActive = true;
+        s.lastFeed = new Date().toISOString();
+        state.activeStarterId = s.id;
+        saveState();
+        renderHeaderBadge();
+        closeDetail();
+        switchTab('fuettern');
+      });
+      document.getElementById('detail-reset').addEventListener('click', () => {
+        if (!confirm('Fortschritt wirklich zurücksetzen?')) return;
+        s.ansetzenLog = {};
+        saveState();
+        renderDetailDayList(s);
+      });
+    } else {
+      document.getElementById('detail-to-feed').addEventListener('click', () => {
+        state.activeStarterId = s.id;
+        saveState();
+        renderHeaderBadge();
+        closeDetail();
+        switchTab('fuettern');
+      });
+    }
+  }
+
+  function renderDetailDayList(s) {
+    const list = document.getElementById('detail-day-list');
+    if (!list) return;
+    list.innerHTML = '';
+    dayListFor(s).forEach(d => {
+      const done = !!s.ansetzenLog[d.day];
       const row = document.createElement('div');
       row.className = 'day-item';
       row.innerHTML = `
@@ -618,29 +1159,16 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     });
     list.querySelectorAll('.day-checkbox').forEach(cb => {
       cb.addEventListener('change', () => {
-        state.ansetzenLog[cb.dataset.day] = cb.checked;
+        s.ansetzenLog[cb.dataset.day] = cb.checked;
         saveState();
-        renderAnsetzen();
+        renderDetailDayList(s);
       });
     });
   }
 
-  document.getElementById('btn-mark-active').addEventListener('click', () => {
-    state.starterActive = true;
-    state.lastFeed = new Date().toISOString();
-    saveState();
-    renderHeaderBadge();
-    renderFuettern();
-    switchTab('fuettern');
-  });
-  document.getElementById('btn-reset-ansetzen').addEventListener('click', () => {
-    if (!confirm('Ansetz-Fortschritt wirklich zurücksetzen?')) return;
-    state.ansetzenLog = {};
-    saveState();
-    renderAnsetzen();
-  });
-
-  // ---------- FÜTTERN ----------
+  // ===================================================================
+  // FÜTTERN
+  // ===================================================================
   function stageFromEffectiveHours(h) {
     if (h < 2) return { label: 'Frisch gefüttert', pill: 'Ruhig, baut noch auf', warn: false };
     if (h < 6) return { label: 'Aktiv, wächst', pill: 'Auf gutem Weg', warn: false };
@@ -651,59 +1179,100 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
   document.getElementById('storage-seg').addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
-    state.storageMode = btn.dataset.storage;
+    const s = getActiveStarter();
+    if (!s) return;
+    s.storageMode = btn.dataset.storage;
     saveState();
     renderFuettern();
   });
   document.getElementById('input-roomtemp').addEventListener('input', (e) => {
-    state.roomTemp = parseFloat(e.target.value) || 22;
+    const s = getActiveStarter();
+    if (!s) return;
+    s.roomTemp = parseFloat(e.target.value) || 22;
     saveState();
   });
   document.getElementById('input-starteramount').addEventListener('input', (e) => {
-    state.starterAmount = parseFloat(e.target.value) || 50;
+    const s = getActiveStarter();
+    if (!s) return;
+    s.starterAmount = parseFloat(e.target.value) || 50;
     saveState();
     renderRatioGrams();
   });
 
   function renderRatioGrams() {
-    const [s, f, w] = state.feedRatio.split(':').map(Number);
-    const unit = state.starterAmount / s;
+    const s = getActiveStarter();
+    if (!s) return;
+    const [r, f, w] = s.feedRatio.split(':').map(Number);
+    const unit = s.starterAmount / r;
     document.getElementById('ratio-grams').textContent =
-      `${Math.round(unit * s)} g Anstellgut + ${Math.round(unit * f)} g Mehl + ${Math.round(unit * w)} g Wasser`;
+      `${Math.round(unit * r)} g Anstellgut + ${Math.round(unit * f)} g Mehl + ${Math.round(unit * w)} g Wasser`;
   }
 
+  function renderStarterSwitcher() {
+    const row = document.getElementById('starter-switcher');
+    const starters = activeStarters();
+    if (starters.length < 2) { row.style.display = 'none'; row.innerHTML = ''; return; }
+    row.style.display = 'flex';
+    row.innerHTML = starters.map(s =>
+      `<button class="chip-btn ${s.id === state.activeStarterId ? 'active' : ''}" data-id="${s.id}">${s.name}</button>`
+    ).join('');
+    row.querySelectorAll('.chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeStarterId = btn.dataset.id;
+        saveState();
+        renderHeaderBadge();
+        renderFuettern();
+      });
+    });
+  }
+
+  let tickInterval = null;
+
   function renderFuettern() {
-    const empty = document.getElementById('fuettern-empty');
-    const active = document.getElementById('fuettern-active');
-    if (!state.starterActive) {
-      empty.style.display = 'block';
-      active.style.display = 'none';
+    const starters = activeStarters();
+    if (starters.length === 0) {
+      document.getElementById('fuettern-empty').style.display = 'block';
+      document.getElementById('fuettern-active').style.display = 'none';
+      if (tickInterval) clearInterval(tickInterval);
       return;
     }
-    empty.style.display = 'none';
-    active.style.display = 'block';
+    if (!getActiveStarter() || !getActiveStarter().starterActive) {
+      state.activeStarterId = starters[0].id;
+      saveState();
+      renderHeaderBadge();
+    }
+    const s = getActiveStarter();
 
-    document.querySelectorAll('#storage-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.storage === state.storageMode));
-    document.getElementById('roomtemp-group').style.display = state.storageMode === 'raum' ? 'block' : 'none';
-    document.getElementById('input-roomtemp').value = state.roomTemp;
-    document.getElementById('input-starteramount').value = state.starterAmount;
+    document.getElementById('fuettern-empty').style.display = 'none';
+    document.getElementById('fuettern-active').style.display = 'block';
+    document.getElementById('fuettern-starter-name').textContent = s.name;
 
-    document.querySelectorAll('.ratio-btn').forEach(b => b.classList.toggle('active', b.dataset.ratio === state.feedRatio));
+    renderStarterSwitcher();
+
+    document.querySelectorAll('#storage-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.storage === s.storageMode));
+    document.getElementById('roomtemp-group').style.display = s.storageMode === 'raum' ? 'block' : 'none';
+    document.getElementById('input-roomtemp').value = s.roomTemp;
+    document.getElementById('input-starteramount').value = s.starterAmount;
+
+    document.querySelectorAll('.ratio-btn').forEach(b => b.classList.toggle('active', b.dataset.ratio === s.feedRatio));
     renderRatioGrams();
     renderHistory();
     tickClock();
+    if (tickInterval) clearInterval(tickInterval);
+    tickInterval = setInterval(() => { tickClock(); tickFold(); }, 1000);
   }
 
   function tickClock() {
-    if (!state.lastFeed) return;
-    const diffMs = Date.now() - new Date(state.lastFeed).getTime();
+    const s = getActiveStarter();
+    if (!s || !s.starterActive || !s.lastFeed) return;
+    const diffMs = Date.now() - new Date(s.lastFeed).getTime();
     const statusLabel = document.getElementById('tracker-status-label');
     const timeEl = document.getElementById('elapsed-time');
     const stageLabelEl = document.getElementById('stage-label');
     const pillEl = document.getElementById('stage-pill');
     const subEl = document.getElementById('tracker-sub');
 
-    if (state.storageMode === 'kuehlschrank') {
+    if (s.storageMode === 'kuehlschrank') {
       statusLabel.textContent = 'Nächste Fütterung fällig in';
       const dueMs = 7 * 24 * 3600 * 1000 - diffMs;
       const overdue = dueMs < 0;
@@ -722,22 +1291,24 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     const totalSec = Math.max(0, Math.floor(diffMs / 1000));
     const h = Math.floor(totalSec / 3600);
     const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    timeEl.textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    const sec = totalSec % 60;
+    timeEl.textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
 
-    const factor = state.roomTemp / 22;
+    const factor = s.roomTemp / 22;
     const effectiveHours = (h + m / 60) * factor;
     const stage = stageFromEffectiveHours(effectiveHours);
     stageLabelEl.textContent = stage.label;
     pillEl.textContent = stage.pill;
     pillEl.classList.toggle('warn', stage.warn);
-    subEl.textContent = state.roomTemp !== 22 ? `Angepasst an ${state.roomTemp}°C Raumtemperatur.` : '';
+    subEl.textContent = s.roomTemp !== 22 ? `Angepasst an ${s.roomTemp}°C Raumtemperatur.` : '';
   }
 
   function renderHistory() {
+    const s = getActiveStarter();
     const list = document.getElementById('history-list');
     list.innerHTML = '';
-    const recent = state.feedHistory.slice(-5).reverse();
+    if (!s) return;
+    const recent = s.feedHistory.slice(-5).reverse();
     if (recent.length === 0) {
       list.innerHTML = '<div class="history-item"><span>Noch keine Fütterung protokolliert</span></div>';
       return;
@@ -754,15 +1325,19 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
   document.getElementById('ratio-row').addEventListener('click', (e) => {
     const btn = e.target.closest('.ratio-btn');
     if (!btn) return;
-    state.feedRatio = btn.dataset.ratio;
+    const s = getActiveStarter();
+    if (!s) return;
+    s.feedRatio = btn.dataset.ratio;
     saveState();
     renderFuettern();
   });
 
   document.getElementById('btn-feed-now').addEventListener('click', () => {
-    state.lastFeed = new Date().toISOString();
-    state.feedHistory.push({ time: state.lastFeed, ratio: state.feedRatio });
-    if (state.feedHistory.length > 50) state.feedHistory = state.feedHistory.slice(-50);
+    const s = getActiveStarter();
+    if (!s) return;
+    s.lastFeed = new Date().toISOString();
+    s.feedHistory.push({ time: s.lastFeed, ratio: s.feedRatio });
+    if (s.feedHistory.length > 50) s.feedHistory = s.feedHistory.slice(-50);
     saveState();
     renderFuettern();
   });
@@ -800,7 +1375,11 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     { h: 20, label: 'Fertig gebacken', desc: 'Kruste dunkelbraun, beim Klopfen auf den Boden ein hohler Klang.' }
   ];
 
-  function scheduleFactor() { return 22 / (state.roomTemp || 22); }
+  function scheduleFactor() {
+    const s = getActiveStarter();
+    const rt = s ? s.roomTemp : 22;
+    return 22 / (rt || 22);
+  }
 
   function computeSchedule(feedDate) {
     const factor = scheduleFactor();
@@ -823,7 +1402,7 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     currentSchedule = schedule;
     const list = document.getElementById('timeline-list');
     list.innerHTML = '';
-    schedule.forEach((s, idx) => {
+    schedule.forEach((s) => {
       const row = document.createElement('div');
       row.className = 'timeline-row';
       let inner = `<div class="timeline-head"><span>${s.label}</span><span class="t-time">${fmtDateTime(s.time)}</span></div>`;
@@ -955,11 +1534,13 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     const remain = new Date(state.foldTimerEnd).getTime() - Date.now();
     if (remain <= 0) { el.textContent = 'Fertig!'; return; }
     const m = Math.floor(remain / 60000);
-    const s = Math.floor((remain % 60000) / 1000);
-    el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    const sec = Math.floor((remain % 60000) / 1000);
+    el.textContent = String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
   }
 
-  // ---------- REZEPTE: BROT ----------
+  // ===================================================================
+  // REZEPTE: BROT
+  // ===================================================================
   const presets = {
     sf: { name: 'San Francisco Style', ta: 170, hydration: 0.70, starterPct: 0.20, saltPct: 0.02 },
     alltag: { name: 'Alltagsbrot', ta: 165, hydration: 0.65, starterPct: 0.15, saltPct: 0.02 },
@@ -971,6 +1552,10 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
     const p = presets[activePreset];
     document.getElementById('recipe-name').textContent = p.name;
     document.getElementById('ta-badge').textContent = 'TA ' + p.ta;
+    const s = getActiveStarter();
+    document.getElementById('recipe-starter-ref').textContent = s
+      ? `Rechnet mit deinem aktiven Starter: ${s.name} (${typeLabelFor(s)}).`
+      : 'Noch kein aktiver Starter ausgewählt, Mengen gelten allgemein.';
     const totalWeight = parseFloat(document.getElementById('input-weight').value) || 900;
     const starterWeight = totalWeight * p.starterPct;
     const remaining = totalWeight - starterWeight;
@@ -1059,13 +1644,13 @@ Fold-Timer für Dehnen und Falten, Zeitplan kopierbar, mehrere Rezeptarten
 
   // ---------- INIT ----------
   renderHeaderBadge();
-  renderAnsetzen();
+  renderStarterList();
   renderWorkWindows();
   renderFuettern();
   renderRecipe();
   renderDiscard();
   renderPizzaBridge();
-  switchTab(state.starterActive ? 'fuettern' : 'ansetzen');
+  switchTab(activeStarters().length > 0 ? 'fuettern' : 'ansetzen');
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { tickClock(); tickFold(); }
