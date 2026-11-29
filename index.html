@@ -1,6 +1,6 @@
 <!--
 ======================================================================
-SOURBOI — PWA v3
+SOURBOI — PWA v4 (Brot-Konfigurator)
 Neu gegenüber v2: mehrere Starter gleichzeitig führen (eigener Name,
 Mehltyp), neuer Starter wahlweise von Grund auf / schon vorhanden /
 aus bestehendem Starter umgezüchtet, Starter-Umschalter im Füttern-Tab,
@@ -327,6 +327,15 @@ Bildschirmen.
     cursor: pointer;
   }
   .ratio-btn.active { background: var(--bubble-mint); box-shadow: 2px 2px 0px var(--crust-brown); }
+  .chip-row.wrap { flex-wrap: wrap; overflow-x: visible; }
+  .win-row { display: flex; gap: 8px; align-items: flex-end; }
+  .win-row .input-group { flex: 1 1 0; min-width: 0; }
+  .win-del { flex: 0 0 auto; width: 40px; height: 40px; margin-bottom: 12px; border: 2px solid var(--warn-red); border-radius: 8px; background: #FDEEEE; color: var(--warn-red); font-weight: 700; cursor: pointer; }
+  .win-del:disabled { opacity: 0.35; cursor: default; }
+  .slider-line { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .slider-line label { margin-bottom: 0; }
+  .slider-line strong { font-family: 'Space Grotesk', sans-serif; font-size: 0.85rem; }
+  input[type=range] { width: 100%; padding: 0 !important; border: none !important; accent-color: var(--sour-amber); }
   .ratio-grams { font-size: 0.78rem; color: #6b5a45; margin-bottom: 14px; text-align: center; }
 
   .btn-main {
@@ -439,7 +448,9 @@ Bildschirmen.
   .ingredient-list { margin-top: 8px; }
   .ingredient-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid #eee2cf; font-size: 0.85rem; }
   .ingredient-row:last-child { border-bottom: none; }
-  .ingredient-row strong { font-family: 'Space Grotesk', sans-serif; flex-shrink: 0; }
+  .ingredient-row span { flex: 1 1 auto; overflow-wrap: anywhere; }
+  .ingredient-row strong { font-family: 'Space Grotesk', sans-serif; flex: 0 0 auto; max-width: 58%; text-align: right; }
+  #bread-seedkinds .seg-btn { flex: 1 1 44%; }
 
   .timeline-list { margin-top: 12px; }
   .timeline-row { padding: 9px 0; border-bottom: 1px dashed #d8c7a8; }
@@ -447,6 +458,8 @@ Bildschirmen.
   .timeline-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; flex-wrap: wrap; }
   .timeline-head .t-time { font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: var(--sour-amber); white-space: nowrap; }
   .timeline-desc { font-size: 0.76rem; color: #6b5a45; line-height: 1.4; margin-top: 3px; }
+  .timeline-tip.ok { color: #0F5F57; background: #E6F7F4; border-left-color: var(--bubble-mint); }
+  .win-row input[type=time], #fin-start, #fin-end { padding: 10px 4px; font-size: 0.82rem; }
   .timeline-tip { font-size: 0.76rem; line-height: 1.4; color: var(--warn-red); background: #FDEEEE; border-left: 3px solid var(--warn-red); padding: 5px 7px; border-radius: 4px; margin-top: 4px; }
 
   .fold-box { background: #FFF9F2; border: 2px dashed var(--bubble-mint); border-radius: 8px; padding: 12px; margin-top: 4px; }
@@ -461,6 +474,8 @@ Bildschirmen.
 
   .empty-hint { font-size: 0.85rem; line-height: 1.5; color: #4a3620; margin-bottom: 14px; }
   .footer-note { font-size: 0.72rem; color: #9a8a72; text-align: center; margin-top: 10px; line-height: 1.4; }
+  details.fine-tune { border: 2px solid var(--crust-brown); border-radius: 8px; padding: 10px 12px; background: var(--flour-white); }
+  details.fine-tune summary { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
   .recipe-subpanel { display: none; }
   .recipe-subpanel.active { display: block; }
 </style>
@@ -528,24 +543,28 @@ Bildschirmen.
           <span class="tracker-pill" id="stage-pill">–</span>
           <div class="tracker-sub" id="tracker-sub"></div>
         </div>
-        <div class="ratio-row" id="ratio-row">
-          <button class="ratio-btn" data-ratio="1:1:1">1:1:1</button>
-          <button class="ratio-btn" data-ratio="1:2:2">1:2:2</button>
-          <button class="ratio-btn" data-ratio="1:5:5">1:5:5</button>
-        </div>
-        <div class="input-group">
-          <label for="input-starteramount">Anstellgut-Menge (g)</label>
-          <input type="number" id="input-starteramount" value="50" min="10" step="5">
+        <p class="card-subtitle" style="margin:12px 0 8px;">So fütterst du: abschöpfen, einen Rest im Glas lassen, frisches Mehl und Wasser dazu.</p>
+        <div class="input-row">
+          <div class="input-group"><label for="input-rest">Rest im Glas (g)</label><input type="number" id="input-rest" min="0" max="500" step="5"></div>
+          <div class="input-group"><label for="input-feedflour">Mehl frisch (g)</label><input type="number" id="input-feedflour" min="10" max="500" step="5"></div>
+          <div class="input-group"><label for="input-feedwater">Wasser frisch (g)</label><input type="number" id="input-feedwater" min="10" max="500" step="5"></div>
         </div>
         <div class="ratio-grams" id="ratio-grams"></div>
+        <div class="input-group">
+          <label for="input-peakh">Backbereit nach (Std., bei 22 °C)</label>
+          <input type="number" id="input-peakh" min="2" max="24" step="0.5">
+          <p class="card-subtitle" style="margin:6px 0 0;">Schätzwert, ich kenne deinen Starter nicht. Miss es einmal: Wenn er auf dem Höhepunkt ist (Kuppel, viele Blasen, mindestens verdoppelt), tippe unten auf "Jetzt backbereit". Dann merkt sich die App die echte Zeit.</p>
+        </div>
+        <button class="btn-secondary" id="btn-peak-now" style="margin-bottom:10px;">Jetzt backbereit, Zeit merken</button>
+        <div class="ratio-grams" id="peak-msg" style="display:none;"></div>
         <button class="btn-main" id="btn-feed-now">Jetzt gefüttert</button>
         <div class="history-list" id="history-list"></div>
       </div>
 
       <div class="card compact">
         <div class="card-title"><span>Verwerfen (Discard)</span></div>
-        <p class="card-subtitle" style="margin-bottom:6px;">Beim Füttern bleibt meist ein Teil vom alten Anstellgut übrig, den man nicht mit hochfüttert, sonst wird der Behälter jedes Mal größer. Das ist normal und kein Fehler.</p>
-        <p class="card-subtitle" style="margin-bottom:0;">Fütterst du seltener und mit größerem Verhältnis wie 1:5:5, fällt kaum Verwerfen an. Wirf es nicht einfach weg, im Tab Rezepte unter "Verwerfen" gibt's Pfannkuchen und Cracker dafür.</p>
+        <p class="card-subtitle" style="margin-bottom:6px;">Beim Füttern schöpfst du ab und lässt nur einen Rest im Glas. Das Abgeschöpfte ist das Verwerfen. Das ist normal und kein Fehler.</p>
+        <p class="card-subtitle" style="margin-bottom:0;">Wirf es nicht einfach weg, im Tab Rezepte unter "Verwerfen" gibt's Pfannkuchen und Cracker dafür.</p>
       </div>
 
       <p class="footer-note">Die Statusanzeige ist ein Richtwert. Wie schnell dein Starter reift, hängt von Raumtemperatur, Mehltyp und Fütterungsverhältnis ab. Verlass dich am Ende auf Blick, Geruch und Schwimmtest, nicht nur auf die Uhr.</p>
@@ -610,36 +629,133 @@ Bildschirmen.
     <!-- BROT -->
     <div class="recipe-subpanel active" id="recipe-brot">
       <div class="card">
-        <div class="card-title"><span id="recipe-name">San Francisco Style</span><span class="starter-badge" id="ta-badge" style="cursor:default;">TA 170</span></div>
-        <p class="card-subtitle" id="recipe-starter-ref" style="margin-bottom:10px;"></p>
-        <div class="segmented" id="preset-row">
-          <button class="seg-btn active" data-preset="sf">SF Style</button>
-          <button class="seg-btn" data-preset="alltag">Alltag</button>
-          <button class="seg-btn" data-preset="vollkorn">Vollkorn</button>
+        <div class="card-title"><span>Vorlage</span></div>
+        <div class="chip-row wrap" id="preset-row"></div>
+        <div class="input-group" style="margin-bottom:0;">
+          <label for="input-preset-name">Eigene Vorlage speichern</label>
+          <input type="text" id="input-preset-name" maxlength="40" placeholder="Name, zum Beispiel Walnuss Sonntag">
+        </div>
+        <button class="btn-secondary" id="btn-preset-save">Aktuelles Brot als Vorlage speichern</button>
+        <button class="btn-danger" id="btn-preset-del" style="display:none; margin-top:8px;">Diese Vorlage löschen</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Dein Brot</span></div>
+
+        <div class="input-group">
+          <label>Gewicht (fertig gebacken)</label>
+          <div class="segmented" id="bread-weight-seg" style="margin-bottom:8px;">
+            <button class="seg-btn" data-weight="500">500 g</button>
+            <button class="seg-btn" data-weight="750">750 g</button>
+            <button class="seg-btn" data-weight="1000">1 kg</button>
+          </div>
+          <input type="number" id="input-weight" min="200" max="2000" step="50" aria-label="Anderes Gewicht in Gramm">
+        </div>
+
+        <div class="input-group">
+          <div class="slider-line"><label for="slider-rye">Roggenanteil am Mehl</label><strong id="val-rye">0 %</strong></div>
+          <input type="range" id="slider-rye" min="0" max="100" step="5">
         </div>
         <div class="input-group">
-          <label for="input-weight">Zielgewicht Teig (g)</label>
-          <input type="number" id="input-weight" value="900" min="200" step="10">
+          <div class="slider-line"><label for="slider-whole">Vollkornanteil (Weizen und Roggen)</label><strong id="val-whole">0 %</strong></div>
+          <input type="range" id="slider-whole" min="0" max="100" step="5">
+          <p class="card-subtitle" style="margin:4px 0 0;">Mehr Roggen und mehr Vollkorn ergeben mehr Wasser, mehr Anstellgut, kürzere Gare und längere Backzeit.</p>
         </div>
+
+        <div class="input-group">
+          <label>Charakter</label>
+          <div class="segmented" id="bread-feel-seg" style="margin-bottom:0;">
+            <button class="seg-btn" data-feel="luftig">Luftig und weich</button>
+            <button class="seg-btn" data-feel="normal">Ausgewogen</button>
+            <button class="seg-btn" data-feel="kraeftig">Kräftig und dicht</button>
+          </div>
+          <p class="card-subtitle" id="feel-desc" style="margin:6px 0 0;"></p>
+        </div>
+
+        <div class="input-group">
+          <label>Meine Mehle</label>
+          <div class="segmented" id="flour-seg" style="margin-bottom:0;">
+            <button class="seg-btn active" data-fl="wh">Weizen 550</button>
+            <button class="seg-btn" data-fl="wv">Weizen Vollkorn</button>
+            <button class="seg-btn" data-fl="rv">Roggen Vollkorn</button>
+            <button class="seg-btn" data-fl="rh">Roggen 1150</button>
+          </div>
+          <p class="card-subtitle" id="flour-desc" style="margin:6px 0 0;"></p>
+        </div>
+
+        <div class="input-group">
+          <label for="bread-starter-select">Sauerteig</label>
+          <select id="bread-starter-select"></select>
+        </div>
+
+        <div class="input-group">
+          <label>Saaten</label>
+          <div class="segmented" id="bread-seeds-seg" style="margin-bottom:8px;">
+            <button class="seg-btn" data-seeds="off">Ohne Saaten</button>
+            <button class="seg-btn" data-seeds="on">Mit Saaten</button>
+          </div>
+          <div class="segmented" id="bread-seedkinds" style="display:none; margin-bottom:0;"></div>
+        </div>
+
+        <div class="input-group">
+          <label>Walnüsse</label>
+          <div class="segmented" id="bread-nuts-seg" style="margin-bottom:0;">
+            <button class="seg-btn" data-nuts="off">Ohne Walnüsse</button>
+            <button class="seg-btn" data-nuts="on">Mit Walnüssen</button>
+          </div>
+        </div>
+
+        <details class="fine-tune">
+          <summary>Feintuning</summary>
+          <div class="input-group" style="margin-top:10px;">
+            <label>Backform</label>
+            <div class="segmented" id="bread-form-seg" style="margin-bottom:0;">
+              <button class="seg-btn" data-form="auto">Automatisch</button>
+              <button class="seg-btn" data-form="topf">Topf</button>
+              <button class="seg-btn" data-form="kasten">Kastenform</button>
+            </div>
+            <p class="card-subtitle" style="margin:6px 0 0;">Automatisch heißt: Kastenform ab 50 % Roggen oder 75 % Vollkorn, sonst Topf.</p>
+          </div>
+          <div class="input-group">
+            <label for="input-hydadj">Hydration anpassen (Prozentpunkte)</label>
+            <input type="number" id="input-hydadj" min="-10" max="10" step="1">
+            <p class="card-subtitle" style="margin:6px 0 0;">Wird der Teig bei dir zu klebrig, geh mit dem Wert runter, wird er zu fest, rauf. Weizen 550 nimmt weniger Wasser auf als sehr eiweißreiches Mehl, deshalb kann bei dir weniger gehen als in Rezepten aus dem Netz.</p>
+          </div>
+          <div class="input-group">
+            <label for="input-nutpct">Walnussanteil (% vom Mehl)</label>
+            <input type="number" id="input-nutpct" min="5" max="40" step="1">
+          </div>
+          <div class="input-group" style="margin-bottom:0;">
+            <label for="input-loss">Backverlust (% vom Teiggewicht)</label>
+            <input type="number" id="input-loss" min="0" max="30" step="1">
+            <p class="card-subtitle" style="margin:6px 0 0;">Beim Backen verdampft Wasser, das fertige Brot wiegt weniger als der Teig. Wiege dein erstes Brot nach dem Abkühlen und passe den Wert an, damit das Gewicht beim nächsten Mal stimmt.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span id="recipe-name">Weizenbrot, 750 g</span><span class="starter-badge" id="ta-badge" style="cursor:default;">TA 170</span></div>
+        <p class="card-subtitle" id="recipe-starter-ref" style="margin-bottom:10px;"></p>
         <div class="stats-grid" id="recipe-stats"></div>
+        <div class="ingredient-list" id="recipe-ingredients" style="margin-top:14px;"></div>
+        <div id="recipe-notes"></div>
       </div>
 
       <div class="card compact">
         <div class="card-title"><span>Arbeitszeitfenster</span></div>
-        <p class="card-subtitle" style="margin-bottom:10px;">Zeiten, in denen du normalerweise Zeit für Kneten, Falten oder Formen hast. Wird für den Optimal-Knopf unten genutzt.</p>
+        <p class="card-subtitle" style="margin-bottom:10px;">Wann du Hand anlegen kannst. Diese Handgriffe müssen in ein Fenster fallen: Füttern, Teig mischen, Falten, Formen, Ofen anheizen, Einschieben und Herausnehmen. Der Optimal-Knopf plant danach.</p>
+        <div id="win-list"></div>
+        <button class="btn-secondary" id="btn-win-add" style="margin-top:0;">Fenster hinzufügen</button>
+        <p class="card-subtitle" style="margin:14px 0 8px;">Wunschfenster für die Fertig-Zeit. Der Optimal-Knopf versucht zuerst, das Brot in diesem Zeitraum fertig zu bekommen. Beide Felder leer lassen, wenn es egal ist.</p>
         <div class="input-row">
-          <div class="input-group"><label for="win1-start">Fenster 1 von</label><input type="time" id="win1-start"></div>
-          <div class="input-group"><label for="win1-end">bis</label><input type="time" id="win1-end"></div>
-        </div>
-        <div class="input-row">
-          <div class="input-group"><label for="win2-start">Fenster 2 von</label><input type="time" id="win2-start"></div>
-          <div class="input-group"><label for="win2-end">bis</label><input type="time" id="win2-end"></div>
+          <div class="input-group" style="margin-bottom:0;"><label for="fin-start">Fertig ab</label><input type="time" id="fin-start"></div>
+          <div class="input-group" style="margin-bottom:0;"><label for="fin-end">bis</label><input type="time" id="fin-end"></div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-title"><span>Zeitplan</span></div>
-        <p class="card-subtitle">Zeiten sind Richtwerte, angepasst an die Raumtemperatur deines aktiven Starters. Auf 5 Minuten gerundet, mit Wochentag.</p>
+        <p class="card-subtitle">Der Ablauf passt sich an dein Brot oben an, an die Reifezeit und die Raumtemperatur deines Starters. Zeiten sind Richtwerte, auf 5 Minuten gerundet, mit Wochentag.</p>
         <div class="segmented" id="mode-seg">
           <button class="seg-btn active" data-mode="rueckwaerts">Fertig um</button>
           <button class="seg-btn" data-mode="vorwaerts">Gefüttert um</button>
@@ -649,13 +765,17 @@ Bildschirmen.
           <input type="datetime-local" id="input-bake-time">
         </div>
         <button class="btn-main" id="btn-calc-timeline">Zeitplan berechnen</button>
+        <button class="btn-secondary" id="btn-adapt" style="display:block;">Phasen an meine Fenster anpassen</button>
         <button class="btn-secondary" id="btn-optimal" style="display:block;">Nächsten optimalen Termin finden</button>
+        <p class="card-subtitle" style="margin:10px 0 0;">Anpassen hält deine gewählte Zeit fest und verschiebt Wartezeit, Stockgare und Stückgare, bis die Handgriffe in deine Fenster passen. Der Optimal-Knopf sucht dagegen selbst den frühesten Starttermin.</p>
+        <div class="timeline-tip" id="timeline-note" style="display:none; margin-top:12px;"></div>
         <div class="timeline-list" id="timeline-list"></div>
         <div class="copy-row" id="copy-row" style="display:none;">
           <button class="btn-secondary" id="btn-copy-timeline">Zeitplan kopieren</button>
         </div>
         <div class="copy-confirm" id="copy-confirm">In die Zwischenablage kopiert.</div>
       </div>
+      <p class="footer-note">Mengen, Zeiten und Temperaturen sind übliche Standardwerte aus der Bäckerpraxis, nicht an einer einzelnen geprüften Quelle abgeglichen. Backzeit, Backverlust und Gare-Zeiten beim ersten Backen gegenprüfen und im Zweifel nach Teig, Geruch und Optik gehen, nicht nur nach der Uhr.</p>
     </div>
 
     <!-- VERWERFEN -->
@@ -723,9 +843,24 @@ Bildschirmen.
       feedHistory: [],
       storageMode: 'raum',
       roomTemp: 22,
-      starterAmount: 50
+      starterAmount: 50,
+      // Füttern mit Rest: Rest im Glas, dazu frisches Mehl und Wasser
+      restG: 20,
+      feedFlour: opts.type === 'roggen' ? 40 : 50,
+      feedWater: 50,
+      peakH: opts.type === 'roggen' ? 6 : 8
     };
   }
+  function ensureStarter(s) {
+    const rye = s.type === 'roggen';
+    if (!(s.restG >= 0)) s.restG = 20;
+    if (!(s.feedFlour > 0)) s.feedFlour = rye ? 40 : 50;
+    if (!(s.feedWater > 0)) s.feedWater = 50;
+    if (!(s.peakH > 0)) s.peakH = rye ? 6 : 8;
+    return s;
+  }
+  // Hydration des Anstellguts: Wasser zu Mehl der Fütterung (Rest gleich angenommen)
+  function starterHydration(s) { return s && s.feedFlour > 0 ? s.feedWater / s.feedFlour : 1; }
 
   function migrateLegacy() {
     try {
@@ -759,10 +894,14 @@ Bildschirmen.
   const defaultState = {
     starters: [],
     activeStarterId: null,
-    workWindows: [{ start: '07:00', end: '08:00' }, { start: '17:00', end: '21:00' }],
+    workWindows: [{ start: '06:00', end: '07:00' }, { start: '16:00', end: '21:00' }],
     foldCount: 0,
     foldTimerEnd: null,
-    scheduleMode: 'rueckwaerts'
+    scheduleMode: 'rueckwaerts',
+    finishWin: { start: '17:00', end: '19:00' },
+    presets: [],
+    bread: { weight: 750, rye: 0, whole: 0, starterId: null, seeds: false, seedKinds: ['leinsamen', 'sonnenblumenkerne'], nuts: false, nutPct: 18, form: 'auto', feel: 'normal', hydAdj: 0, loss: 12, presetId: 'weizen' },
+    flours: { wv: true, rv: true, rh: false }
   };
 
   function loadState() {
@@ -779,6 +918,18 @@ Bildschirmen.
   function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
   let state = loadState();
+  if (state.bread && state.bread.rye === undefined && state.bread.type) {
+    const tmap = { weizen: [0, 0], misch: [0.3, 0], roggen: [0.8, 0], vollkorn: [0.4, 1] };
+    const m = tmap[state.bread.type] || [0, 0];
+    state.bread.rye = m[0]; state.bread.whole = m[1];
+    state.bread.presetId = null;
+  }
+  state.bread = { ...defaultState.bread, ...(state.bread || {}) };
+  if (!Array.isArray(state.bread.seedKinds)) state.bread.seedKinds = [];
+  if (!Array.isArray(state.presets)) state.presets = [];
+  state.flours = { ...defaultState.flours, ...(state.flours || {}) };
+  if (!state.finishWin) state.finishWin = { start: '17:00', end: '19:00' };
+  state.starters.forEach(ensureStarter);
 
   function getStarter(id) { return state.starters.find(s => s.id === id) || null; }
   function getActiveStarter() { return getStarter(state.activeStarterId); }
@@ -811,6 +962,7 @@ Bildschirmen.
     tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     tabPanels.forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
     if (name === 'fuettern') renderFuettern();
+    if (name === 'rezepte') renderRecipe();
     if (name === 'ansetzen') { closeAddFlow(); closeDetail(); renderStarterList(); }
   }
 
@@ -1169,10 +1321,11 @@ Bildschirmen.
   // ===================================================================
   // FÜTTERN
   // ===================================================================
-  function stageFromEffectiveHours(h) {
-    if (h < 2) return { label: 'Frisch gefüttert', pill: 'Ruhig, baut noch auf', warn: false };
-    if (h < 6) return { label: 'Aktiv, wächst', pill: 'Auf gutem Weg', warn: false };
-    if (h < 10) return { label: 'Peak, jetzt backen', pill: 'Bester Zeitpunkt für Teig', warn: false };
+  function stageFromEffectiveHours(h, P) {
+    P = P || 8;
+    if (h < 0.25 * P) return { label: 'Frisch gefüttert', pill: 'Ruhig, baut noch auf', warn: false };
+    if (h < 0.7 * P) return { label: 'Aktiv, wächst', pill: 'Auf gutem Weg', warn: false };
+    if (h < 1.3 * P) return { label: 'Peak, jetzt backen', pill: 'Bester Zeitpunkt für Teig', warn: false };
     return { label: 'Überreif', pill: 'Riecht evtl. sauer, jetzt füttern', warn: true };
   }
 
@@ -1191,22 +1344,43 @@ Bildschirmen.
     s.roomTemp = parseFloat(e.target.value) || 22;
     saveState();
   });
-  document.getElementById('input-starteramount').addEventListener('input', (e) => {
-    const s = getActiveStarter();
-    if (!s) return;
-    s.starterAmount = parseFloat(e.target.value) || 50;
-    saveState();
-    renderRatioGrams();
-  });
+  function bindFeedNum(id, key, min, max) {
+    document.getElementById(id).addEventListener('input', (e) => {
+      const s = getActiveStarter();
+      if (!s) return;
+      const v = parseFloat(e.target.value);
+      if (!isFinite(v) || v < min || v > max) return;
+      s[key] = v;
+      saveState();
+      renderRatioGrams();
+    });
+  }
+  bindFeedNum('input-rest', 'restG', 0, 500);
+  bindFeedNum('input-feedflour', 'feedFlour', 10, 500);
+  bindFeedNum('input-feedwater', 'feedWater', 10, 500);
+  bindFeedNum('input-peakh', 'peakH', 2, 24);
 
   function renderRatioGrams() {
     const s = getActiveStarter();
     if (!s) return;
-    const [r, f, w] = s.feedRatio.split(':').map(Number);
-    const unit = s.starterAmount / r;
     document.getElementById('ratio-grams').textContent =
-      `${Math.round(unit * r)} g Anstellgut + ${Math.round(unit * f)} g Mehl + ${Math.round(unit * w)} g Wasser`;
+      `${s.restG} g Rest + ${s.feedFlour} g Mehl + ${s.feedWater} g Wasser = ${s.restG + s.feedFlour + s.feedWater} g. Hydration des Starters ca. ${Math.round(starterHydration(s) * 100)} %, wenn der Rest gleich feucht ist.`;
   }
+
+  document.getElementById('btn-peak-now').addEventListener('click', () => {
+    const s = getActiveStarter();
+    const msg = document.getElementById('peak-msg');
+    msg.style.display = 'block';
+    if (!s || !s.lastFeed || s.storageMode !== 'raum') { msg.textContent = 'Das geht nur bei Raumtemperatur und nach einer protokollierten Fütterung.'; return; }
+    const eff = (Date.now() - new Date(s.lastFeed).getTime()) / 3600000 * (s.roomTemp / 22);
+    if (eff < 1 || eff > 30) { msg.textContent = 'Seit der letzten Fütterung sind weniger als 1 oder mehr als 30 Stunden vergangen, das übernehme ich nicht.'; return; }
+    s.peakH = Math.round(eff * 2) / 2;
+    saveState();
+    renderFuettern();
+    const m2 = document.getElementById('peak-msg');
+    m2.style.display = 'block';
+    m2.textContent = `Gespeichert: backbereit nach ca. ${s.peakH} Stunden (auf 22 °C umgerechnet).`;
+  });
 
   function renderStarterSwitcher() {
     const row = document.getElementById('starter-switcher');
@@ -1252,9 +1426,10 @@ Bildschirmen.
     document.querySelectorAll('#storage-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.storage === s.storageMode));
     document.getElementById('roomtemp-group').style.display = s.storageMode === 'raum' ? 'block' : 'none';
     document.getElementById('input-roomtemp').value = s.roomTemp;
-    document.getElementById('input-starteramount').value = s.starterAmount;
-
-    document.querySelectorAll('.ratio-btn').forEach(b => b.classList.toggle('active', b.dataset.ratio === s.feedRatio));
+    [['input-rest', 'restG'], ['input-feedflour', 'feedFlour'], ['input-feedwater', 'feedWater'], ['input-peakh', 'peakH']].forEach(([id, k]) => {
+      const el = document.getElementById(id);
+      if (document.activeElement !== el) el.value = s[k];
+    });
     renderRatioGrams();
     renderHistory();
     tickClock();
@@ -1296,7 +1471,7 @@ Bildschirmen.
 
     const factor = s.roomTemp / 22;
     const effectiveHours = (h + m / 60) * factor;
-    const stage = stageFromEffectiveHours(effectiveHours);
+    const stage = stageFromEffectiveHours(effectiveHours, s.peakH);
     stageLabelEl.textContent = stage.label;
     pillEl.textContent = stage.pill;
     pillEl.classList.toggle('warn', stage.warn);
@@ -1322,84 +1497,430 @@ Bildschirmen.
     });
   }
 
-  document.getElementById('ratio-row').addEventListener('click', (e) => {
-    const btn = e.target.closest('.ratio-btn');
-    if (!btn) return;
-    const s = getActiveStarter();
-    if (!s) return;
-    s.feedRatio = btn.dataset.ratio;
-    saveState();
-    renderFuettern();
-  });
-
   document.getElementById('btn-feed-now').addEventListener('click', () => {
     const s = getActiveStarter();
     if (!s) return;
     s.lastFeed = new Date().toISOString();
-    s.feedHistory.push({ time: s.lastFeed, ratio: s.feedRatio });
+    s.feedHistory.push({ time: s.lastFeed, ratio: `${s.restG} g Rest + ${s.feedFlour} Mehl + ${s.feedWater} Wasser` });
     if (s.feedHistory.length > 50) s.feedHistory = s.feedHistory.slice(-50);
     saveState();
     renderFuettern();
   });
 
   // ---------- ARBEITSZEITFENSTER ----------
+  // Handgriffe, die in ein Fenster fallen müssen: Füttern, Mischen, Falten,
+  // Formen, Ofen anheizen, Einschieben, Herausnehmen.
   function renderWorkWindows() {
-    document.getElementById('win1-start').value = state.workWindows[0].start;
-    document.getElementById('win1-end').value = state.workWindows[0].end;
-    document.getElementById('win2-start').value = state.workWindows[1].start;
-    document.getElementById('win2-end').value = state.workWindows[1].end;
+    const list = document.getElementById('win-list');
+    list.innerHTML = state.workWindows.map((w, i) => `
+      <div class="win-row">
+        <div class="input-group"><label>Fenster ${i + 1} von</label><input type="time" data-win="${i}" data-k="start" value="${w.start || ''}"></div>
+        <div class="input-group"><label>bis</label><input type="time" data-win="${i}" data-k="end" value="${w.end || ''}"></div>
+        <button class="win-del" data-del="${i}" aria-label="Fenster ${i + 1} entfernen" ${state.workWindows.length <= 1 ? 'disabled' : ''}>✕</button>
+      </div>`).join('');
+    const f = state.finishWin || { start: '', end: '' };
+    document.getElementById('fin-start').value = f.start || '';
+    document.getElementById('fin-end').value = f.end || '';
   }
-  ['win1-start', 'win1-end', 'win2-start', 'win2-end'].forEach(id => {
+  document.getElementById('win-list').addEventListener('change', (e) => {
+    const inp = e.target.closest('input[data-win]');
+    if (!inp) return;
+    state.workWindows[Number(inp.dataset.win)][inp.dataset.k] = inp.value;
+    saveState();
+  });
+  document.getElementById('win-list').addEventListener('click', (e) => {
+    const del = e.target.closest('.win-del');
+    if (!del || del.disabled) return;
+    state.workWindows.splice(Number(del.dataset.del), 1);
+    saveState();
+    renderWorkWindows();
+  });
+  document.getElementById('btn-win-add').addEventListener('click', () => {
+    state.workWindows.push({ start: '12:00', end: '13:00' });
+    saveState();
+    renderWorkWindows();
+  });
+  ['fin-start', 'fin-end'].forEach(id => {
     document.getElementById(id).addEventListener('change', (e) => {
-      const idx = id.startsWith('win1') ? 0 : 1;
-      const key = id.endsWith('start') ? 'start' : 'end';
-      state.workWindows[idx][key] = e.target.value;
+      if (!state.finishWin) state.finishWin = { start: '', end: '' };
+      state.finishWin[id === 'fin-start' ? 'start' : 'end'] = e.target.value;
       saveState();
     });
   });
+  function hhmmStr(date) {
+    return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+  }
   function isInWorkWindow(date) {
-    const hh = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+    const hh = hhmmStr(date);
     return state.workWindows.some(w => w.start && w.end && hh >= w.start && hh <= w.end);
   }
+  function hasWindows() { return state.workWindows.some(w => w.start && w.end && w.start < w.end); }
+  function hasFinishWin() { const f = state.finishWin; return !!(f && f.start && f.end && f.start < f.end); }
+  function inFinishWin(date) {
+    if (!hasFinishWin()) return true;
+    const hh = hhmmStr(date);
+    return hh >= state.finishWin.start && hh <= state.finishWin.end;
+  }
 
-  // ---------- ZEITPLAN (REZEPTE > BROT) ----------
-  const scheduleSteps = [
-    { h: 0, label: 'Starter füttern', desc: 'Frisch gefüttert, Fütterungsverhältnis wie im Tab Füttern eingestellt.' },
-    { h: 8, label: 'Starter bei Peak, Autolyse ansetzen', desc: 'Starter hat sich mehr als verdoppelt, Blasen an der Oberfläche, mild-säuerlicher Geruch. Mehl und Wasser für den Hauptteig vermischen, 30 bis 60 Minuten ruhen lassen.', tip: 'Riecht er schon deutlich nach Nagellackentferner, ist er überreif, siehe Tab Problem.' },
-    { h: 8.5, label: 'Kneten, Salz einarbeiten', desc: 'Teig fühlt sich noch klebrig an, das gibt sich beim Falten.' },
-    { h: 9, label: 'Dehnen und Falten, 3x alle 30 Minuten', desc: 'Teig wird nach jeder Faltung spürbar straffer und glatter.', fold: true },
-    { h: 13, label: 'Stockgare Ende, Teig formen', desc: 'Teig hat sichtbar an Volumen zugenommen, wirkt luftig-leicht beim Anheben.' },
-    { h: 13.5, label: 'Stückgare im Kühlschrank, über Nacht', desc: 'Reift langsam weiter, entwickelt mehr Aroma.', tip: 'Länger im Kühlschrank macht das Brot saurer, kürzer macht es milder (siehe Tab Problem).' },
-    { h: 19, label: 'Ofen vorheizen mit Topf oder Stein', desc: 'Teig ist deutlich aufgegangen, Fingerdruck geht langsam zurück.' },
-    { h: 19.5, label: 'Einschneiden und backen', desc: '' },
-    { h: 20, label: 'Fertig gebacken', desc: 'Kruste dunkelbraun, beim Klopfen auf den Boden ein hohler Klang.' }
+  // ===================================================================
+  // BROT-KONFIGURATOR (Rezepte > Brot)
+  // Mengen als Bäckerprozente, bezogen auf das gesamte Mehl inklusive
+  // Mehl im Anstellgut. Alle Werte sind übliche Standardwerte aus der
+  // Bäckerpraxis, nicht an einer einzelnen geprüften Quelle abgeglichen.
+  // Hydration, Salz, Anstellgut-Anteil, Gärzeiten und Backform werden aus
+  // Roggenanteil und Vollkornanteil abgeleitet (lineare Näherung, Schätzwerte).
+  // ===================================================================
+  const SEED_SHARE = 0.12; // Saaten insgesamt, Anteil vom Gesamtmehl
+  const seedInfo = {
+    leinsamen: { name: 'Leinsamen', soak: 2 },
+    sonnenblumenkerne: { name: 'Sonnenblumenkerne', soak: 1 },
+    kuerbiskerne: { name: 'Kürbiskerne', soak: 1 },
+    sesam: { name: 'Sesam', soak: 1 }
+  };
+
+  const BUILTIN_PRESETS = [
+    { id: 'weizen', name: 'Weizenbrot', rye: 0, whole: 0 },
+    { id: 'luftig', name: 'Luftiges Weißbrot', rye: 0, whole: 0, feel: 'luftig' },
+    { id: 'misch-hell', name: 'Helles Mischbrot', rye: 0.3, whole: 0 },
+    { id: 'misch-dunkel', name: 'Dunkles Mischbrot', rye: 0.4, whole: 0.5 },
+    { id: 'roggen', name: 'Roggenbrot', rye: 0.8, whole: 0 },
+    { id: 'vollkorn', name: 'Vollkornbrot', rye: 0.4, whole: 1 },
+    { id: 'vk-saaten', name: 'Vollkorn-Saatenbrot', rye: 0.3, whole: 1, seeds: true, seedKinds: ['leinsamen', 'sonnenblumenkerne', 'kuerbiskerne'] },
+    { id: 'walnuss', name: 'Walnussbrot', rye: 0.3, whole: 0.3, nuts: true }
   ];
 
-  function scheduleFactor() {
-    const s = getActiveStarter();
-    const rt = s ? s.roomTemp : 22;
-    return 22 / (rt || 22);
+  function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
+  function lerpPts(pts, x) {
+    if (x <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (x <= pts[i][0]) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+      }
+    }
+    return pts[pts.length - 1][1];
   }
 
-  function computeSchedule(feedDate) {
-    const factor = scheduleFactor();
-    return scheduleSteps.map(s => ({ ...s, time: round5(new Date(feedDate.getTime() + s.h * factor * 3600 * 1000)) }));
+  function breadLabel(r, w) {
+    if (w >= 0.75) return r < 0.15 ? 'Weizenvollkornbrot' : (r >= 0.7 ? 'Roggenvollkornbrot' : 'Vollkornbrot');
+    if (r < 0.15) return w >= 0.25 ? 'Weizenbrot mit Vollkornanteil' : 'Weizenbrot';
+    if (r >= 0.7) return 'Roggenbrot';
+    if (r >= 0.5) return 'Roggenmischbrot';
+    if (r < 0.35 && w < 0.3) return 'Helles Mischbrot';
+    if (r >= 0.45 || w >= 0.5) return 'Dunkles Mischbrot';
+    return 'Mischbrot';
   }
 
-  document.getElementById('mode-seg').addEventListener('click', (e) => {
-    const btn = e.target.closest('.seg-btn');
-    if (!btn) return;
-    state.scheduleMode = btn.dataset.mode;
-    saveState();
-    document.querySelectorAll('#mode-seg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
-    document.getElementById('bake-time-label').textContent = state.scheduleMode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Starter gefüttert um';
-    document.getElementById('btn-optimal').style.display = state.scheduleMode === 'rueckwaerts' ? 'block' : 'none';
-  });
+  // Leitet aus Mehlzusammensetzung, Charakter und Mehlvorrat alle Backparameter ab.
+  function deriveBread(b) {
+    const fl = state.flours || { wv: true, rv: true, rh: false };
+    const r = clamp(Number(b.rye) || 0, 0, 1), w = clamp(Number(b.whole) || 0, 0, 1);
+    const feel = b.feel === 'luftig' || b.feel === 'kraeftig' ? b.feel : 'normal';
+    const wheat = 1 - r;
+    // Ohne Roggenmehl 1150 ist Roggen immer Vollkorn. Ohne Weizenvollkorn gibt es nur Weizen 550.
+    const ryeWhole = fl.rh ? w : 1;
+    const wheatWhole = fl.wv ? w : 0;
+    const flours = [
+      { key: 'wh', name: 'Weizenmehl 550', grain: 'weizen', share: wheat * (1 - wheatWhole) },
+      { key: 'wv', name: 'Weizenvollkornmehl', grain: 'weizen', share: wheat * wheatWhole },
+      { key: 'rh', name: 'Roggenmehl 1150', grain: 'roggen', share: r * (1 - ryeWhole) },
+      { key: 'rv', name: 'Roggenvollkornmehl', grain: 'roggen', share: r * ryeWhole }
+    ].filter(f => f.share > 0.0005);
+    const weff = r * ryeWhole + wheat * wheatWhole; // effektiver Vollkornanteil am Gesamtmehl
+    const autoPan = r >= 0.5 || weff >= 0.75;
+    const pan = b.form === 'kasten' ? true : (b.form === 'topf' ? false : autoPan);
+    const fb = lerpPts([[0, 1], [0.3, 0.89], [0.8, 0.17], [1, 0.12]], r) * (1 - 0.25 * weff) * (feel === 'luftig' ? 1.15 : 1);
+    const bulkDef = Math.max(0.5, 4.5 * fb);
+    const bulk = [Math.max(0.5, Math.min(3.5 * fb, bulkDef)), bulkDef, Math.max(6 * fb, bulkDef + 0.5)];
+    const pf = 1 - 0.2 * r;
+    const fridgeRange = feel === 'luftig' ? [10, 13, 18] : (feel === 'kraeftig' ? [8, 10, 14] : [8, 10, 16]);
+    const proof = pan
+      ? { fridge: false, range: [1 * pf, 1.5 * pf, 2.5 * pf] }
+      : { fridge: true, range: fridgeRange };
+    let folds = r >= 0.6 ? 0 : (r >= 0.25 || weff >= 0.5 ? 2 : 3);
+    if (feel === 'luftig' && r < 0.4 && weff < 0.5) folds = 4;
+    if (feel === 'kraeftig') folds = Math.min(folds, 2);
+    const autolyse = r >= 0.6 ? null
+      : (weff >= 0.5 ? { label: 'Mehl quellen lassen', lead: 1 } : { label: 'Autolyse: Mehl und Wasser mischen', lead: feel === 'luftig' ? 1.5 : 1 });
+    const feelAdj = feel === 'luftig' ? 0.07 * clamp(1 - r / 0.5, 0, 1) : (feel === 'kraeftig' ? -0.04 : 0);
+    const hydAdj = clamp(Number(b.hydAdj) || 0, -10, 10) / 100;
+    const pct = n => Math.round(n * 100);
+    return {
+      label: breadLabel(r, weff),
+      feel, weff,
+      desc: `${pct(wheat)} % Weizen, ${pct(r)} % Roggen, davon ${pct(weff)} % Vollkorn. ${pan ? 'In der Kastenform gebacken.' : 'Im Topf gebacken.'}`,
+      flours,
+      hydration: clamp(0.70 + 0.10 * r + 0.08 * weff + feelAdj + hydAdj, 0.6, 0.9),
+      salt: 0.02 - 0.002 * r,
+      starterPct: 0.20 + 0.19 * r + 0.025 * weff,
+      pan, folds, autolyse, bulk, proof,
+      bakeBase: 30 + 12 * r + 5 * weff
+    };
+  }
 
+  function breadStarter() {
+    const id = state.bread.starterId;
+    const picked = id ? getStarter(id) : null;
+    if (picked && picked.starterActive) return picked;
+    const act = getActiveStarter();
+    if (act && act.starterActive) return act;
+    return activeStarters()[0] || null;
+  }
+  function starterFlourName(s) {
+    if (!s) return 'Mehl';
+    if (s.type === 'weizen') return 'Weizenmehl';
+    if (s.type === 'roggen') return 'Roggenmehl';
+    if (s.type === 'dinkel') return 'Dinkelmehl';
+    return s.typeLabel || 'Mehl';
+  }
+  function tempFactor(s) { return 22 / ((s && s.roomTemp) || 22); }
+  function ceil5(x) { return Math.ceil(x / 5 - 1e-6) * 5; }
+
+  // Füttern mit Rest: Rest bleibt im Glas, frisches Mehl und Wasser kommen
+  // dazu. Frische Menge muss mindestens so groß sein wie das, was in den
+  // Teig geht, sonst bleibt weniger als der Rest im Glas.
+  function feedAmounts(s, need) {
+    const bf = s ? s.feedFlour : 50, bw = s ? s.feedWater : 50, rest = s ? s.restG : 20;
+    const k = Math.max(1, need / (bf + bw));
+    return { flour: ceil5(bf * k), water: ceil5(bw * k), rest, scaled: k > 1 };
+  }
+
+  function computeRecipe() {
+    const b = state.bread;
+    const t = deriveBread(b);
+    const starter = breadStarter();
+    const sh = starterHydration(starter);
+    const loss = Math.min(30, Math.max(0, Number(b.loss) || 0)) / 100;
+    const dough = b.weight / (1 - loss);
+    const kinds = b.seeds ? b.seedKinds.filter(k => seedInfo[k]) : [];
+    const perKind = kinds.length ? SEED_SHARE / kinds.length : 0;
+    let soakFrac = 0;
+    kinds.forEach(k => { soakFrac += perKind * seedInfo[k].soak; });
+    const seedFrac = kinds.length ? SEED_SHARE : 0;
+    const nutFrac = b.nuts ? clamp(Number(b.nutPct) || 0, 0, 40) / 100 : 0;
+    // Teig = F * (1 + Wasser + Salz + Saaten + Quellwasser + Nüsse), F = Gesamtmehl
+    const F = dough / (1 + t.hydration + t.salt + seedFrac + soakFrac + nutFrac);
+    const S = t.starterPct * F;
+    const starterFlour = S / (1 + sh);
+    const starterWater = S - starterFlour;
+    // Mehl im Anstellgut wird vom passenden Mehl im Rezept abgezogen
+    const buckets = t.flours.map(f => ({ ...f, g: F * f.share }));
+    let left = starterFlour;
+    const grain = starter && starter.type === 'roggen' ? 'roggen' : 'weizen';
+    [false, true].forEach(vk => {
+      buckets.filter(x => x.grain === grain && (x.key.endsWith('v') === vk)).forEach(x => {
+        const take = Math.min(x.g, left); x.g -= take; left -= take;
+      });
+    });
+    if (left > 0.01) {
+      const tot = buckets.reduce((a, x) => a + x.g, 0);
+      buckets.forEach(x => { x.g -= left * x.g / tot; });
+    }
+    return {
+      type: t, rye: clamp(Number(b.rye) || 0, 0, 1), whole: t.weff,
+      starter, weight: b.weight, loss, dough, F, starterG: S, starterFlour, starterWater, starterHyd: sh,
+      flours: buckets.filter(x => x.g > 0.5).map(x => ({ name: x.name, g: x.g })),
+      mainWater: t.hydration * F - starterWater, totalWater: t.hydration * F,
+      salt: t.salt * F,
+      seeds: kinds.map(k => ({ key: k, name: seedInfo[k].name, g: perKind * F, water: perKind * F * seedInfo[k].soak })),
+      nutG: nutFrac * F,
+      feed: feedAmounts(starter, S),
+      bakeMin: Math.round((t.bakeBase + b.weight / 50) / 5) * 5
+    };
+  }
+
+  // Dauern der flexiblen Abschnitte (Stunden, bereits an die Raumtemperatur angepasst)
+  function durationSpec(t, s) {
+    const f = tempFactor(s);
+    const P = (s ? s.peakH : 8) * f;
+    const pf = t.proof.fridge ? 1 : f;
+    return {
+      peak: { min: Math.max(3, P * 0.8), def: P, max: Math.max(P * 1.3, 4) },
+      bulk: { min: t.bulk[0] * f, def: t.bulk[1] * f, max: t.bulk[2] * f },
+      proof: { min: t.proof.range[0] * pf, def: t.proof.range[1] * pf, max: t.proof.range[2] * pf }
+    };
+  }
+
+  // Zeitpunkte der Schlüsselschritte in Stunden ab dem Füttern
+  function planOffsets(r, d) {
+    const mix = d.peak;
+    const shape = mix + d.bulk;
+    let preheat, bake;
+    if (r.type.proof.fridge) { preheat = shape + d.proof; bake = preheat + 0.75; }
+    else { bake = shape + d.proof; preheat = bake - 0.75; }
+    const done = bake + r.bakeMin / 60;
+    return { mix, shape, preheat, bake, done };
+  }
+
+  function buildPlan(r, d) {
+    const t = r.type, s = r.starter;
+    const o = planOffsets(r, d);
+    const g = n => Math.round(n);
+    const flourStr = r.flours.map(f => `${g(f.g)} g ${f.name}`).join(' und ');
+    const ryeHeavy = r.rye >= 0.6;
+    const steps = [];
+
+    // Füttern mit Rest
+    const fd = r.feed;
+    const total = fd.rest + fd.flour + fd.water;
+    steps.push({
+      id: 'feed', h: 0,
+      label: s ? `Starter füttern (${s.name})` : 'Starter füttern',
+      desc: `Altes Anstellgut abschöpfen und ${fd.rest} g im Glas lassen. Dazu ${fd.flour} g ${starterFlourName(s)} und ${fd.water} g Wasser, gut verrühren. Das ergibt ungefähr ${total} g, davon gehen ${g(r.starterG)} g in den Teig. Der Rest bleibt im Glas.${fd.scaled ? ' Die Mengen sind größer als deine Standardfütterung, weil das Rezept mehr Anstellgut braucht.' : ''}`,
+      tip: s && s.storageMode === 'kuehlschrank' ? 'Kommt der Starter direkt aus dem Kühlschrank, ihn vorher ein bis zwei Mal bei Raumtemperatur füttern, sonst ist er zum Backen oft nicht fit genug.' : ''
+    });
+
+    if (r.seeds.length) {
+      steps.push({
+        id: 'quell', h: 0,
+        label: 'Quellstück ansetzen',
+        desc: r.seeds.map(x => `${g(x.g)} g ${x.name} mit ${g(x.water)} g Wasser`).join(', ') + ' übergießen, abdecken und bis zum Teigmischen stehen lassen. Die Saaten ziehen das Wasser vorher und nehmen es dem Teig später nicht weg.'
+      });
+    }
+
+    if (t.autolyse) {
+      steps.push({
+        id: 'autolyse', h: o.mix - t.autolyse.lead,
+        label: t.autolyse.label,
+        desc: `${flourStr} mit ${g(r.mainWater)} g Wasser (noch ohne Salz und Anstellgut) zu einem rauen Teig verrühren, abdecken und ruhen lassen.${r.whole >= 0.5 ? ' Vollkornmehl braucht Zeit, um das Wasser aufzunehmen.' : ''}`
+      });
+    }
+
+    const seedMix = r.seeds.length ? ' Das Quellstück samt Wasser mit unterarbeiten.' : '';
+    const nutNow = r.nutG > 0 && t.folds === 0;
+    const nutMix = nutNow ? ` Die ${g(r.nutG)} g Walnüsse (grob gehackt) am Ende unterheben.` : '';
+    if (ryeHeavy) {
+      steps.push({
+        id: 'mix', h: o.mix,
+        label: 'Teig rühren',
+        desc: `${flourStr}, ${g(r.mainWater)} g Wasser, ${g(r.starterG)} g Anstellgut (auf dem Höhepunkt: mehr als verdoppelt, Blasen, mild säuerlich) und ${r.salt.toFixed(1)} g Salz etwa 5 Minuten zu einem weichen, klebrigen Teig verrühren.${seedMix}${nutMix} Roggenteig bleibt klebrig und lässt sich nicht kneten wie Weizenteig, das ist richtig so.`,
+        tip: 'Riecht der Starter deutlich nach Nagellackentferner, ist er überreif (siehe Tab Problem).'
+      });
+    } else {
+      steps.push({
+        id: 'mix', h: o.mix,
+        label: 'Anstellgut und Salz einarbeiten',
+        desc: `${g(r.starterG)} g Anstellgut (auf dem Höhepunkt: mehr als verdoppelt, Blasen, mild säuerlich) und ${r.salt.toFixed(1)} g Salz in den Teig einarbeiten.${t.autolyse ? '' : ` Dazu ${flourStr} und ${g(r.mainWater)} g Wasser.`}${seedMix}${nutMix} Teig kneten, bis er zusammenhält. Er fühlt sich noch klebrig an, das gibt sich beim Falten.`,
+        tip: 'Riecht der Starter deutlich nach Nagellackentferner, ist er überreif (siehe Tab Problem).'
+      });
+    }
+
+    if (t.folds > 0) {
+      steps.push({
+        id: 'fold', h: o.mix + 0.5,
+        label: `Dehnen und Falten, ${t.folds}x alle 30 Minuten`,
+        desc: t.feel === 'luftig'
+          ? 'Teig an einer Seite hochziehen, dehnen und über sich falten, rundherum. Sanft arbeiten, damit die Gasblasen im Teig bleiben. Der Teig wird nach jeder Runde glatter und elastischer.' + (r.nutG > 0 ? ` Beim ersten Falten die ${g(r.nutG)} g Walnüsse (grob gehackt) einarbeiten.` : '')
+          : r.nutG > 0
+          ? `Teig wird nach jeder Faltung spürbar straffer und glatter. Beim ersten Falten die ${g(r.nutG)} g Walnüsse (grob gehackt, nach Wunsch kurz in der Pfanne angeröstet) einarbeiten.`
+          : 'Teig wird nach jeder Faltung spürbar straffer und glatter.',
+        fold: true
+      });
+    }
+
+    if (t.pan) {
+      steps.push({
+        id: 'shape', h: o.shape,
+        label: 'Stockgare Ende, in die Kastenform füllen',
+        desc: 'Teig mit nassen Händen in die gefettete Kastenform füllen und die Oberfläche glatt streichen.'
+      });
+      steps.push({
+        id: 'proof', h: o.shape,
+        label: 'Stückgare bei Raumtemperatur',
+        desc: ryeHeavy
+          ? 'Fertig, wenn der Teig sichtbar gewachsen ist und die Oberfläche kleine Risse zeigt.'
+          : 'Fertig, wenn der Teig sichtbar gewachsen ist und die Oberfläche leicht gewölbt ist.',
+        tip: ryeHeavy ? 'Zu lange Gare lässt Roggenbrot beim Backen einfallen. Im Zweifel lieber früher backen.' : ''
+      });
+    } else {
+      steps.push({
+        id: 'shape', h: o.shape,
+        label: 'Stockgare Ende, Teig formen',
+        desc: t.feel === 'luftig'
+          ? 'Teig hat deutlich an Volumen zugelegt, wackelt beim Schütteln der Schüssel und zeigt Blasen. Sanft auf die Arbeitsfläche lösen, rund vorformen, 20 bis 30 Minuten ruhen lassen, dann straff einschlagen und mit Naht nach oben in den bemehlten Gärkorb setzen. Die Spannung an der Oberfläche trägt das Volumen.'
+          : 'Teig hat sichtbar an Volumen zugelegt und wirkt luftig beim Anheben. Rund oder länglich vorformen, kurz ruhen lassen und straff in den bemehlten Gärkorb setzen.'
+      });
+      steps.push({
+        id: 'proof', h: o.shape,
+        label: 'Stückgare im Kühlschrank',
+        desc: 'Gärkorb abdecken und kalt stellen, das Brot reift langsam und bekommt mehr Aroma.',
+        tip: 'Länger im Kühlschrank macht das Brot saurer, kürzer macht es milder (siehe Tab Problem).'
+      });
+    }
+
+    steps.push({
+      id: 'preheat', h: o.preheat,
+      label: t.pan ? 'Ofen vorheizen (250 °C)' : 'Ofen mit Topf vorheizen (250 °C)',
+      desc: t.pan ? 'Ofen auf 250 °C vorheizen.' : 'Gusseisentopf mit Deckel mindestens 30 Minuten mitheizen.'
+    });
+    steps.push({
+      id: 'bake', h: o.bake,
+      label: t.pan ? 'Backen' : 'Einschneiden und backen',
+      desc: t.pan
+        ? `Form in den Ofen schieben, nach 10 bis 15 Minuten auf 200 °C reduzieren. Insgesamt ungefähr ${r.bakeMin} Minuten backen.`
+        : `Teig einschneiden und in den heißen Topf setzen. 20 Minuten mit Deckel bei 250 °C backen, dann Deckel ab, auf 220 °C reduzieren und fertig backen. Insgesamt ungefähr ${r.bakeMin} Minuten.`
+    });
+    steps.push({
+      id: 'done', h: o.done,
+      label: 'Fertig gebacken',
+      desc: t.pan || r.rye >= 0.3
+        ? 'Beim Klopfen auf den Boden klingt es hohl. Aus der Form oder dem Topf lösen und auf dem Gitter auskühlen lassen. Roggenhaltige Brote schmecken und schneiden sich am besten, wenn sie vor dem Anschneiden 12 bis 24 Stunden ruhen.'
+        : 'Kruste dunkelbraun, beim Klopfen auf den Boden klingt es hohl. Mindestens eine Stunde auf dem Gitter auskühlen lassen.'
+    });
+    return steps;
+  }
+
+  // ---------- Zeitplan: Anzeige, Berechnung, Suche ----------
   let currentSchedule = [];
+  let currentTitle = 'SourBoi Zeitplan';
+  let currentFoldTotal = 3;
 
-  function renderTimeline(schedule) {
+  function hhmm(d) { return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
+  function fmtH(h) {
+    const m = Math.round(h * 60 / 5) * 5;
+    const hh = Math.floor(m / 60), mm = m % 60;
+    return hh + ' h' + (mm ? ' ' + mm + ' min' : '');
+  }
+
+  function clearTimeline() {
+    currentSchedule = [];
+    document.getElementById('timeline-list').innerHTML = '';
+    document.getElementById('timeline-note').style.display = 'none';
+    document.getElementById('copy-row').style.display = 'none';
+    document.getElementById('copy-confirm').style.display = 'none';
+  }
+
+  // Handgriffe, bei denen du dabei sein musst
+  function criticalMoments(r, startMs, d) {
+    const H = 3600000, o = planOffsets(r, d);
+    const at = h => round5(new Date(startMs + h * H));
+    const list = [
+      { label: 'Füttern', t: at(0) },
+      { label: 'Teig mischen', t: at(o.mix) }
+    ];
+    for (let k = 1; k <= r.type.folds; k++) list.push({ label: `Falten ${k}`, t: at(o.mix + 0.5 * k) });
+    list.push(
+      { label: r.type.pan ? 'In die Form füllen' : 'Formen', t: at(o.shape) },
+      { label: 'Ofen anheizen', t: at(o.preheat) },
+      { label: 'Einschieben', t: at(o.bake) },
+      { label: 'Herausnehmen', t: at(o.done) }
+    );
+    return list;
+  }
+  function missesFor(r, startMs, d) {
+    return criticalMoments(r, startMs, d).filter(m => !isInWorkWindow(m.t));
+  }
+
+  function renderPlan(r, start, d, extra) {
+    const steps = buildPlan(r, d);
+    const schedule = steps.map(s => ({ ...s, time: round5(new Date(start.getTime() + s.h * 3600000)) }));
+    state.foldCount = 0;
+    state.foldTimerEnd = null;
+    saveState();
     currentSchedule = schedule;
+    currentTitle = `SourBoi Zeitplan: ${r.type.label} ${Math.round(r.weight)} g`;
+    currentFoldTotal = r.type.folds;
+
     const list = document.getElementById('timeline-list');
     list.innerHTML = '';
     schedule.forEach((s) => {
@@ -1418,61 +1939,195 @@ Bildschirmen.
       list.appendChild(row);
     });
     renderFold();
+
+    const noteEl = document.getElementById('timeline-note');
+    const parts = [];
+    if (extra) parts.push(extra);
+    parts.push(`Gewählte Dauern: Warten auf den Starter ${fmtH(d.peak)}, Stockgare ${fmtH(d.bulk)}, Stückgare ${fmtH(d.proof)}${r.type.proof.fridge ? ' im Kühlschrank' : ''}.`);
+    if (hasWindows()) {
+      const miss = missesFor(r, start.getTime(), d);
+      if (miss.length === 0) {
+        parts.push('Alle Handgriffe liegen in deinen Arbeitszeitfenstern.');
+      } else {
+        parts.push('Außerhalb deiner Fenster: ' + miss.map(m => `${m.label} (${fmtDateTime(m.t)})`).join(', ') + '.');
+      }
+    }
+    noteEl.innerHTML = parts.join('<br>');
+    noteEl.classList.toggle('ok', !(hasWindows() && missesFor(r, start.getTime(), d).length > 0));
+    noteEl.style.display = 'block';
     document.getElementById('copy-row').style.display = 'flex';
     document.getElementById('copy-confirm').style.display = 'none';
   }
 
+  function setMode(mode) {
+    state.scheduleMode = mode;
+    saveState();
+    document.querySelectorAll('#mode-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    document.getElementById('bake-time-label').textContent = mode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Starter gefüttert um';
+  }
+  document.getElementById('mode-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    setMode(btn.dataset.mode);
+  });
+
   function calcAndRender() {
     const val = document.getElementById('input-bake-time').value;
     if (!val) {
+      clearTimeline();
       document.getElementById('timeline-list').innerHTML = '<div class="timeline-row"><span>Bitte zuerst eine Uhrzeit eintragen.</span></div>';
       return;
     }
-    const inputDate = new Date(val);
-    const factor = scheduleFactor();
-    let feedDate;
-    if (state.scheduleMode === 'rueckwaerts') {
-      feedDate = new Date(inputDate.getTime() - 20 * factor * 3600 * 1000);
-    } else {
-      feedDate = inputDate;
-    }
-    state.foldCount = 0;
-    state.foldTimerEnd = null;
-    saveState();
-    renderTimeline(computeSchedule(feedDate));
+    const input = new Date(val);
+    const r = computeRecipe();
+    const spec = durationSpec(r.type, r.starter);
+    const d = { peak: spec.peak.def, bulk: spec.bulk.def, proof: spec.proof.def };
+    const start = state.scheduleMode === 'rueckwaerts'
+      ? new Date(input.getTime() - planOffsets(r, d).done * 3600000)
+      : input;
+    renderPlan(r, start, d);
   }
   document.getElementById('btn-calc-timeline').addEventListener('click', calcAndRender);
 
-  document.getElementById('btn-optimal').addEventListener('click', () => {
-    const factor = scheduleFactor();
-    const shapeOffsetH = 13 * factor;
-    let found = null;
-    let t = round5(new Date(Date.now() + 5 * 60 * 1000));
-    const limit = new Date(Date.now() + 4 * 24 * 3600 * 1000);
-    while (t < limit) {
-      const shapeTime = new Date(t.getTime() + shapeOffsetH * 3600 * 1000);
-      if (isInWorkWindow(t) && isInWorkWindow(shapeTime)) { found = t; break; }
-      t = new Date(t.getTime() + 5 * 60 * 1000);
-    }
-    if (!found) {
-      document.getElementById('timeline-list').innerHTML = '<div class="timeline-row"><span>Keine passende Kombination in den nächsten 4 Tagen gefunden, Fenster oder Zeiten manuell prüfen.</span></div>';
-      document.getElementById('copy-row').style.display = 'none';
+  // Raster in Viertelstunden, damit alle Schritte glatt auf 5 Minuten fallen
+  function gridValues(spec) {
+    const q = x => Math.round(x * 4) / 4;
+    const vals = [];
+    for (let v = Math.ceil(spec.min * 4) / 4; v <= spec.max + 1e-9; v += 0.25) vals.push(q(v));
+    vals.push(q(spec.def));
+    return [...new Set(vals)].sort((a, b) => Math.abs(a - spec.def) - Math.abs(b - spec.def));
+  }
+  function devCost(spec, d) {
+    return Math.abs(d.peak - spec.peak.def) / spec.peak.def
+      + Math.abs(d.bulk - spec.bulk.def) / spec.bulk.def
+      + Math.abs(d.proof - spec.proof.def) / spec.proof.def;
+  }
+
+  // Zielzeit oder Startzeit ist vorgegeben: die flexiblen Phasen werden so
+  // gewählt, dass möglichst alle Handgriffe in deine Fenster fallen.
+  function adaptPhases(r, spec, anchorMs, mode) {
+    const H = 3600000;
+    const peaks = gridValues(spec.peak), bulks = gridValues(spec.bulk), proofs = gridValues(spec.proof);
+    let best = null;
+    peaks.forEach(peak => bulks.forEach(bulk => proofs.forEach(proof => {
+      const d = { peak, bulk, proof };
+      const o = planOffsets(r, d);
+      const startMs = mode === 'rueckwaerts' ? round5(new Date(anchorMs - o.done * H)).getTime() : anchorMs;
+      const past = startMs < Date.now() - 60000 ? 1 : 0;
+      const miss = missesFor(r, startMs, d).length;
+      const cost = devCost(spec, d);
+      if (!best || past < best.past || (past === best.past && (miss < best.miss || (miss === best.miss && cost < best.cost)))) {
+        best = { startMs, d, past, miss, cost };
+      }
+    })));
+    return best;
+  }
+
+  document.getElementById('btn-adapt').addEventListener('click', () => {
+    const val = document.getElementById('input-bake-time').value;
+    if (!val) {
+      clearTimeline();
+      document.getElementById('timeline-list').innerHTML = '<div class="timeline-row"><span>Bitte zuerst eine Uhrzeit eintragen. Je nach Modus ist das deine Fertig-Zeit oder der Zeitpunkt des Fütterns.</span></div>';
       return;
     }
-    state.scheduleMode = 'vorwaerts';
-    saveState();
-    document.querySelectorAll('#mode-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === 'vorwaerts'));
-    document.getElementById('bake-time-label').textContent = 'Starter gefüttert um';
-    document.getElementById('btn-optimal').style.display = 'none';
-    document.getElementById('input-bake-time').value = toDatetimeLocalValue(found);
-    state.foldCount = 0;
-    state.foldTimerEnd = null;
-    saveState();
-    renderTimeline(computeSchedule(found));
+    const r = computeRecipe();
+    const spec = durationSpec(r.type, r.starter);
+    const res = adaptPhases(r, spec, new Date(val).getTime(), state.scheduleMode);
+    let extra = 'Die flexiblen Phasen wurden an deine Fenster angepasst.';
+    if (res.past) extra = 'Dieser Ablauf würde in der Vergangenheit starten. Wähle eine spätere Zeit. ' + extra;
+    else if (res.miss > 0) extra = 'Für diese Zeit geht es nicht ohne Handgriffe außerhalb deiner Fenster. Das ist der beste Kompromiss. ' + extra;
+    renderPlan(r, new Date(res.startMs), res.d, extra);
+  });
+
+  // Frühester Start ab jetzt. Stufe 1: alle Handgriffe in den Fenstern und
+  // Fertig im Wunschfenster. Stufe 2: nur alle Handgriffe in den Fenstern.
+  // Stufe 3: Backende darf außerhalb liegen.
+  function searchStart(r, spec, level) {
+    const H = 3600000;
+    const inWin = ms => isInWorkWindow(round5(new Date(ms)));
+    const peaks = gridValues(spec.peak), bulks = gridValues(spec.bulk), proofs = gridValues(spec.proof);
+    let t = round5(new Date(Date.now() + 5 * 60000)).getTime();
+    const limit = Date.now() + 4 * 24 * H;
+    for (; t < limit; t += 5 * 60000) {
+      if (!inWin(t)) continue;
+      let best = null, bestCost = Infinity;
+      for (const peak of peaks) {
+        const mixMs = t + peak * H;
+        if (!inWin(mixMs)) continue;
+        let foldsOk = true;
+        for (let k = 1; k <= r.type.folds; k++) if (!inWin(mixMs + 0.5 * k * H)) { foldsOk = false; break; }
+        if (!foldsOk) continue;
+        for (const bulk of bulks) {
+          if (!inWin(t + (peak + bulk) * H)) continue;
+          for (const proof of proofs) {
+            const d = { peak, bulk, proof };
+            const o = planOffsets(r, d);
+            if (!inWin(t + o.preheat * H)) continue;
+            if (level <= 2 && !(inWin(t + o.bake * H) && inWin(t + o.done * H))) continue;
+            if (level === 1 && !inFinishWin(round5(new Date(t + o.done * H)))) continue;
+            const cost = devCost(spec, d);
+            if (cost < bestCost) { bestCost = cost; best = d; }
+          }
+        }
+      }
+      if (best) return { start: new Date(t), d: best, level };
+    }
+    return null;
+  }
+
+  // Wenn nichts komplett passt: wenigste Handgriffe außerhalb der Fenster
+  // (grobes Raster, damit die Suche auf dem Handy schnell bleibt)
+  function bestCompromise(r, spec) {
+    const H = 3600000;
+    const coarse = sp => {
+      const out = [];
+      for (let v = Math.ceil(sp.min * 2) / 2; v <= sp.max + 1e-9; v += 0.5) out.push(v);
+      return out.length ? out : [sp.def];
+    };
+    const peaks = coarse(spec.peak), bulks = coarse(spec.bulk), proofs = coarse(spec.proof);
+    let best = null;
+    let t = round5(new Date(Date.now() + 5 * 60000)).getTime();
+    const limit = Date.now() + 4 * 24 * H;
+    for (; t < limit; t += 15 * 60000) {
+      if (!isInWorkWindow(round5(new Date(t)))) continue;
+      peaks.forEach(peak => bulks.forEach(bulk => proofs.forEach(proof => {
+        const d = { peak, bulk, proof };
+        const miss = missesFor(r, t, d).length;
+        if (!best || miss < best.miss || (miss === best.miss && t === best.t && devCost(spec, d) < best.cost)) {
+          best = { t, d, miss, cost: devCost(spec, d) };
+        }
+      })));
+    }
+    return best ? { start: new Date(best.t), d: best.d, level: 4 } : null;
+  }
+
+  document.getElementById('btn-optimal').addEventListener('click', () => {
+    const r = computeRecipe();
+    const spec = durationSpec(r.type, r.starter);
+    let res = null;
+    if (hasWindows()) {
+      if (hasFinishWin()) res = searchStart(r, spec, 1);
+      if (!res) res = searchStart(r, spec, 2);
+      if (!res) res = searchStart(r, spec, 3);
+      if (!res) res = bestCompromise(r, spec);
+    }
+    if (!res) {
+      clearTimeline();
+      document.getElementById('timeline-list').innerHTML = '<div class="timeline-row"><span>In den nächsten 4 Tagen passt kein Ablauf in deine Arbeitszeitfenster. Trag mehr oder längere Fenster ein, vor allem am Abend, dann klappt Mischen und Falten.</span></div>';
+      return;
+    }
+    let extra = '';
+    if (res.level === 1) extra = 'Frühester Termin, bei dem alle Handgriffe in deinen Fenstern liegen und das Brot im Fertig-Wunschfenster rauskommt.';
+    else if (res.level === 2) extra = hasFinishWin() ? 'Im Fertig-Wunschfenster geht es in den nächsten 4 Tagen nicht. Das ist der früheste Termin, bei dem alle Handgriffe in deinen Fenstern liegen.' : 'Frühester Termin, bei dem alle Handgriffe in deinen Fenstern liegen.';
+    else if (res.level === 4) extra = 'Kein Ablauf passt komplett in deine Fenster. Das ist der beste Kompromiss der nächsten 4 Tage. Mit einem Starter, der später reift, oder zusätzlichen Fenstern wird es besser.';
+    else extra = 'Einschieben oder Herausnehmen liegt bei diesem Termin außerhalb deiner Fenster, alle anderen Handgriffe passen.';
+    setMode('vorwaerts');
+    document.getElementById('input-bake-time').value = toDatetimeLocalValue(res.start);
+    renderPlan(r, res.start, res.d, extra);
   });
 
   document.getElementById('btn-copy-timeline').addEventListener('click', () => {
-    const lines = ['SourBoi Zeitplan'].concat(currentSchedule.map(s => `${fmtDateTime(s.time)}  ${s.label}`));
+    const lines = [currentTitle].concat(currentSchedule.map(s => `${fmtDateTime(s.time)}  ${s.label}`));
     const text = lines.join('\n');
     const done = () => {
       const c = document.getElementById('copy-confirm');
@@ -1498,12 +2153,12 @@ Bildschirmen.
   function renderFold() {
     const box = document.getElementById('fold-box');
     if (!box) return;
-    if (state.foldCount >= 3) {
-      box.innerHTML = '<div class="fold-count">Alle 3 Faltungen erledigt.</div>';
+    if (state.foldCount >= currentFoldTotal) {
+      box.innerHTML = `<div class="fold-count">Alle ${currentFoldTotal} Faltungen erledigt.</div>`;
       return;
     }
     const active = !!state.foldTimerEnd;
-    let html = `<div class="fold-count">Faltung ${state.foldCount + 1} von 3</div>`;
+    let html = `<div class="fold-count">Faltung ${state.foldCount + 1} von ${currentFoldTotal}</div>`;
     if (active) {
       html += `<div class="fold-timer" id="fold-countdown">--:--</div>
         <button class="btn-small" id="btn-fold-done">Faltung erledigt</button>
@@ -1538,48 +2193,260 @@ Bildschirmen.
     el.textContent = String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
   }
 
-  // ===================================================================
-  // REZEPTE: BROT
-  // ===================================================================
-  const presets = {
-    sf: { name: 'San Francisco Style', ta: 170, hydration: 0.70, starterPct: 0.20, saltPct: 0.02 },
-    alltag: { name: 'Alltagsbrot', ta: 165, hydration: 0.65, starterPct: 0.15, saltPct: 0.02 },
-    vollkorn: { name: 'Vollkorn Kastenbrot', ta: 178, hydration: 0.72, starterPct: 0.25, saltPct: 0.018 }
-  };
-  let activePreset = 'sf';
+
+  // ---------- Konfigurator: Vorlagen, Eingaben und Rezeptanzeige ----------
+  function allPresets() { return BUILTIN_PRESETS.concat(state.presets || []); }
+  function findPreset(id) { return allPresets().find(p => p.id === id) || null; }
+
+  function applyPreset(p) {
+    const b = state.bread;
+    b.rye = p.rye; b.whole = p.whole;
+    b.seeds = !!p.seeds;
+    b.seedKinds = Array.isArray(p.seedKinds) ? p.seedKinds.slice() : ['leinsamen', 'sonnenblumenkerne'];
+    b.nuts = !!p.nuts;
+    b.nutPct = p.nutPct || 18;
+    b.form = p.form || 'auto';
+    b.feel = p.feel || 'normal';
+    b.hydAdj = p.hydAdj || 0;
+    if (p.weight) b.weight = p.weight;
+    if (p.loss !== undefined) b.loss = p.loss;
+    b.presetId = p.id;
+  }
+
+  function renderBreadConfig() {
+    const b = state.bread;
+    document.querySelectorAll('#bread-weight-seg .seg-btn').forEach(x => x.classList.toggle('active', Number(x.dataset.weight) === Number(b.weight)));
+    const wi = document.getElementById('input-weight');
+    if (document.activeElement !== wi) wi.value = b.weight;
+
+    document.getElementById('preset-row').innerHTML = allPresets().map(p =>
+      `<button class="chip-btn ${b.presetId === p.id ? 'active' : ''}" data-preset="${p.id}">${p.user ? '⭐ ' : ''}${p.name}</button>`
+    ).join('');
+    const cur = findPreset(b.presetId);
+    document.getElementById('btn-preset-del').style.display = cur && cur.user ? 'block' : 'none';
+
+    const rs = document.getElementById('slider-rye'), ws = document.getElementById('slider-whole');
+    if (document.activeElement !== rs) rs.value = Math.round(b.rye * 100);
+    if (document.activeElement !== ws) ws.value = Math.round(b.whole * 100);
+    document.getElementById('val-rye').textContent = Math.round(b.rye * 100) + ' %';
+    document.getElementById('val-whole').textContent = Math.round(b.whole * 100) + ' %';
+
+    const sel = document.getElementById('bread-starter-select');
+    const starters = activeStarters();
+    const curS = breadStarter();
+    if (starters.length === 0) {
+      sel.innerHTML = '<option value="">Kein aktiver Starter (Standardwerte)</option>';
+      sel.disabled = true;
+    } else {
+      sel.disabled = false;
+      sel.innerHTML = starters.map(s => `<option value="${s.id}" ${curS && curS.id === s.id ? 'selected' : ''}>${s.name} (${typeLabelFor(s)})</option>`).join('');
+    }
+
+    document.querySelectorAll('#bread-seeds-seg .seg-btn').forEach(x => x.classList.toggle('active', (x.dataset.seeds === 'on') === !!b.seeds));
+    const kinds = document.getElementById('bread-seedkinds');
+    kinds.style.display = b.seeds ? 'flex' : 'none';
+    kinds.innerHTML = Object.keys(seedInfo).map(k =>
+      `<button class="seg-btn ${b.seedKinds.includes(k) ? 'active' : ''}" data-seed="${k}">${seedInfo[k].name}</button>`
+    ).join('');
+    document.querySelectorAll('#bread-nuts-seg .seg-btn').forEach(x => x.classList.toggle('active', (x.dataset.nuts === 'on') === !!b.nuts));
+
+    document.querySelectorAll('#bread-feel-seg .seg-btn').forEach(x => x.classList.toggle('active', x.dataset.feel === (b.feel || 'normal')));
+    const feelText = {
+      luftig: 'Offene, weiche Krume. Mehr Wasser, mehr Falten, längere Gare, am besten mit hellem Weizenmehl.',
+      normal: 'Normale Krume, so wie bisher gerechnet.',
+      kraeftig: 'Festere, feuchte Krume mit weniger Wasser und weniger Falten.'
+    };
+    document.getElementById('feel-desc').textContent = feelText[b.feel || 'normal'];
+    document.querySelectorAll('#flour-seg .seg-btn').forEach(x => { if (x.dataset.fl !== 'wh') x.classList.toggle('active', !!state.flours[x.dataset.fl]); });
+    document.getElementById('flour-desc').textContent = (state.flours.rh ? '' : 'Ohne Roggen 1150 ist der Roggen im Rezept immer Vollkorn. ') + 'Weizen 00 nutzt du nur für Pizza und kommt hier nicht vor.';
+    const hi = document.getElementById('input-hydadj');
+    if (document.activeElement !== hi) hi.value = b.hydAdj || 0;
+    document.querySelectorAll('#bread-form-seg .seg-btn').forEach(x => x.classList.toggle('active', x.dataset.form === b.form));
+    const li = document.getElementById('input-loss');
+    if (document.activeElement !== li) li.value = b.loss;
+    const ni = document.getElementById('input-nutpct');
+    if (document.activeElement !== ni) ni.value = b.nutPct;
+  }
 
   function renderRecipe() {
-    const p = presets[activePreset];
-    document.getElementById('recipe-name').textContent = p.name;
-    document.getElementById('ta-badge').textContent = 'TA ' + p.ta;
-    const s = getActiveStarter();
-    document.getElementById('recipe-starter-ref').textContent = s
-      ? `Rechnet mit deinem aktiven Starter: ${s.name} (${typeLabelFor(s)}).`
-      : 'Noch kein aktiver Starter ausgewählt, Mengen gelten allgemein.';
-    const totalWeight = parseFloat(document.getElementById('input-weight').value) || 900;
-    const starterWeight = totalWeight * p.starterPct;
-    const remaining = totalWeight - starterWeight;
-    const flourFromStarter = starterWeight / 2;
-    const waterFromStarter = starterWeight / 2;
-    const flourMain = remaining / (1 + p.hydration + p.saltPct);
-    const waterMain = flourMain * p.hydration;
-    const salt = flourMain * p.saltPct;
-    const totalFlour = flourMain + flourFromStarter;
-    const totalWater = waterMain + waterFromStarter;
+    renderBreadConfig();
+    const r = computeRecipe();
+    const t = r.type, s = r.starter;
+    const g = n => Math.round(n);
+    const extras = [];
+    if (state.bread.seeds && r.seeds.length) extras.push('mit Saaten');
+    if (r.nutG > 0) extras.push('mit Walnüssen');
+    if (t.feel === 'luftig') extras.push('luftig');
+    if (t.feel === 'kraeftig') extras.push('kräftig');
+
+    document.getElementById('recipe-name').textContent = `${t.label}${extras.length ? ' ' + extras.join(' und ') : ''}, ${g(r.weight)} g`;
+    document.getElementById('ta-badge').textContent = 'TA ' + Math.round(100 + t.hydration * 100);
+    document.getElementById('recipe-starter-ref').textContent = `${t.desc} Gerechnet mit ${s ? `${s.name} (${typeLabelFor(s)}, ${Math.round(r.starterHyd * 100)} % Hydration)` : 'Standardwerten, es ist kein aktiver Starter vorhanden'}.`;
+
     document.getElementById('recipe-stats').innerHTML = `
-      <div class="stat-box">Mehl gesamt<strong>${Math.round(totalFlour)} g</strong></div>
-      <div class="stat-box">Wasser gesamt<strong>${Math.round(totalWater)} g</strong></div>
-      <div class="stat-box">Sauerteig aktiv<strong>${Math.round(starterWeight)} g</strong></div>
-      <div class="stat-box">Salz<strong>${salt.toFixed(1)} g</strong></div>`;
+      <div class="stat-box">Teiggewicht<strong>${g(r.dough)} g</strong></div>
+      <div class="stat-box">Mehl gesamt<strong>${g(r.F)} g</strong></div>
+      <div class="stat-box">Wasser gesamt<strong>${g(r.totalWater)} g</strong></div>
+      <div class="stat-box">Salz<strong>${r.salt.toFixed(1)} g</strong></div>`;
+
+    const rows = [];
+    rows.push(`<div class="ingredient-row"><span>Anstellgut${s ? ' (' + s.name + ')' : ''}</span><strong>${g(r.starterG)} g</strong></div>`);
+    r.flours.forEach(f => rows.push(`<div class="ingredient-row"><span>${f.name}</span><strong>${g(f.g)} g</strong></div>`));
+    rows.push(`<div class="ingredient-row"><span>Wasser</span><strong>${g(r.mainWater)} g</strong></div>`);
+    rows.push(`<div class="ingredient-row"><span>Salz</span><strong>${r.salt.toFixed(1)} g</strong></div>`);
+    if (r.nutG > 0) rows.push(`<div class="ingredient-row"><span>Walnüsse, grob gehackt</span><strong>${g(r.nutG)} g</strong></div>`);
+    if (r.seeds.length) rows.push('<p class="card-subtitle" style="margin:12px 0 2px;">Quellstück, vorab einweichen:</p>');
+    r.seeds.forEach(x => rows.push(`<div class="ingredient-row"><span>${x.name}</span><strong>${g(x.g)} g + ${g(x.water)} g Wasser</strong></div>`));
+    document.getElementById('recipe-ingredients').innerHTML = rows.join('');
+
+    const notes = [];
+    notes.push(`<p class="card-subtitle" style="margin:12px 0 0;">Das Anstellgut enthält zusätzlich ungefähr ${g(r.starterFlour)} g ${starterFlourName(s)} und ${g(r.starterWater)} g Wasser, das ist in "Mehl gesamt" und "Wasser gesamt" schon eingerechnet, die Mehlmengen oben sind entsprechend gekürzt. Backzeit ungefähr ${r.bakeMin} Minuten, Backverlust angenommen mit ${Math.round(r.loss * 100)} %.</p>`);
+    if (state.bread.seeds && r.seeds.length === 0) {
+      notes.push('<div class="timeline-tip">Wähle mindestens eine Saat aus. Bis dahin wird ohne Saaten gerechnet.</div>');
+    }
+    if (r.rye >= 0.5 && s && s.type !== 'roggen') {
+      notes.push(`<div class="timeline-tip">${s.name} ist ein ${typeLabelFor(s).replace(/^\S+\s/, '')}-Sauerteig. Roggenbrot gelingt klassisch mit Roggensauerteig, weil die Säure den Roggenteig beim Backen stabilisiert. Mit anderem Starter geht es auch, die Krume kann aber weniger stabil werden. Ich bin nicht sicher, wie stark das bei diesem Mehlverhältnis ausfällt, das zeigt sich beim ersten Backen.</div>`);
+    }
+    if (r.rye >= 0.6 && !t.pan) {
+      notes.push('<div class="timeline-tip">Bei so viel Roggen ist der Teig sehr weich und klebrig. Im Topf ohne Gärkorb wird das schwierig, die Kastenform ist die sicherere Wahl.</div>');
+    }
+    if (t.feel === 'luftig' && (r.rye > 0.3 || r.whole > 0.4)) {
+      notes.push('<div class="timeline-tip">Für eine richtig offene, weiche Krume sollte der Anteil von Roggen und Vollkorn klein bleiben. Ich bin nicht sicher, wo genau die Grenze liegt, als grober Richtwert gelten etwa 20 % Vollkorn oder weniger. Mit viel Vollkorn und Roggen wird die Krume dichter, auch wenn der Teig mehr Wasser bekommt.</div>');
+    }
+    if (t.feel === 'luftig' && r.rye < 0.3) {
+      notes.push('<div class="timeline-tip ok">Luftig gelingt vor allem durch einen Starter auf dem Höhepunkt, viel Wasser, sanftes Falten ohne den Teig zu entgasen und straffes Formen. Die Werte sind Erfahrungswerte aus der Bäckerpraxis, nicht an einer Quelle geprüft. Weizen 550 ist eher eiweißärmer, bei zu weichem Teig die Hydration im Feintuning senken.</div>');
+    }
+    if (r.nutG > 0) {
+      notes.push('<div class="timeline-tip">Der Walnussanteil ist ein Erfahrungswert, nicht an einer Quelle geprüft. Walnüsse bringen Gerbstoffe mit, ein leicht herber Geschmack und eine violett getönte Krume sind normal.</div>');
+    }
+    document.getElementById('recipe-notes').innerHTML = notes.join('');
   }
+
+  function onBreadChange(keepPreset) {
+    if (!keepPreset) state.bread.presetId = null;
+    saveState();
+    renderRecipe();
+    clearTimeline();
+  }
+
   document.getElementById('preset-row').addEventListener('click', (e) => {
-    const btn = e.target.closest('.seg-btn');
+    const btn = e.target.closest('.chip-btn');
     if (!btn) return;
-    activePreset = btn.dataset.preset;
-    document.querySelectorAll('#preset-row .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    const p = findPreset(btn.dataset.preset);
+    if (!p) return;
+    applyPreset(p);
+    onBreadChange(true);
+  });
+  document.getElementById('btn-preset-save').addEventListener('click', () => {
+    const inp = document.getElementById('input-preset-name');
+    const name = inp.value.trim();
+    if (!name) { inp.focus(); return; }
+    const b = state.bread;
+    const existing = (state.presets || []).find(p => p.name.toLowerCase() === name.toLowerCase());
+    const preset = {
+      id: existing ? existing.id : 'u' + Date.now().toString(36),
+      user: true, name,
+      rye: b.rye, whole: b.whole, seeds: !!b.seeds, seedKinds: b.seedKinds.slice(),
+      nuts: !!b.nuts, nutPct: b.nutPct, form: b.form, feel: b.feel, hydAdj: b.hydAdj, weight: b.weight, loss: b.loss
+    };
+    if (!Array.isArray(state.presets)) state.presets = [];
+    if (existing) state.presets[state.presets.indexOf(existing)] = preset; else state.presets.push(preset);
+    b.presetId = preset.id;
+    inp.value = '';
+    saveState();
     renderRecipe();
   });
-  document.getElementById('input-weight').addEventListener('input', renderRecipe);
+  document.getElementById('btn-preset-del').addEventListener('click', () => {
+    const p = findPreset(state.bread.presetId);
+    if (!p || !p.user) return;
+    if (!confirm(`Vorlage "${p.name}" wirklich löschen?`)) return;
+    state.presets = state.presets.filter(x => x.id !== p.id);
+    state.bread.presetId = null;
+    saveState();
+    renderRecipe();
+  });
+
+  document.getElementById('bread-weight-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.bread.weight = Number(btn.dataset.weight);
+    onBreadChange(true);
+  });
+  document.getElementById('input-weight').addEventListener('input', (e) => {
+    const v = parseFloat(e.target.value);
+    if (!isFinite(v) || v < 100 || v > 3000) return;
+    state.bread.weight = v;
+    onBreadChange(true);
+  });
+  document.getElementById('slider-rye').addEventListener('input', (e) => {
+    state.bread.rye = Number(e.target.value) / 100;
+    onBreadChange();
+  });
+  document.getElementById('slider-whole').addEventListener('input', (e) => {
+    state.bread.whole = Number(e.target.value) / 100;
+    onBreadChange();
+  });
+  document.getElementById('bread-starter-select').addEventListener('change', (e) => {
+    state.bread.starterId = e.target.value || null;
+    onBreadChange(true);
+  });
+  document.getElementById('bread-seeds-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.bread.seeds = btn.dataset.seeds === 'on';
+    onBreadChange();
+  });
+  document.getElementById('bread-seedkinds').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    const k = btn.dataset.seed;
+    const list = state.bread.seedKinds;
+    state.bread.seedKinds = list.includes(k) ? list.filter(x => x !== k) : list.concat(k);
+    onBreadChange();
+  });
+  document.getElementById('bread-nuts-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.bread.nuts = btn.dataset.nuts === 'on';
+    onBreadChange();
+  });
+  document.getElementById('bread-form-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.bread.form = btn.dataset.form;
+    onBreadChange();
+  });
+  document.getElementById('bread-feel-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.bread.feel = btn.dataset.feel;
+    onBreadChange();
+  });
+  document.getElementById('flour-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn || btn.dataset.fl === 'wh') return;
+    state.flours[btn.dataset.fl] = !state.flours[btn.dataset.fl];
+    onBreadChange(true);
+  });
+  document.getElementById('input-hydadj').addEventListener('input', (e) => {
+    const v = parseFloat(e.target.value);
+    if (!isFinite(v) || v < -10 || v > 10) return;
+    state.bread.hydAdj = v;
+    onBreadChange(true);
+  });
+  document.getElementById('input-nutpct').addEventListener('input', (e) => {
+    const v = parseFloat(e.target.value);
+    if (!isFinite(v) || v < 5 || v > 40) return;
+    state.bread.nutPct = v;
+    onBreadChange();
+  });
+  document.getElementById('input-loss').addEventListener('input', (e) => {
+    const v = parseFloat(e.target.value);
+    if (!isFinite(v) || v < 0 || v > 30) return;
+    state.bread.loss = v;
+    onBreadChange(true);
+  });
+
 
   // ---------- REZEPTE: VERWERFEN ----------
   const discardRecipes = {
