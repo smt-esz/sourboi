@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sourboi-cache-v3';
+const CACHE_NAME = 'sourboi-cache-v6';
 const FILES_TO_CACHE = [
   './',
   './index.html',
@@ -20,14 +20,14 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Netzwerk zuerst, damit Updates ankommen. Ohne Netz kommt die Kopie aus dem Cache.
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return response;
-      }).catch(() => cached);
-    })
+    fetch(event.request).then((response) => {
+      const clone = response.clone();
+      caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      return response;
+    }).catch(() => caches.match(event.request))
   );
 });
