@@ -1,7 +1,8 @@
 // Smoke-Test für SourBoi. Start aus dem Repo-Ordner:
 //   python3 -m http.server 8765 &   dann   node tests/smoke.js
 // Prüft bei 360 px Breite: keine JS-Fehler, kein Überlauf nach rechts,
-// Summenprobe (Zutaten ergeben das Teiggewicht) für alle Vorlagen mal alle Gewichte.
+// Summenprobe (Zutaten ergeben das Teiggewicht) für alle Vorlagen mal alle Gewichte,
+// Ablauf vorhanden und zeitlich aufsteigend, Termin-Ansicht ohne Überlauf.
 const { chromium } = require('playwright');
 const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
 
@@ -43,6 +44,15 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
       if (Math.abs(res.sum - res.dough) > 5) fail(`Summenprobe ${p}/${w} g: Zutaten ${res.sum} g, Teig ${res.dough} g`);
       checked++;
       await overflow(`Vorlage ${p} ${w} g`);
+      await page.click('#brot-seg [data-brotview="ablauf"]');
+      const flow = await page.$$eval('#flow-list .flow-at', els => els.map(e => e.textContent));
+      if (flow.length < 6) fail(`Ablauf ${p}/${w} g: nur ${flow.length} Schritte`);
+      const mins = flow.filter(x => x.startsWith('+')).map(x => { const [h, m] = x.slice(1).split(':').map(Number); return h * 60 + m; });
+      if (mins.some((m, i) => i && m < mins[i - 1])) fail(`Ablauf ${p}/${w} g: Zeiten nicht aufsteigend`);
+      await overflow(`Ablauf ${p} ${w} g`);
+      await page.click('#brot-seg [data-brotview="termin"]');
+      await overflow(`Termin ${p} ${w} g`);
+      await page.click('#brot-seg [data-brotview="rezept"]');
     }
   }
   errors.forEach(e => fail('JS: ' + e));

@@ -84,7 +84,7 @@ Wichtige Funktionen:
 - `adaptPhases` (Zeit vorgegeben, Phasen verschieben), `searchStart` (frühester Start in 3 Stufen: alles in Fenstern plus Fertig im Wunschfenster, dann alles in Fenstern, dann Backende darf draußen sein), `bestCompromise` (wenigste Verstöße, wenn nichts passt).
 - UI: `renderStarterList`, `renderDetail`, `renderFuettern`, `tickClock`, `renderBreadConfig`, `renderRecipe`, `renderPlan`, `renderFold`.
 
-Service Worker: Cache-Name `sourboi-cache-v6`, Netzwerk zuerst, Cache nur als Offline-Fallback. Früher war der Worker cache-first, dadurch kamen Updates nicht an. Das ist behoben. Bei größeren Änderungen den Cache-Namen trotzdem hochzählen.
+Service Worker: Cache-Name `sourboi-cache-v7` (Stand Schritt 1), Netzwerk zuerst, Cache nur als Offline-Fallback. Früher war der Worker cache-first, dadurch kamen Updates nicht an. Das ist behoben. Bei größeren Änderungen den Cache-Namen trotzdem hochzählen.
 
 ## 6. Rechenwerte (alle Schätzwerte, nirgends gegen eine Quelle geprüft)
 
@@ -146,6 +146,15 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 - Welche Ansicht nutzt er am häufigsten, und was will er in den ersten 10 Sekunden nach dem Öffnen sehen oder tun?
 - Soll der Ablauf eher ein Schritt-für-Schritt-Modus beim Backen sein (aktueller Schritt groß, nächster klein) oder eine Gesamtübersicht? Vermutlich beides.
 - Welche Funktionen nutzt er gar nicht und können weg?
+
+### Antworten von Leonart (11.12.2026)
+- Erste 10 Sekunden nach dem Öffnen: alles davon, also Starter-Status mit "Jetzt gefüttert", das laufende Brot (aktueller Schritt) und ein schneller Weg zum Brot planen.
+- Ablauf: beides, Gesamtübersicht mit Dauern und ein Backmodus (aktueller Schritt groß, nächster klein).
+- Was weg kann: nicht beantwortet. Bis zur Klärung bleibt alles drin.
+
+### Erledigt
+- Schritt 0 (11.12.2026): `HANDOVER.md`, `CLAUDE.md`, `tests/smoke.js`.
+- Schritt 1 (11.12.2026, v7): Brot-Seite in drei Unteransichten geteilt (Rezept, Ablauf, Termin, Umschalter klebt oben). Neue Ansicht "Ablauf" (`buildFlow`, `renderFlow`): alle Schritte mit Zeit ab Füttern, Dauer, Spanne der flexiblen Phasen, Handarbeit (✋), Details per Tipp. Oben Gesamtdauer bis fertig gebacken, Handarbeit, Zahl der Handgriffe, Auskühlen. Rechnet mit den Standarddauern, nicht mit einem angepassten Termin. Handarbeitsminuten (`HAND`) sind grobe Schätzwerte. Noch offen aus Schritt 1: Backmodus.
 
 ## 10. Bekannte Schwächen und offene Punkte
 

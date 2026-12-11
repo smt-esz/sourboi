@@ -478,6 +478,22 @@ Bildschirmen.
   details.fine-tune summary { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
   .recipe-subpanel { display: none; }
   .recipe-subpanel.active { display: block; }
+  .brot-view { display: none; }
+  .brot-view.active { display: block; }
+  .brot-seg { position: sticky; top: 0; z-index: 5; background: var(--flour-white); padding: 6px 0; }
+  .brot-seg .seg-btn { flex: 1; }
+  .flow-list { margin-top: 12px; }
+  details.flow-step { border-bottom: 1px dashed #d8c7a8; }
+  details.flow-step:last-child { border-bottom: none; }
+  details.flow-step summary { list-style: none; cursor: pointer; padding: 9px 0; display: grid; grid-template-columns: 3.4rem 1fr auto; gap: 8px; align-items: baseline; }
+  details.flow-step summary::-webkit-details-marker { display: none; }
+  .flow-at { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.78rem; color: #6b5a45; }
+  .flow-label { font-size: 0.85rem; min-width: 0; }
+  .flow-label small { display: block; font-size: 0.72rem; color: #6b5a45; }
+  .flow-dur { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.85rem; color: var(--sour-amber); white-space: nowrap; text-align: right; }
+  .flow-step.hand .flow-label::before { content: '✋ '; }
+  .flow-step.sub summary { padding-left: 0.6rem; }
+  details.flow-step .timeline-desc, details.flow-step .timeline-tip { margin: 0 0 10px; }
 </style>
 </head>
 <body>
@@ -628,6 +644,12 @@ Bildschirmen.
 
     <!-- BROT -->
     <div class="recipe-subpanel active" id="recipe-brot">
+      <div class="segmented brot-seg" id="brot-seg">
+        <button class="seg-btn active" data-brotview="rezept">Rezept</button>
+        <button class="seg-btn" data-brotview="ablauf">Ablauf</button>
+        <button class="seg-btn" data-brotview="termin">Termin</button>
+      </div>
+      <div class="brot-view active" id="brot-view-rezept">
       <div class="card">
         <div class="card-title"><span>Vorlage</span></div>
         <div class="chip-row wrap" id="preset-row"></div>
@@ -740,7 +762,19 @@ Bildschirmen.
         <div class="ingredient-list" id="recipe-ingredients" style="margin-top:14px;"></div>
         <div id="recipe-notes"></div>
       </div>
+      </div>
 
+      <div class="brot-view" id="brot-view-ablauf">
+        <div class="card">
+          <div class="card-title"><span id="flow-title">Ablauf</span></div>
+          <p class="card-subtitle" id="flow-sub" style="margin-bottom:10px;"></p>
+          <div class="stats-grid" id="flow-stats" style="margin-top:0;"></div>
+          <div class="flow-list" id="flow-list"></div>
+          <p class="card-subtitle" style="margin:12px 0 0;">Alle Dauern sind Schätzwerte, nicht an einer Quelle geprüft. Bei den flexiblen Phasen steht in Klammern, wie weit die App sie beim Planen strecken oder kürzen darf. Handarbeit ist grob geschätzt. Tipp auf einen Schritt für Details.</p>
+        </div>
+      </div>
+
+      <div class="brot-view" id="brot-view-termin">
       <div class="card compact">
         <div class="card-title"><span>Arbeitszeitfenster</span></div>
         <p class="card-subtitle" style="margin-bottom:10px;">Wann du Hand anlegen kannst. Diese Handgriffe müssen in ein Fenster fallen: Füttern, Teig mischen, Falten, Formen, Ofen anheizen, Einschieben und Herausnehmen. Der Optimal-Knopf plant danach.</p>
@@ -774,6 +808,7 @@ Bildschirmen.
           <button class="btn-secondary" id="btn-copy-timeline">Zeitplan kopieren</button>
         </div>
         <div class="copy-confirm" id="copy-confirm">In die Zwischenablage kopiert.</div>
+      </div>
       </div>
       <p class="footer-note">Mengen, Zeiten und Temperaturen sind übliche Standardwerte aus der Bäckerpraxis, nicht an einer einzelnen geprüften Quelle abgeglichen. Backzeit, Backverlust und Gare-Zeiten beim ersten Backen gegenprüfen und im Zweifel nach Teig, Geruch und Optik gehen, nicht nur nach der Uhr.</p>
     </div>
@@ -1882,6 +1917,109 @@ Bildschirmen.
     return hh + ' h' + (mm ? ' ' + mm + ' min' : '');
   }
 
+  // ===================================================================
+  // ABLAUF: alle Schritte mit Dauer, ohne Termin
+  // ===================================================================
+  // Handarbeit in Minuten, grob geschätzt (nicht an einer Quelle geprüft)
+  const HAND = { feed: 5, quell: 5, autolyse: 10, mix: 10, fold: 5, shapeKorb: 15, shapeKasten: 5, preheat: 5, bake: 10 };
+
+  function fmtDur(h) {
+    const m = Math.round(h * 60 / 5) * 5;
+    if (m < 60) return m + ' Min';
+    const hh = Math.floor(m / 60), mm = m % 60;
+    return hh + ' Std.' + (mm ? ' ' + mm + ' Min' : '');
+  }
+  function fmtAt(h) {
+    const m = Math.round(h * 60 / 5) * 5;
+    return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+  }
+  function fmtShort(h) {
+    const m = Math.round(h * 60 / 5) * 5;
+    return m < 60 ? m + ' Min' : fmtAt(h) + ' Std.';
+  }
+  function fmtRange(p) { return `${fmtShort(p.min).replace(' Std.', '')} bis ${fmtShort(p.max)}`; }
+
+  function buildFlow(r, spec, d) {
+    const t = r.type;
+    const o = planOffsets(r, d);
+    const plan = {};
+    buildPlan(r, d).forEach(s => { plan[s.id] = s; });
+    const rows = [];
+    const add = (x) => rows.push(Object.assign({ desc: '', tip: '', hand: 0 }, x));
+
+    add({ at: 0, dur: HAND.feed / 60, hand: HAND.feed, label: plan.feed.label, desc: plan.feed.desc, tip: plan.feed.tip });
+    if (plan.quell) add({ at: 0, dur: HAND.quell / 60, hand: HAND.quell, label: plan.quell.label, desc: plan.quell.desc });
+    const autoStart = t.autolyse ? o.mix - t.autolyse.lead : o.mix;
+    add({
+      at: 0, dur: autoStart, wait: true, label: 'Warten, Starter reift',
+      note: t.autolyse ? `Starter braucht insgesamt ${fmtShort(d.peak)} bis zum Höhepunkt (${fmtRange(spec.peak)})` : `bis zum Höhepunkt (${fmtRange(spec.peak)})`,
+      desc: 'Nichts zu tun. Der Starter ist bereit, wenn er sich mehr als verdoppelt hat, voller Blasen ist und mild säuerlich riecht. Die Dauer hängt von deiner gemessenen Reifezeit und der Raumtemperatur ab.'
+    });
+    if (t.autolyse) {
+      add({ at: autoStart, dur: t.autolyse.lead, hand: HAND.autolyse, label: t.autolyse.label, note: `${HAND.autolyse} Min Handarbeit, dann ruhen, Starter reift parallel`, desc: plan.autolyse.desc });
+    }
+    add({ at: o.mix, dur: HAND.mix / 60, hand: HAND.mix, label: plan.mix.label, note: 'Start der Stockgare', desc: plan.mix.desc, tip: plan.mix.tip });
+    add({
+      at: o.mix, dur: d.bulk, wait: true, label: 'Stockgare bei Raumtemperatur',
+      note: `${fmtRange(spec.bulk)}${t.folds ? `, darin ${t.folds}x Falten` : ''}`,
+      desc: t.folds ? 'Teig abgedeckt in der Schüssel. In der ersten Zeit wird gefaltet (siehe unten), danach ruht er bis zum Formen.' : 'Teig abgedeckt in der Schüssel ruhen lassen.'
+    });
+    for (let i = 1; i <= t.folds; i++) {
+      add({ at: o.mix + 0.5 * i, dur: HAND.fold / 60, hand: HAND.fold, sub: true, label: `Falten ${i} von ${t.folds}`, note: i === 1 ? '30 Min nach dem Mischen, dann alle 30 Min' : '', desc: i === 1 ? plan.fold.desc : '' });
+    }
+    const shapeHand = t.pan ? HAND.shapeKasten : HAND.shapeKorb;
+    add({ at: o.shape, dur: shapeHand / 60, hand: shapeHand, label: t.pan ? 'In die Kastenform füllen' : 'Formen', note: 'Ende der Stockgare', desc: plan.shape.desc });
+    add({
+      at: o.shape, dur: d.proof, wait: true,
+      label: t.proof.fridge ? 'Stückgare im Kühlschrank' : 'Stückgare bei Raumtemperatur',
+      note: fmtRange(spec.proof), desc: plan.proof.desc, tip: plan.proof.tip
+    });
+    add({ at: o.preheat, dur: 0.75, hand: HAND.preheat, label: plan.preheat.label, note: t.proof.fridge ? 'nach der Stückgare' : 'läuft in den letzten 45 Min der Stückgare', desc: plan.preheat.desc });
+    add({ at: o.bake, dur: r.bakeMin / 60, hand: HAND.bake, label: plan.bake.label, note: `${HAND.bake} Min Handarbeit: ${t.pan ? 'Einschieben, Temperatur runter, Herausnehmen' : 'Einschneiden, Einschieben, Deckel ab, Herausnehmen'}`, desc: plan.bake.desc });
+    const ryeRest = t.pan || r.rye >= 0.3;
+    add({
+      at: o.done, dur: ryeRest ? 12 : 1, wait: true, after: true, label: 'Auskühlen',
+      note: ryeRest ? 'besser 12 bis 24 Std. vor dem Anschneiden' : 'mindestens 1 Std. auf dem Gitter',
+      desc: plan.done.desc
+    });
+
+    const hand = rows.reduce((a, x) => a + x.hand, 0);
+    return { rows, total: o.done, hand, handCount: rows.filter(x => x.hand > 0).length, ryeRest };
+  }
+
+  function renderFlow() {
+    const r = computeRecipe();
+    const spec = durationSpec(r.type, r.starter);
+    const d = { peak: spec.peak.def, bulk: spec.bulk.def, proof: spec.proof.def };
+    const f = buildFlow(r, spec, d);
+    const s = r.starter;
+    document.getElementById('flow-title').textContent = `Ablauf: ${r.type.label}, ${Math.round(r.weight)} g`;
+    document.getElementById('flow-sub').textContent = `Ohne Termin, Zeiten ab dem Füttern. Gerechnet mit ${s ? `${s.name}, Reifezeit ${fmtDur(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C` : 'Standardwerten (kein aktiver Starter)'}.`;
+    document.getElementById('flow-stats').innerHTML = `
+      <div class="stat-box">Gesamt bis fertig gebacken<strong>${fmtDur(f.total)}</strong></div>
+      <div class="stat-box">Davon Handarbeit<strong>ca. ${f.hand} Min</strong></div>
+      <div class="stat-box">Handgriffe<strong>${f.handCount}</strong></div>
+      <div class="stat-box">Danach Auskühlen<strong>${f.ryeRest ? '12 bis 24 Std.' : 'mind. 1 Std.'}</strong></div>`;
+    document.getElementById('flow-list').innerHTML = f.rows.map(x => `
+      <details class="flow-step${x.hand ? ' hand' : ''}${x.sub ? ' sub' : ''}">
+        <summary>
+          <span class="flow-at">${x.after ? 'danach' : '+' + fmtAt(x.at)}</span>
+          <span class="flow-label">${x.label}${x.note ? `<small>${x.note}</small>` : ''}</span>
+          <span class="flow-dur">${x.after ? '' : fmtShort(x.dur)}</span>
+        </summary>
+        ${x.desc ? `<div class="timeline-desc">${x.desc}</div>` : ''}
+        ${x.tip ? `<div class="timeline-tip">${x.tip}</div>` : ''}
+      </details>`).join('');
+  }
+
+  document.getElementById('brot-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    document.querySelectorAll('#brot-seg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.brot-view').forEach(p => p.classList.toggle('active', p.id === 'brot-view-' + btn.dataset.brotview));
+    window.scrollTo(0, 0);
+  });
+
   function clearTimeline() {
     currentSchedule = [];
     document.getElementById('timeline-list').innerHTML = '';
@@ -2320,6 +2458,7 @@ Bildschirmen.
       notes.push('<div class="timeline-tip">Der Walnussanteil ist ein Erfahrungswert, nicht an einer Quelle geprüft. Walnüsse bringen Gerbstoffe mit, ein leicht herber Geschmack und eine violett getönte Krume sind normal.</div>');
     }
     document.getElementById('recipe-notes').innerHTML = notes.join('');
+    renderFlow();
   }
 
   function onBreadChange(keepPreset) {
