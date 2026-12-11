@@ -1,4 +1,4 @@
-// Smoke-Test für SourBoi (ab v8). Start aus dem Repo-Ordner:
+// Smoke-Test für SourBoi (ab v8, Reiter seit v10: Starter, Füttern, Rezepte, Problem). Start aus dem Repo-Ordner:
 //   python3 -m http.server 8765 &   dann   node tests/smoke.js
 // Prüft bei 360 px Breite: keine JS-Fehler, kein Überlauf nach rechts,
 // Summenprobe (Zutaten ergeben das Teiggewicht) für alle Schnellwahl-Brote und alle
@@ -48,12 +48,13 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.click('#main [data-act="feedOut"]');
   await overflow('Heute');
 
-  for (const t of ['heute', 'brot', 'starter', 'mehr']) {
+  for (const t of ['starter', 'heute', 'brot', 'problem']) {
     await tab(t);
     await overflow('Reiter ' + t);
   }
-  for (const p of ['windows', 'help', 'discard', 'pizza', 'about']) {
-    await tab('mehr');
+  if (!(await page.textContent('#main')).includes('Schimmel')) fail('Reiter Problem zeigt den Schimmel-Hinweis nicht');
+  for (const p of ['windows', 'discard', 'pizza', 'about']) {
+    await tab('brot');
     await page.click(`[data-act="push"][data-arg="${p}"]`);
     await overflow('Mehr ' + p);
     await back();
