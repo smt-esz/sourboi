@@ -84,7 +84,7 @@ Wichtige Funktionen:
 - `adaptPhases` (Zeit vorgegeben, Phasen verschieben), `searchStart` (frühester Start in 3 Stufen: alles in Fenstern plus Fertig im Wunschfenster, dann alles in Fenstern, dann Backende darf draußen sein), `bestCompromise` (wenigste Verstöße, wenn nichts passt).
 - UI: `renderStarterList`, `renderDetail`, `renderFuettern`, `tickClock`, `renderBreadConfig`, `renderRecipe`, `renderPlan`, `renderFold`.
 
-Service Worker: Cache-Name `sourboi-cache-v7` (Stand Schritt 1), Netzwerk zuerst, Cache nur als Offline-Fallback. Früher war der Worker cache-first, dadurch kamen Updates nicht an. Das ist behoben. Bei größeren Änderungen den Cache-Namen trotzdem hochzählen.
+Service Worker: Cache-Name `sourboi-cache-v8`, Netzwerk zuerst, Cache nur als Offline-Fallback. Früher war der Worker cache-first, dadurch kamen Updates nicht an. Das ist behoben. Bei größeren Änderungen den Cache-Namen trotzdem hochzählen.
 
 ## 6. Rechenwerte (alle Schätzwerte, nirgends gegen eine Quelle geprüft)
 
@@ -155,6 +155,12 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 ### Erledigt
 - Schritt 0 (11.12.2026): `HANDOVER.md`, `CLAUDE.md`, `tests/smoke.js`.
 - Schritt 1 (11.12.2026, v7): Brot-Seite in drei Unteransichten geteilt (Rezept, Ablauf, Termin, Umschalter klebt oben). Neue Ansicht "Ablauf" (`buildFlow`, `renderFlow`): alle Schritte mit Zeit ab Füttern, Dauer, Spanne der flexiblen Phasen, Handarbeit (✋), Details per Tipp. Oben Gesamtdauer bis fertig gebacken, Handarbeit, Zahl der Handgriffe, Auskühlen. Rechnet mit den Standarddauern, nicht mit einem angepassten Termin. Handarbeitsminuten (`HAND`) sind grobe Schätzwerte. Noch offen aus Schritt 1: Backmodus.
+
+- v8 (11.12.2026): komplette Neugestaltung nach dem Vorbild Futterassi (Repo `smt-esz/futterassi`). Reiter Heute, Brot, Starter, Mehr. Detailseiten auf ganzem Bildschirm mit Zurück, Umschalter statt langer Seiten, Aktionsknöpfe unten, dunkler Backmodus (Zurück/Weiter, Countdown zum nächsten Schritt, Falt-Timer, "Mache ich jetzt, Rest verschieben"). Termin erklärt gewählte Phasen und Handgriffe außerhalb der Fenster. Eigene Dialoge statt confirm/prompt. Neuer State: `plan`, `bake`. Rechenlogik aus v7 unverändert.
+- Vorschau: Artefakt "SourBoi Arbeitsstand", Slug `d11c7c42-49a0-404b-b38e-6acaa59b1ec3`. Nach jedem Arbeitsschritt mit publish_files neu veröffentlichen (index.html, sw.js, manifest, Icons), erst danach nach `main`.
+
+### Rückmeldung 11.12.2026: Rezepte stimmen nicht
+Leonart hat ein Brot nach den Vorgaben der App angesetzt und musste deutlich Weizenmehl nachgeben, der Teig war also zu nass. Vermutlich ist die Hydration für Weizen 550 zu hoch (Luftiges Weißbrot rechnet mit 77 %). Wunsch: keine Formel-Rezepte mehr, sondern recherchierte, erprobte Rezepte, die zuverlässig gelingen, und eine klare Anleitung, wie man ein Rezept anpasst. Offen: welches Brot es war und wie viel Mehl nachkam.
 
 ## 10. Bekannte Schwächen und offene Punkte
 
