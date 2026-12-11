@@ -88,12 +88,24 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.waitForTimeout(1500);
   if (!(await page.$('#push [data-act="bakePlan"]')) && !(await page.textContent('#push')).includes('passt kein Ablauf')) fail('Optimal liefert nichts');
   await page.click('#push [data-act="bakePlan"]');
+  await page.waitForTimeout(200);
   if (!(await page.isVisible('#bake'))) fail('Backmodus öffnet nicht');
   await page.click('#bake [data-act="bakeNext"]');
   await overflow('Backmodus');
   await page.click('#bake [data-act="bakeClose"]');
   await tab('heute');
   if (!(await page.textContent('#main')).includes('Brot läuft')) fail('Heute zeigt das laufende Brot nicht');
+  // Eigener Dialog statt confirm: Backen beenden, erst abbrechen, dann bestätigen
+  await page.click('#main [data-act="bakeOpen"]');
+  await page.click('#bake [data-act="bakeEnd"] >> nth=0');
+  await page.click('#dlg [data-i="1"]');
+  if (!(await page.isVisible('#bake'))) fail('Abbrechen im Dialog hat trotzdem beendet');
+  await page.click('#bake [data-act="bakeEnd"] >> nth=0');
+  await page.click('#dlg [data-i="0"]');
+  await page.waitForTimeout(200);
+  if (await page.isVisible('#bake')) fail('Backen beenden schließt den Backmodus nicht');
+  await tab('heute');
+  if ((await page.textContent('#main')).includes('Brot läuft')) fail('Brot läuft nach Beenden noch');
 
   // Anpassen
   await tab('brot');

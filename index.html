@@ -9,6 +9,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SourBoi</title>
+<meta name="claude:search" content="SourBoi ist eine Sauerteig-App fürs Handy: Starter füttern und beobachten, Brotrezepte mit Mengen und Ablauf, Backtermin passend zu den eigenen Zeitfenstern planen und Schritt für Schritt im dunklen Backmodus backen. Helle Oberfläche mit dunkler Kopfleiste, Reiter Heute, Brot, Starter und Mehr.">
 <meta name="theme-color" content="#1E1A15">
 <meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
@@ -225,6 +226,10 @@
   .bake-nav .btn.ghost { background: none; color: #F4EFE6; border-color: #3A332B; }
   .bake a.btn { text-decoration: none; }
 
+  .dlg { position: fixed; inset: 0; z-index: 90; background: rgba(20,17,14,.55); display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
+  .dlg-box { width: min(100%, 460px); background: var(--surface); color: var(--text); border-radius: 20px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .dlg-box p { font-size: 16px; line-height: 1.5; white-space: pre-line; }
+  .dlg-box .btns { display: grid; gap: 10px; margin-top: 16px; }
   .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; background: var(--dark); color: #fff; border-radius: 14px; padding: 12px 14px; display: flex; gap: 14px; align-items: center; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); width: min(92vw, 420px); }
   .toast button { border: 0; background: none; color: #F2A65A; font-weight: 800; }
   .empty { text-align: center; padding: 26px 10px; color: var(--muted); }
@@ -252,6 +257,7 @@
 <div class="push hidden" id="push"></div>
 <div class="bake hidden" id="bake"></div>
 <div class="toast hidden" id="toast"></div>
+<div class="dlg hidden" id="dlg"></div>
 
 <script>
 (function () {
@@ -343,7 +349,7 @@
     } catch (e) { /* kaputte Daten: mit Standard starten */ }
     return JSON.parse(JSON.stringify(defaultState));
   }
-  function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* Speicher gesperrt: läuft ohne Sichern weiter */ } }
 
   let state = loadState();
   if (state.bread && state.bread.rye === undefined && state.bread.type) {
@@ -1084,8 +1090,8 @@
     steps.forEach((s, i) => { if (s.t <= now) idx = i; });
     return idx;
   }
-  function startBake(startMs, d) {
-    if (state.bake && !confirm(`Es läuft schon "${state.bake.name}". Durch das neue Brot ersetzen?`)) return;
+  async function startBake(startMs, d) {
+    if (state.bake && !(await askYes(`Es läuft schon "${esc(state.bake.name)}". Durch das neue Brot ersetzen?`, 'Ersetzen'))) return;
     const r = computeRecipe();
     state.bake = {
       name: breadTitle(state.bread, r) + ', ' + Math.round(state.bread.weight) + ' g',
@@ -1610,6 +1616,27 @@
     document.querySelectorAll('[data-to]').forEach(el => { el.textContent = fmtCountdown(Number(el.dataset.to)); });
   }
 
+  // Eigene Dialoge statt confirm und prompt (die sind in manchen Ansichten gesperrt)
+  function dialog(text, buttons, input) {
+    return new Promise(resolve => {
+      const el = $('dlg');
+      el.innerHTML = `<div class="dlg-box" role="dialog" aria-modal="true"><p>${text}</p>${input !== undefined ? `<label class="field"><input type="text" id="dlg-in" value="${esc(input)}"></label>` : ''}<div class="btns">${buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${b.label}</button>`).join('')}</div></div>`;
+      el.classList.remove('hidden');
+      const inp = $('dlg-in');
+      if (inp) { inp.focus(); inp.select(); }
+      el.onclick = e => {
+        const b = e.target.closest('[data-i]');
+        if (!b && e.target !== el) return;
+        const v = b ? buttons[Number(b.dataset.i)].value : null;
+        const txt = inp ? inp.value.trim() : '';
+        el.classList.add('hidden'); el.innerHTML = ''; el.onclick = null;
+        resolve(input !== undefined ? (v ? txt : null) : v);
+      };
+    });
+  }
+  const askYes = (text, yes, danger) => dialog(text, [{ label: yes, value: true, cls: danger ? 'danger' : '' }, { label: 'Abbrechen', value: false, cls: 'ghost' }]);
+  const askText = (text, value) => dialog(text, [{ label: 'Speichern', value: true }, { label: 'Abbrechen', value: false, cls: 'ghost' }], value);
+
   let toastTimer = null;
   function showToast(text, undo) {
     const el = $('toast');
@@ -1652,9 +1679,9 @@
     form: v => { state.bread.form = v; onBreadChange(); },
     starterPick: id => { state.bread.starterId = id; onBreadChange(true); },
     flour: k => { state.flours[k] = !state.flours[k]; saveState(); render(); },
-    savePreset: () => {
+    savePreset: async () => {
       const r = computeRecipe();
-      const name = (prompt('Name der Vorlage', breadTitle(state.bread, r)) || '').trim();
+      const name = (await askText('Name der Vorlage', breadTitle(state.bread, r))) || '';
       if (!name) return;
       const b = state.bread;
       const existing = state.presets.find(p => p.name.toLowerCase() === name.toLowerCase());
@@ -1664,9 +1691,9 @@
       saveState(); render();
       showToast(`Vorlage "${esc(name)}" gespeichert.`);
     },
-    deletePreset: () => {
+    deletePreset: async () => {
       const p = findPreset(state.bread.presetId);
-      if (!p || !p.user || !confirm(`Vorlage "${p.name}" löschen?`)) return;
+      if (!p || !p.user || !(await askYes(`Vorlage "${esc(p.name)}" löschen?`, 'Löschen', true))) return;
       state.presets = state.presets.filter(x => x.id !== p.id);
       state.bread.presetId = null; saveState(); render();
     },
@@ -1682,12 +1709,16 @@
       else fallbackCopy(text, done);
     },
     bakePlan: () => { if (planValid()) startBake(state.plan.startMs, state.plan.d); },
-    bakeNow: () => {
+    bakeNow: async () => {
       const r = computeRecipe(), spec = durationSpec(r.type, r.starter), s = r.starter;
       let start = round5(new Date()).getTime();
       if (s && s.lastFeed && s.storageMode === 'raum') {
         const last = new Date(s.lastFeed).getTime();
-        if (Date.now() - last < s.peakH * 22 / (s.roomTemp || 22) * H && confirm(`${s.name} wurde ${fmtDay(last)} gefüttert. Ab dieser Fütterung rechnen?\n\nAbbrechen heißt: Du fütterst jetzt neu.`)) start = last;
+        if (Date.now() - last < s.peakH * 22 / (s.roomTemp || 22) * H) {
+          const v = await dialog(`${esc(s.name)} wurde ${fmtDay(last)} gefüttert. Ab dieser Fütterung rechnen oder fütterst du jetzt neu?`, [{ label: 'Ab dieser Fütterung', value: 'last' }, { label: 'Ich füttere jetzt neu', value: 'now', cls: 'ghost' }, { label: 'Abbrechen', value: null, cls: 'ghost' }]);
+          if (!v) return;
+          if (v === 'last') start = last;
+        }
       }
       startBake(start, defaultD(spec));
     },
@@ -1695,7 +1726,7 @@
     bakeClose: () => { ui.bakeOpen = false; render(); },
     bakePrev: () => { ui.bakeIdx = Math.max(0, ui.bakeIdx - 1); render(); },
     bakeNext: () => { ui.bakeIdx += 1; render(); },
-    bakeEnd: () => { if (!confirm('Backen beenden? Der laufende Ablauf wird entfernt.')) return; state.bake = null; saveState(); ui.bakeOpen = false; render(); },
+    bakeEnd: async () => { if (!(await askYes('Backen beenden? Der laufende Ablauf wird entfernt.', 'Beenden'))) return; state.bake = null; saveState(); ui.bakeOpen = false; render(); },
     bakeShift: () => {
       const { steps } = bakeData(state.bake), s = steps[ui.bakeIdx];
       state.bake.startMs = round5(new Date(Date.now() - s.at * H)).getTime();
@@ -1725,14 +1756,14 @@
     openStarter: id => { ui.starterView = 'status'; push('starter', { id }); },
     starterView: v => { ui.starterView = v; render(); },
     storage: v => { const s = curStarter(); if (s) { s.storageMode = v; saveState(); render(); } },
-    renameStarter: () => { const s = curStarter(); const n = s && (prompt('Neuer Name', s.name) || '').trim(); if (n) { s.name = n; saveState(); render(); } },
-    deleteStarter: () => {
-      const s = curStarter(); if (!s || !confirm(`${s.name} wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    renameStarter: async () => { const s = curStarter(); const n = s && (await askText('Neuer Name', s.name)); if (n) { s.name = n; saveState(); render(); } },
+    deleteStarter: async () => {
+      const s = curStarter(); if (!s || !(await askYes(`${esc(s.name)} wirklich löschen? Das lässt sich nicht rückgängig machen.`, 'Löschen', true))) return;
       state.starters = state.starters.filter(x => x.id !== s.id);
       if (state.activeStarterId === s.id) state.activeStarterId = (activeStarters()[0] || {}).id || null;
       saveState(); ui.stack.pop(); render();
     },
-    resetDays: () => { const s = curStarter(); if (s && confirm('Fortschritt zurücksetzen?')) { s.ansetzenLog = {}; saveState(); render(); } },
+    resetDays: async () => { const s = curStarter(); if (s && (await askYes('Fortschritt zurücksetzen?', 'Zurücksetzen', true))) { s.ansetzenLog = {}; saveState(); render(); } },
     markActive: () => {
       const s = curStarter(); if (!s) return;
       s.starterActive = true; s.lastFeed = new Date().toISOString(); state.activeStarterId = s.id;
