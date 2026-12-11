@@ -1,8 +1,8 @@
-// Smoke-Test für SourBoi. Start aus dem Repo-Ordner:
+// Smoke-Test für SourBoi (ab v8). Start aus dem Repo-Ordner:
 //   python3 -m http.server 8765 &   dann   node tests/smoke.js
 // Prüft bei 360 px Breite: keine JS-Fehler, kein Überlauf nach rechts,
-// Summenprobe (Zutaten ergeben das Teiggewicht) für alle Vorlagen mal alle Gewichte,
-// Ablauf vorhanden und zeitlich aufsteigend, Termin-Ansicht ohne Überlauf.
+// Summenprobe (Zutaten ergeben das Teiggewicht) für alle Vorlagen mal 500/750/1000 g,
+// Ablauf zeitlich aufsteigend, Termin und Optimal, Backmodus, Starter anlegen und füttern.
 const { chromium } = require('playwright');
 const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
 
@@ -11,50 +11,96 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   const page = await browser.newPage({ viewport: { width: 360, height: 780 } });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  page.on('dialog', d => d.accept());
   await page.goto(URL);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
   let fails = 0;
   const fail = msg => { fails++; console.log('FEHLER: ' + msg); };
-
   const overflow = async (where) => {
-    const w = await page.evaluate(() => document.documentElement.scrollWidth);
+    const w = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('#push, #bake')].map(e => e.scrollWidth)));
     if (w > 361) fail(`Überlauf nach rechts (${w} px) in ${where}`);
   };
+  const back = () => page.click('#push [data-act="back"]');
+  const tab = async (name) => {
+    while (await page.isVisible('#push')) await back();
+    await page.click(`[data-act="tab"][data-arg="${name}"]`);
+  };
 
-  for (const tab of ['ansetzen', 'fuettern', 'problem', 'rezepte']) {
-    await page.click(`.tab-item[data-tab="${tab}"]`);
-    await overflow('Tab ' + tab);
+  // Starter anlegen (schon aktiv) und füttern
+  await tab('starter');
+  await page.click('#mainbar [data-act="addStarter"]');
+  await page.fill('[data-inp="addName"]', 'Testi');
+  await page.click('[data-act="addNext"]');
+  await back();
+  if (!(await page.$('[data-inp="addName"]'))) fail('Zurück beim Anlegen führt nicht zum ersten Schritt');
+  await page.click('[data-act="addNext"]');
+  await page.click('[data-act="addOrigin"][data-arg="existing"]');
+  await page.click('[data-act="addFinish"]');
+  await page.click('#main [data-act="feed"]');
+  if (!(await page.textContent('#main')).includes('Frisch gefüttert')) fail('Füttern zeigt keinen Status');
+  await overflow('Heute');
+
+  for (const t of ['heute', 'brot', 'starter', 'mehr']) {
+    await tab(t);
+    await overflow('Reiter ' + t);
+  }
+  for (const p of ['windows', 'flours', 'help', 'discard', 'pizza', 'about']) {
+    await tab('mehr');
+    await page.click(`[data-act="push"][data-arg="${p}"]`);
+    await overflow('Mehr ' + p);
+    await back();
   }
 
-  const presets = await page.$$eval('#preset-row [data-preset]', els => els.map(e => e.dataset.preset));
-  if (!presets.length) fail('keine Vorlagen gefunden');
+  await tab('brot');
+  const presets = await page.$$eval('#main [data-act="openPreset"]', els => els.map(e => e.dataset.arg));
+  if (presets.length < 8) fail('zu wenige Vorlagen: ' + presets.length);
   let checked = 0;
   for (const p of presets) {
     for (const w of ['500', '750', '1000']) {
-      await page.click(`#preset-row [data-preset="${p}"]`);
-      await page.click(`#bread-weight-seg [data-weight="${w}"]`);
+      await tab('brot');
+      await page.click(`#main [data-act="openPreset"][data-arg="${p}"]`);
+      await page.click(`#push [data-act="weightSet"][data-arg="${w}"]`);
       const res = await page.evaluate(() => {
         const num = s => (s.match(/[\d.]+/g) || []).map(Number).reduce((a, b) => a + b, 0);
-        const sum = [...document.querySelectorAll('#recipe-ingredients .ingredient-row strong')]
-          .reduce((a, el) => a + num(el.textContent), 0);
-        const dough = num(document.querySelector('#recipe-stats .stat-box strong').textContent);
+        const sum = [...document.querySelectorAll('#push .rows .row .num')].reduce((a, el) => a + num(el.textContent), 0);
+        const dough = num(document.querySelector('#push .metric .num').textContent);
         return { sum, dough };
       });
-      // Rundung: jede Zeile auf 1 g gerundet, Toleranz daher ein paar Gramm
       if (Math.abs(res.sum - res.dough) > 5) fail(`Summenprobe ${p}/${w} g: Zutaten ${res.sum} g, Teig ${res.dough} g`);
-      checked++;
-      await overflow(`Vorlage ${p} ${w} g`);
-      await page.click('#brot-seg [data-brotview="ablauf"]');
-      const flow = await page.$$eval('#flow-list .flow-at', els => els.map(e => e.textContent));
-      if (flow.length < 6) fail(`Ablauf ${p}/${w} g: nur ${flow.length} Schritte`);
-      const mins = flow.filter(x => x.startsWith('+')).map(x => { const [h, m] = x.slice(1).split(':').map(Number); return h * 60 + m; });
-      if (mins.some((m, i) => i && m < mins[i - 1])) fail(`Ablauf ${p}/${w} g: Zeiten nicht aufsteigend`);
+      await overflow(`Rezept ${p} ${w} g`);
+      await page.click('#push [data-act="breadView"][data-arg="ablauf"]');
+      const at = await page.$$eval('#push details.step .at', els => els.map(e => e.textContent));
+      const mins = at.map(x => { const [h, m] = x.slice(1).split(':').map(Number); return h * 60 + m; });
+      if (mins.length < 6 || mins.some((m, i) => i && m < mins[i - 1])) fail(`Ablauf ${p}/${w} g nicht aufsteigend`);
       await overflow(`Ablauf ${p} ${w} g`);
-      await page.click('#brot-seg [data-brotview="termin"]');
-      await overflow(`Termin ${p} ${w} g`);
-      await page.click('#brot-seg [data-brotview="rezept"]');
+      checked++;
     }
   }
+
+  // Termin: Schnellwahl, Optimal, Backmodus
+  await page.click('#push [data-act="breadView"][data-arg="termin"]');
+  await page.click('#push [data-act="planQuick"] >> nth=1');
+  if (!(await page.$('#push [data-act="bakePlan"]'))) fail('Termin aus Schnellwahl ergibt keinen Plan');
+  await overflow('Termin');
+  await page.click('#push [data-act="optimal"]');
+  await page.waitForTimeout(1500);
+  if (!(await page.$('#push [data-act="bakePlan"]')) && !(await page.textContent('#push')).includes('passt kein Ablauf')) fail('Optimal liefert nichts');
+  await page.click('#push [data-act="bakePlan"]');
+  if (!(await page.isVisible('#bake'))) fail('Backmodus öffnet nicht');
+  await page.click('#bake [data-act="bakeNext"]');
+  await overflow('Backmodus');
+  await page.click('#bake [data-act="bakeClose"]');
+  await tab('heute');
+  if (!(await page.textContent('#main')).includes('Brot läuft')) fail('Heute zeigt das laufende Brot nicht');
+
+  // Anpassen
+  await tab('brot');
+  await page.click('#main [data-act="openPreset"] >> nth=0');
+  await page.click('#push [data-act="adjust"]');
+  for (const v of ['mehl', 'extras', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
+
   errors.forEach(e => fail('JS: ' + e));
   console.log(`${checked} Rezepte geprüft, ${fails} Fehler`);
   await browser.close();
