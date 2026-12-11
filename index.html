@@ -401,7 +401,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v10';
+  const VERSION = 'v11';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -422,6 +422,7 @@
       starterActive: false,
       lastFeed: null,
       feedHistory: [],
+      log: [],
       storageMode: 'raum',
       roomTemp: 22,
       restG: 20,
@@ -438,6 +439,12 @@
     if (!(s.peakH > 0)) s.peakH = rye ? 6 : 8;
     if (!Array.isArray(s.feedHistory)) s.feedHistory = [];
     if (!s.ansetzenLog) s.ansetzenLog = {};
+    // v11: Verlauf aus Fütterungen, Höhepunkt und Kühlschrank. Alte Fütterungen werden übernommen, feedHistory bleibt.
+    if (!Array.isArray(s.log)) {
+      s.log = s.feedHistory.filter(f => f && f.time).map(f => ({ t: f.time, k: 'feed', where: 'raum' }));
+      if (s.fridgeSince) s.log.push({ t: s.fridgeSince, k: 'fridge' });
+      s.log.sort((a, b) => new Date(a.t) - new Date(b.t));
+    }
     // Veraltete Felder aus v2 bis v6
     delete s.feedRatio; delete s.starterAmount;
     return s;
@@ -539,6 +546,11 @@
     const hh = Math.floor(m / 60), mm = m % 60;
     return hh + ' Std.' + (mm ? ' ' + mm + ' Min' : '');
   }
+  function fmtLong(h) {
+    if (h < 36) return fmtShort(h);
+    const d = Math.floor(h / 24), r = Math.round(h - d * 24);
+    return `${d} Tage${r ? ' ' + r + ' Std.' : ''}`;
+  }
   function fmtAt(h) { const m = Math.round(h * 60 / 5) * 5; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
   function fmtShort(h) { const m = Math.round(h * 60 / 5) * 5; return m < 60 ? m + ' Min' : fmtAt(h) + ' Std.'; }
   function fmtRange(p) { return `${fmtShort(p.min).replace(' Std.', '')} bis ${fmtShort(p.max)}`; }
@@ -546,7 +558,8 @@
     const diff = ms - Date.now(), a = Math.abs(diff);
     if (a < 60000) return 'jetzt';
     const m = Math.round(a / 60000);
-    const txt = m < 60 ? `${m} Min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`;
+    const dd = Math.floor(m / 1440), rh = Math.round((m - dd * 1440) / 60);
+    const txt = m < 60 ? `${m} Min` : m < 36 * 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.` : `${dd} Tagen${rh ? ' ' + rh + ' Std.' : ''}`;
     return diff > 0 ? `in ${txt}` : `vor ${txt}`;
   }
   function fmtCountdown(ms) {
@@ -1283,6 +1296,35 @@
     if (eff < 1.3 * P) return { ...st, stage: 'peak', big: 'Backbereit', cls: 'ok', sub: `Jetzt auf dem Höhepunkt, bis ca. ${fmtDay(at(1.3))}. Ideal zum Teig ansetzen.` };
     return { ...st, stage: 'ueberreif', big: 'Überreif', cls: 'warn', sub: `Seit ${fmtDay(at(1.3))} über dem Höhepunkt. Vor dem Backen erst füttern.` };
   }
+  // Verlauf in Runden: jede Fütterung startet eine Runde, Höhepunkt und Kühlschrank hängen sich an
+  function logEvent(s, e) {
+    if (!Array.isArray(s.log)) s.log = [];
+    s.log.push({ t: new Date().toISOString(), ...e });
+    if (s.log.length > 200) s.log = s.log.slice(-200);
+  }
+  function starterRounds(s) {
+    const out = [];
+    (s.log || []).forEach(e => {
+      const t = new Date(e.t).getTime();
+      if (e.k === 'feed') out.push({ feed: t, where: e.where || 'raum' });
+      else if (out.length) { const r = out[out.length - 1]; if (e.k === 'peak') r.peak = t; if (e.k === 'fridge' && !r.fridge) r.fridge = t; }
+    });
+    out.forEach((r, i) => {
+      if (!r.fridge) return;
+      const next = out[i + 1];
+      if (next) r.cold = next.feed - r.fridge;
+      else if (s.storageMode === 'kuehlschrank') { r.cold = Date.now() - r.fridge; r.still = true; }
+    });
+    return out;
+  }
+  function roundHtml(r) {
+    const where = r.where === 'raus' ? ', aus dem Kühlschrank geholt' : r.where === 'kalt' ? ', blieb im Kühlschrank' : '';
+    const bits = [];
+    if (r.peak) bits.push(`Höhepunkt nach ${fmtShort((r.peak - r.feed) / H)}`);
+    if (r.fridge) bits.push(`nach ${fmtShort((r.fridge - r.feed) / H)} draußen in den Kühlschrank`);
+    if (r.cold != null) bits.push(r.still ? (r.cold < 10 * 60000 ? 'steht jetzt dort' : `steht dort seit ${fmtLong(r.cold / H)}`) : `dort ${fmtLong(r.cold / H)}`);
+    return `<div class="row" style="display:block"><span>${fmtDay(r.feed)} gefüttert${where}</span>${bits.length ? `<br><span class="small muted">${bits.join(', ')}</span>` : ''}</div>`;
+  }
   function starterCard(s, opts) {
     opts = opts || {};
     const st = starterStatus(s);
@@ -1291,6 +1333,7 @@
     html += `<div class="label">Starter · ${esc(s.name)} · ${typeLabelFor(s)}${s.storageMode === 'kuehlschrank' ? ' · Kühlschrank' : ''}</div>`;
     html += `<div class="jar-box" data-stage="${st.stage}">${JAR_SVG}<div class="jar-notes"><div class="status-big ${st.cls || ''}">${st.big}</div>`;
     if (st.since) html += `<p class="small muted" style="margin-top:4px">Gefüttert <span data-rel="${st.since}">${fmtRel(st.since)}</span></p>`;
+    if (s.storageMode === 'kuehlschrank' && s.fridgeSince) { const fs = new Date(s.fridgeSince).getTime(); html += `<p class="small muted" style="margin-top:2px">Im Kühlschrank seit ${fmtDay(fs)}${Date.now() - fs < 10 * 60000 ? '' : ', das sind ' + fmtLong((Date.now() - fs) / H)}</p>`; }
     if (st.legend) html += `<div class="jar-legend">${st.legend.join('<br>')}</div>`;
     html += `</div></div>`;
     html += `<p class="small" style="margin-top:10px">${st.sub}</p>`;
@@ -1302,7 +1345,7 @@
       if (s.lastFeed) html += `<button class="btn${st.cls === 'ok' ? '' : ' ghost'}" data-act="peakNow" data-arg="${s.id}">Ist am Höhepunkt</button>`;
     }
     html += '</div>';
-    if (!fridge && s.lastFeed) html += `<button class="btn ghost small" style="margin-top:10px" data-act="toFridge" data-arg="${s.id}">Benutzt, Rest in den Kühlschrank</button>`;
+    if (!fridge && s.lastFeed) html += `<button class="btn ghost small" style="margin-top:10px" data-act="toFridge" data-arg="${s.id}">In den Kühlschrank</button>`;
     html += `<p class="small muted" style="margin-top:10px">Füttern: ${s.restG} g Rest im Glas lassen, dazu ${s.feedFlour} g Mehl und ${s.feedWater} g Wasser.${fridge ? '' : ' "Ist am Höhepunkt" misst die echte Reifezeit.'}</p>`;
     return html + '</div>';
   }
@@ -1712,8 +1755,9 @@
         <div class="card">${stepper('st.peakH', 'Backbereit nach', 'bei 22 °C, gemessen oder geschätzt')}
         <p class="small muted" style="margin-top:8px">Am genauesten wird das, wenn du auf der Startseite im richtigen Moment "Ist backbereit" tippst. Die App rechnet die Zeit dann auf 22 °C um.</p></div>`;
     } else {
-      const hist = s.feedHistory.slice(-15).reverse();
-      html += `<div class="card"><div class="label">Letzte Fütterungen</div><div class="rows">${hist.length ? hist.map(f => `<div class="row"><span>${fmtDay(new Date(f.time).getTime())}</span><span class="small muted">${esc(f.ratio || '')}</span></div>`).join('') : '<p class="small muted" style="padding:10px 0">Noch keine Fütterung eingetragen.</p>'}</div></div>
+      const rounds = starterRounds(s).slice(-12).reverse();
+      html += `<div class="card"><div class="label">Verlauf</div><div class="rows">${rounds.length ? rounds.map(roundHtml).join('') : '<p class="small muted" style="padding:10px 0">Noch keine Fütterung eingetragen.</p>'}</div>
+        <p class="small muted" style="margin-top:8px">Eine Zeile pro Fütterung: wann er aufging, wann er in den Kühlschrank kam und wie lange er dort stand.</p></div>
         <div class="btn-row" style="margin-top:12px"><button class="btn ghost small" data-act="renameStarter">Umbenennen</button><button class="btn danger small" data-act="deleteStarter">Löschen</button></div>`;
     }
     return { html };
@@ -1994,39 +2038,48 @@
       saveState(); render(); showToast('Restlicher Ablauf ab jetzt verschoben.');
     },
     foldTimer: () => { state.bake.timerEnd = Date.now() + 30 * 60000; saveState(); render(); },
-    feed: id => {
+    feed: (id, out) => {
+      out = out === true; // der Klick-Verteiler reicht das Element als zweites Argument durch
       const s = getStarter(id); if (!s) return;
-      const prev = { lastFeed: s.lastFeed, len: s.feedHistory.length };
+      const prev = { lastFeed: s.lastFeed, len: s.feedHistory.length, log: s.log.length, storage: s.storageMode };
+      const where = out ? 'raus' : s.storageMode === 'kuehlschrank' ? 'kalt' : 'raum';
+      if (out) s.storageMode = 'raum';
       s.lastFeed = new Date().toISOString();
       s.feedHistory.push({ time: s.lastFeed, ratio: `${s.restG} g Rest + ${s.feedFlour} g Mehl + ${s.feedWater} g Wasser` });
       if (s.feedHistory.length > 50) s.feedHistory = s.feedHistory.slice(-50);
+      logEvent(s, { k: 'feed', where });
       saveState(); render();
-      showToast(`${esc(s.name)} gefüttert um ${hhmmStr(new Date())}.`, () => { s.lastFeed = prev.lastFeed; s.feedHistory.length = Math.min(s.feedHistory.length, prev.len); saveState(); });
+      showToast(`${esc(s.name)} gefüttert um ${hhmmStr(new Date())}.`, () => { s.lastFeed = prev.lastFeed; s.storageMode = prev.storage; s.feedHistory.length = Math.min(s.feedHistory.length, prev.len); s.log.length = Math.min(s.log.length, prev.log); saveState(); render(); });
     },
     peakNow: id => {
       const s = getStarter(id);
       if (!s || !s.lastFeed || s.storageMode !== 'raum') return;
       const eff = (Date.now() - new Date(s.lastFeed).getTime()) / H * ((s.roomTemp || 22) / 22);
       if (eff < 1 || eff > 30) { showToast('Seit der letzten Fütterung sind weniger als 1 oder mehr als 30 Stunden vergangen. Das übernehme ich nicht.'); return; }
-      const old = s.peakH;
+      const old = s.peakH, oldLog = s.log.slice();
       s.peakH = Math.round(eff * 2) / 2;
+      const lastI = s.log.length - 1;
+      if (lastI >= 0 && s.log[lastI].k === 'peak') s.log.pop(); // nochmal getippt: letzter Höhepunkt gilt
+      logEvent(s, { k: 'peak' });
       saveState(); render();
-      showToast(`Gemerkt: Höhepunkt nach ca. ${fmtShort(s.peakH)} (auf 22 °C umgerechnet).`, () => { s.peakH = old; saveState(); });
+      showToast(`Gemerkt: Höhepunkt nach ca. ${fmtShort(s.peakH)} (auf 22 °C umgerechnet).`, () => { s.peakH = old; s.log = oldLog; saveState(); render(); });
     },
     feedOut: id => {
       const s = getStarter(id); if (!s) return;
-      s.storageMode = 'raum'; ACT.feed(id);
+      ACT.feed(id, true);
     },
     toFridge: id => {
       const s = getStarter(id); if (!s) return;
+      const prev = { since: s.fridgeSince, log: s.log.length };
       s.storageMode = 'kuehlschrank'; s.fridgeSince = new Date().toISOString();
+      logEvent(s, { k: 'fridge' });
       saveState(); render();
-      showToast(`${esc(s.name)} ruht im Kühlschrank.`, () => { s.storageMode = 'raum'; saveState(); });
+      showToast(`${esc(s.name)} ruht im Kühlschrank.`, () => { s.storageMode = 'raum'; s.fridgeSince = prev.since; s.log.length = Math.min(s.log.length, prev.log); saveState(); render(); });
     },
     useStarter: id => { state.activeStarterId = id; saveState(); render(); },
     openStarter: id => { ui.starterView = 'status'; push('starter', { id }); },
     starterView: v => { ui.starterView = v; render(); },
-    storage: v => { const s = curStarter(); if (s) { s.storageMode = v; saveState(); render(); } },
+    storage: v => { const s = curStarter(); if (s) { if (v === 'kuehlschrank' && s.storageMode !== v) { s.fridgeSince = new Date().toISOString(); logEvent(s, { k: 'fridge' }); } s.storageMode = v; saveState(); render(); } },
     renameStarter: async () => { const s = curStarter(); const n = s && (await askText('Neuer Name', s.name)); if (n) { s.name = n; saveState(); render(); } },
     deleteStarter: async () => {
       const s = curStarter(); if (!s || !(await askYes(`${esc(s.name)} wirklich löschen? Das lässt sich nicht rückgängig machen.`, 'Löschen', true))) return;
@@ -2037,7 +2090,7 @@
     resetDays: async () => { const s = curStarter(); if (s && (await askYes('Fortschritt zurücksetzen?', 'Zurücksetzen', true))) { s.ansetzenLog = {}; saveState(); render(); } },
     markActive: () => {
       const s = curStarter(); if (!s) return;
-      s.starterActive = true; s.lastFeed = new Date().toISOString(); state.activeStarterId = s.id;
+      s.starterActive = true; s.lastFeed = new Date().toISOString(); logEvent(s, { k: 'feed', where: 'raum' }); state.activeStarterId = s.id;
       saveState(); ui.stack = []; ui.tab = 'heute'; render();
     },
     addStarter: () => { ui.add = { name: '', type: 'weizen', typeLabel: '', lastFeed: toLocalInput(new Date()), parentId: null }; push('add'); },
@@ -2065,6 +2118,7 @@
         s.storageMode = a.storage === 'kuehlschrank' ? 'kuehlschrank' : 'raum';
         const t = new Date(a.lastFeed).getTime();
         s.lastFeed = new Date(isFinite(t) ? t : Date.now()).toISOString();
+        s.log = [{ t: s.lastFeed, k: 'feed', where: s.storageMode === 'kuehlschrank' ? 'kalt' : 'raum' }];
         state.activeStarterId = s.id;
       } else {
         const parent = getStarter(a.parentId);
