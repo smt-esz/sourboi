@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sourboi-cache-v7';
+const CACHE_NAME = 'sourboi-cache-v10';
 const FILES_TO_CACHE = [
   './',
   './index.html',
