@@ -227,6 +227,19 @@
   [data-stage="ueberreif"] .jar-art { color: var(--warning); }
   @keyframes sb-bubble { 0% { transform: translateY(5px); opacity: 0; } 20%, 76% { opacity: .85; } 100% { transform: translateY(-9px); opacity: 0; } }
 
+  /* Starter-Liste mit kleinem Glas */
+  .srow { padding: 12px 14px; }
+  .srow-tap { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+  .srow-tap .jar-art { width: 74px; }
+  .srow-tap h3 { margin: 0; }
+  .srow-tap .tags { margin-top: 2px; }
+  .srow-state { font: 1.3rem/1.15 var(--hand); margin-top: 4px; }
+  .srow-state.warn { color: var(--warning); }
+  .srow-state.ok { text-decoration: underline wavy; text-decoration-thickness: 1.5px; text-underline-offset: .2em; }
+  .srow-tap .chev { width: .55rem; height: .55rem; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); margin-right: 4px; }
+  .srow-tap:active { opacity: .7; }
+  .srow .btn { margin-top: 10px; width: 100%; }
+
   /* Brot-Skizze */
   .bread-art { width: 100%; max-width: 330px; display: block; margin: 0 auto 6px; overflow: visible; color: var(--ink); }
   .bread-ghost { opacity: .35; }
@@ -401,7 +414,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v11';
+  const VERSION = 'v12';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -549,7 +562,7 @@
   function fmtLong(h) {
     if (h < 36) return fmtShort(h);
     const d = Math.floor(h / 24), r = Math.round(h - d * 24);
-    return `${d} Tage${r ? ' ' + r + ' Std.' : ''}`;
+    return `${d} ${d === 1 ? 'Tag' : 'Tage'}${r ? ' ' + r + ' Std.' : ''}`;
   }
   function fmtAt(h) { const m = Math.round(h * 60 / 5) * 5; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
   function fmtShort(h) { const m = Math.round(h * 60 / 5) * 5; return m < 60 ? m + ' Min' : fmtAt(h) + ' Std.'; }
@@ -559,7 +572,7 @@
     if (a < 60000) return 'jetzt';
     const m = Math.round(a / 60000);
     const dd = Math.floor(m / 1440), rh = Math.round((m - dd * 1440) / 60);
-    const txt = m < 60 ? `${m} Min` : m < 36 * 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.` : `${dd} Tagen${rh ? ' ' + rh + ' Std.' : ''}`;
+    const txt = m < 60 ? `${m} Min` : m < 36 * 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.` : `${dd} ${dd === 1 ? 'Tag' : 'Tagen'}${rh ? ' ' + rh + ' Std.' : ''}`;
     return diff > 0 ? `in ${txt}` : `vor ${txt}`;
   }
   function fmtCountdown(ms) {
@@ -1325,6 +1338,28 @@
     if (r.cold != null) bits.push(r.still ? (r.cold < 10 * 60000 ? 'steht jetzt dort' : `steht dort seit ${fmtLong(r.cold / H)}`) : `dort ${fmtLong(r.cold / H)}`);
     return `<div class="row" style="display:block"><span>${fmtDay(r.feed)} gefüttert${where}</span>${bits.length ? `<br><span class="small muted">${bits.join(', ')}</span>` : ''}</div>`;
   }
+  // Der nächste sinnvolle Schritt für die Liste: raus, Höhepunkt oder Kühlschrank
+  function nextStep(s, st) {
+    if (!s.lastFeed) return ['feed', 'Jetzt gefüttert', ''];
+    if (s.storageMode === 'kuehlschrank') return ['feedOut', 'Raus und gefüttert', st.cls === 'warn' ? '' : ' ghost'];
+    const r = starterRounds(s), cur = r[r.length - 1];
+    if ((cur && cur.peak) || st.stage === 'ueberreif') return ['toFridge', 'In den Kühlschrank', ''];
+    return ['peakNow', 'Ist am Höhepunkt', st.stage === 'peak' ? '' : ' ghost'];
+  }
+  function starterRow(s) {
+    const st = starterStatus(s), [act, label, cls] = nextStep(s, st);
+    const when = s.lastFeed ? `gefüttert ${fmtRel(new Date(s.lastFeed).getTime())}` : 'noch nicht gefüttert';
+    const tags = [typeLabelFor(s)];
+    return `<div class="card srow${st.cls === 'ok' ? ' card-ok' : st.cls === 'warn' ? ' card-warn' : ''}">
+      <button class="srow-tap" data-act="goFeed" data-arg="${s.id}" aria-label="${esc(s.name)} öffnen">
+        <span data-stage="${st.stage}">${JAR_SVG}</span>
+        <span><h3>${esc(s.name)}</h3><span class="tags">${tags.map(t => `<span class="tag">${t}</span>`).join('')}</span>
+        <span class="srow-state ${st.cls || ''}" style="display:block">${st.big}</span><span class="small muted" style="display:block">${when}</span></span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <button class="btn small${cls}" data-act="${act}" data-arg="${s.id}">${label}</button>
+    </div>`;
+  }
   function starterCard(s, opts) {
     opts = opts || {};
     const st = starterStatus(s);
@@ -1346,6 +1381,7 @@
     }
     html += '</div>';
     if (!fridge && s.lastFeed) html += `<button class="btn ghost small" style="margin-top:10px" data-act="toFridge" data-arg="${s.id}">In den Kühlschrank</button>`;
+    if (opts.details) html += `<button class="linkbtn small" style="margin-top:12px" data-act="openStarter" data-arg="${s.id}">Verlauf und Einstellungen</button>`;
     html += `<p class="small muted" style="margin-top:10px">Füttern: ${s.restG} g Rest im Glas lassen, dazu ${s.feedFlour} g Mehl und ${s.feedWater} g Wasser.${fridge ? '' : ' "Ist am Höhepunkt" misst die echte Reifezeit.'}</p>`;
     return html + '</div>';
   }
@@ -1364,7 +1400,7 @@
     const attrs = `data-form="${B.pan ? 'kasten' : 'topf'}" data-feel="${BREAD_FEEL[key] || 'normal'}" data-seeds="${b.seeds ? 'on' : 'off'}" data-nuts="${b.nuts ? 'on' : 'off'}" style="--rye:${rye};--whole:${whole};--weight:${Number(b.weight) || 750}"`;
     return BREAD_SVG.replace('<svg class="bread-art"', `<svg class="bread-art" ${attrs}`);
   }
-  const ui = { tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pizzaG: 250, add: null, bakeIdx: null, bakeOpen: false };
+  const ui = { tab: 'starter', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pizzaG: 250, add: null, bakeIdx: null, bakeOpen: false };
   const $ = id => document.getElementById(id);
   const bar = btns => btns && btns.length ? `<div class="actionbar"><div class="actionbar-inner">${btns.join('')}</div></div>` : '';
   const head = (title, sub) => `<div class="pagehead"><button class="iconbtn" data-act="back" aria-label="Zurück"><svg class="sketch" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-back"/></svg></button><div class="grow"><h2>${title}</h2>${sub ? `<div class="meta" style="margin-top:4px">${sub}</div>` : ''}</div></div>`;
@@ -1401,7 +1437,7 @@
     const s = mainStarter();
     if (s) {
       const sw = act.length > 1 ? `<div class="chips" style="margin-bottom:12px">${act.map(x => `<button class="chip${x.id === s.id ? ' active' : ''}" data-act="useStarter" data-arg="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : '';
-      html += starterCard(s, { switcher: sw });
+      html += starterCard(s, { switcher: sw, details: true });
     }
     state.starters.filter(x => !x.starterActive).forEach(x => {
       const done = Object.values(x.ansetzenLog).filter(Boolean).length, total = dayListFor(x).length;
@@ -1721,6 +1757,7 @@
       } else {
         line = `${starterStatus(s).big} · gefüttert ${s.lastFeed ? fmtRel(new Date(s.lastFeed).getTime()) : 'noch nie'}`;
       }
+      if (s.starterActive) { html += starterRow(s); return; }
       html += `<button class="card tap" data-act="openStarter" data-arg="${s.id}"><h3>${esc(s.name)}</h3>
         <div class="tags"><span class="tag">${typeLabelFor(s)}</span>${s.id === state.activeStarterId && s.starterActive ? '<span class="tag ok">Hauptstarter</span>' : ''}${s.storageMode === 'kuehlschrank' ? '<span class="tag">Kühlschrank</span>' : ''}${s.origin === 'bred' && s.parentName ? `<span class="tag">aus ${esc(s.parentName)}</span>` : ''}</div>
         <p class="small muted" style="margin-top:8px">${line}</p></button>`;
@@ -2076,6 +2113,7 @@
       saveState(); render();
       showToast(`${esc(s.name)} ruht im Kühlschrank.`, () => { s.storageMode = 'raum'; s.fridgeSince = prev.since; s.log.length = Math.min(s.log.length, prev.log); saveState(); render(); });
     },
+    goFeed: id => { state.activeStarterId = id; saveState(); ACT.tab('heute'); },
     useStarter: id => { state.activeStarterId = id; saveState(); render(); },
     openStarter: id => { ui.starterView = 'status'; push('starter', { id }); },
     starterView: v => { ui.starterView = v; render(); },
@@ -2163,7 +2201,7 @@
   });
 
   // ---------- Start ----------
-  ui.tab = 'heute';
+  ui.tab = 'starter';
   render();
   setInterval(tickLive, 1000);
   setInterval(() => { if (!ui.stack.length && !ui.bakeOpen && !document.hidden && (ui.tab === 'heute' || ui.tab === 'starter')) render(); }, 60000);
