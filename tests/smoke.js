@@ -111,6 +111,26 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.click('#main [data-act="cfgBase"][data-arg="weiss"]');
   await page.click('#mainbar [data-act="openBread"]');
 
+  // Starter-Auswahl: zweiter Starter (Roggen) ändert das Rezept
+  await tab('starter');
+  await page.click('#mainbar [data-act="addStarter"]');
+  await page.fill('[data-inp="addName"]', 'Roggi');
+  await page.click('[data-act="addType"][data-arg="roggen"]');
+  await page.click('[data-act="addNext"]');
+  await page.click('[data-act="addOrigin"][data-arg="existing"]');
+  await page.click('[data-act="addFinish"]');
+  await tab('brot');
+  await page.click('#main [data-act="cfgPur"]');
+  await page.click('#main [data-act="cfgBase"][data-arg="vollkorn"]');
+  const pick = async (name) => { await page.click(`#main [data-act="starterPick"]:has-text("${name}")`); await page.click('#mainbar [data-act="openBread"]'); const txt = await page.textContent('#push'); await back(); return txt; };
+  const withTesti = await pick('Testi'), withRoggi = await pick('Roggi');
+  if (!withTesti.includes('Im Original mit Roggenanstellgut, Testi ist')) fail('Kein Hinweis bei Weizenstarter im Roggenrezept');
+  if (withRoggi.includes('Roggi ist ein')) fail('Hinweis trotz passendem Starter');
+  if (!withRoggi.includes('Roggi')) fail('Rezept nennt den gewählten Starter nicht');
+  await page.click('#main [data-act="starterPick"]:has-text("Testi")');
+  await page.click('#main [data-act="cfgBase"][data-arg="weiss"]');
+  await page.click('#mainbar [data-act="openBread"]');
+
   // Termin: Schnellwahl, Optimal, Backmodus
   await page.click('#push [data-act="breadView"][data-arg="termin"]');
   await page.click('#push [data-act="planQuick"] >> nth=1');
