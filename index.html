@@ -484,8 +484,9 @@
       bulk: [4.5, 6, 7], bulkText: 'Fertig bei etwa doppeltem Volumen.',
       pan: false, proof: { fridge: true, range: [10, 12, 14] },
       bake: { min: 50, ref: 980, text: 'Einschneiden, in den Topf oder mit Dampf einschieben, sofort auf 230 °C runter. 20 Minuten mit Deckel oder Dampf, dann Deckel ab oder Dampf raus, auf 210 °C und fertig backen.' },
-      fits: { nuts: true, seeds: false }, srcStarter: null,
-      starterNote: { roggen: 'Jo Semola nennt im Rezept keinen bestimmten Starter. In den Kommentaren darunter schreiben Leser, dass es auch mit Roggenstarter klappt. Das sind Erfahrungen von Lesern, nicht vom Rezept selbst.' }
+      fits: { nuts: true, seeds: false },
+      rec: 'weizen', recWhy: 'Weizenstarter. Helle Weizenbrote werden meist damit gebacken, der Geschmack bleibt mild. Jo Semola nennt im Rezept keinen bestimmten Starter.',
+      otherOk: { roggen: 'Laut Lesern unter dem Rezept klappt es auch mit Roggenstarter. Das sind Erfahrungen von Lesern, nicht von Jo Semola. Ich bin nicht sicher, wie stark sich Geschmack und Krume ändern.' }
     },
     'misch-hell': {
       name: 'Heller Mischteig', title: 'Helles Mischbrot', nutTitle: 'Walnuss-Mischbrot',
@@ -498,7 +499,8 @@
       bulk: [3, 4, 5], bulkText: 'Nach dem letzten Falten noch etwa eine Stunde ruhen lassen.',
       pan: false, proof: { fridge: true, range: [8, 10, 12] },
       bake: { min: 50, ref: 1010, text: 'Längs einschneiden, mit kräftig Dampf oder im Topf einschieben, sofort auf 220 °C runter. Dampf nach 20 Minuten raus oder Deckel ab und fertig backen.' },
-      fits: { nuts: true, seeds: true }, srcStarter: 'weizen'
+      fits: { nuts: true, seeds: true },
+      rec: 'weizen', recWhy: 'Weizenstarter, so steht es im Original (Weizenanstellgut).'
     },
     vollkorn: {
       name: 'Vollkornteig', title: 'Vollkornmischbrot', nutTitle: 'Vollkorn-Walnussbrot',
@@ -511,7 +513,8 @@
       bulk: [0.75, 1, 1.5], bulkText: 'Teig abgedeckt ruhen lassen.',
       pan: true, proof: { fridge: false, range: [1.25, 1.75, 2.5] }, proofText: 'Fertig, wenn der Teig deutlich gewachsen ist und die Oberfläche feine Risse zeigt.',
       bake: { min: 60, ref: 1320, text: 'Oberfläche mit Wasser abstreichen, Form einschieben, kräftig Dampf, sofort auf 200 °C runter. Dampf nach 20 Minuten raus. Nach dem Backen sofort aus der Form stürzen.' },
-      fits: { nuts: true, seeds: true }, srcStarter: 'roggen'
+      fits: { nuts: true, seeds: true },
+      rec: 'roggen', recWhy: 'Roggenstarter, so steht es im Original (Roggenanstellgut). Teig mit viel Roggen braucht die Säure aus Roggensauerteig, sonst bleibt die Krume leicht klitschig. Das ist gängiges Bäckerwissen, eine Quelle dafür habe ich hier nicht geprüft.'
     },
     roggen: {
       name: 'Roggenteig', title: 'Roggenvollkornbrot', nutTitle: 'Roggen-Walnussbrot',
@@ -524,16 +527,24 @@
       bulk: [0.75, 1, 1.5], bulkText: 'Teig abgedeckt ruhen lassen.',
       pan: true, proof: { fridge: false, range: [1.5, 2, 3] }, proofText: 'Fertig, wenn der Teig etwa 50 % an Volumen zugelegt hat und die Oberfläche rissig ist.',
       bake: { min: 45, ref: 1230, text: 'Form einschieben, sofort auf 210 °C runter und fertig backen.' },
-      fits: { nuts: false, seeds: true }, srcStarter: null
+      fits: { nuts: false, seeds: true },
+      rec: 'roggen', recWhy: 'Roggenstarter. Jo Semola nennt keinen Typ, bei 100 % Roggen ist Roggensauerteig aber der übliche Weg, weil die Säure die Krume stabil macht. Das ist gängiges Bäckerwissen, eine Quelle dafür habe ich hier nicht geprüft.'
     }
   };
   // Was der gewählte Starter für diesen Teig bedeutet
-  function starterFit(B, s) {
-    if (!s) return { ok: true, text: '' };
-    if (B.starterNote && B.starterNote[s.type]) return { ok: true, text: B.starterNote[s.type] };
-    if (!B.srcStarter || s.type === B.srcStarter) return { ok: true, text: B.srcStarter ? `Im Original mit ${typeLabels[B.srcStarter]}anstellgut, passt zu ${esc(s.name)}.` : '' };
-    return { ok: false, text: `Im Original mit ${typeLabels[B.srcStarter]}anstellgut, ${esc(s.name)} ist ein ${typeLabelFor(s)}starter. Ich bin nicht sicher, wie sich das auswirkt. Meist geht es, Säure und Triebkraft können anders sein. Das zeigt das erste Backen.` };
+  // Welcher Starter passt zu diesem Teig, und hast du einen davon?
+  function starterAdvice(B, s) {
+    const best = activeStarters().filter(x => x.type === B.rec);
+    const recName = typeLabels[B.rec] + 'starter';
+    if (!s) return { ok: true, text: `Empfohlen: ${B.recWhy}` };
+    if (s.type === B.rec) return { ok: true, text: `Passt. ${B.recWhy}` };
+    if (B.otherOk && B.otherOk[s.type]) return { ok: true, text: `Empfohlen: ${B.recWhy} ${B.otherOk[s.type]}`, switchTo: best[0] };
+    return {
+      ok: false, switchTo: best[0], breed: !best.length,
+      text: `Empfohlen: ${B.recWhy} ${esc(s.name)} ist ein ${typeLabelFor(s)}starter. Es geht vermutlich trotzdem, ich bin aber nicht sicher, wie Säure und Krume ausfallen.${best.length ? '' : ` Einen ${recName} kannst du aus ${esc(s.name)} umzüchten, das dauert etwa 3 bis 4 Tage.`}`
+    };
   }
+
   const BASE_ORDER = ['weiss', 'misch-hell', 'vollkorn', 'roggen'];
   const NUT_PCT = 15; // Walnüsse vom Mehl, Schätzwert
   const SEED_SHARE = 0.12; // Saaten insgesamt, Anteil vom Gesamtmehl, Schätzwert
@@ -714,7 +725,7 @@
         id: 'sour',
         label: 'Sauerteig ansetzen',
         desc: `${g(sr.seedG)} g Starter vom Höhepunkt in ${g(sr.water)} g lauwarmem Wasser auflösen, ${g(sr.flour)} g ${sr.flourName}${sr.salt ? ` und ${sr.salt.toFixed(1)} g Salz` : ''} unterrühren und abgedeckt reifen lassen. Den Rest im Glas in den Kühlschrank stellen. Der Sauerteig ist fertig, wenn er deutlich aufgegangen ist, Blasen zeigt und angenehm säuerlich riecht.`,
-        tip: starterFit(B, s).ok ? '' : starterFit(B, s).text
+        tip: starterAdvice(B, s).ok ? '' : starterAdvice(B, s).text
       });
     }
     if (r.seeds.length) {
@@ -1256,7 +1267,7 @@
       return `<button class="opt${baseOf(b) === k ? ' active' : ''}${fit ? '' : ' dim'}" data-act="cfgBase" data-arg="${k}">
         <span class="opt-top"><b>${esc(breadTitle(tb))}</b>${extra && fit ? '<span class="tag ok">passt gut</span>' : ''}</span>
         <span class="opt-meta">${Math.round((B.hyd + ((state.corr || {})[k] || 0) / 100) * 100)} % Wasser · ${B.pan ? 'Kastenform' : 'Topf'} · ${esc(B.src.name.split(':')[0])}</span>
-        <span class="opt-text">${B.blurb}</span>${starterFit(B, breadStarter(b)).ok ? '' : `<span class="opt-text" style="color:var(--warn)">Original mit ${typeLabels[B.srcStarter]}starter</span>`}</button>`;
+        <span class="opt-text">${B.blurb}</span><span class="opt-text">Starter: ${typeLabels[B.rec]} empfohlen${starterAdvice(B, breadStarter(b)).ok ? '' : `, <span style="color:var(--warn)">${esc((breadStarter(b) || {}).name || '')} passt weniger</span>`}</span></button>`;
     }).join('');
   }
   // Kurzstatus eines Starters für die Auswahl
@@ -1267,7 +1278,8 @@
   function starterPicker(b, where) {
     const act = activeStarters(), cur = breadStarter(b);
     if (!act.length) return `<div class="note warn" style="margin-top:10px">Kein aktiver Starter angelegt. Gerechnet wird mit Standardwerten (Weizen, 100 % Hydration, 6 Std. bis zum Höhepunkt). <button class="linkbtn" data-act="addStarter">Starter anlegen</button></div>`;
-    return `<div class="chips" style="margin-top:10px">${act.map(x => `<button class="chip${cur && cur.id === x.id ? ' active' : ''}" data-act="starterPick" data-arg="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+    const rec = BASES[baseOf(b)].rec;
+    return `<div class="chips" style="margin-top:10px">${act.map(x => `<button class="chip${cur && cur.id === x.id ? ' active' : ''}" data-act="starterPick" data-arg="${x.id}">${esc(x.name)}${x.type === rec ? ' ✓' : ''}</button>`).join('')}</div>
       ${cur ? `<p class="small muted" style="margin-top:8px">${starterBrief(cur)}. Füttern ${cur.restG} + ${cur.feedFlour} + ${cur.feedWater} g, Höhepunkt nach ca. ${fmtShort(cur.peakH * tempFactor(cur))}${where === 'tab' ? '' : ', das Rezept rechnet damit'}.</p>` : ''}`;
   }
   function tabBrot() {
@@ -1330,7 +1342,7 @@
       if (r.nutG > 0) main.push(row('Walnüsse, geröstet, grob gehackt', g(r.nutG) + ' g'));
       let quell = '';
       if (r.seeds.length) quell = `<div class="label" style="margin-top:16px">Quellstück</div><div class="rows">${r.seeds.map(x => row(x.name, `${g(x.g)} g + ${g(x.water)} g Wasser`)).join('')}</div>`;
-      const fit = starterFit(B, s);
+      const fit = starterAdvice(B, s);
       let now = '';
       if (s) {
         const st = starterStatus(s);
@@ -1341,7 +1353,9 @@
       }
       html += `<div class="card"><div class="label">Mit welchem Starter?</div>${starterPicker(state.bread, 'recipe')}
         ${now ? `<div class="note" style="margin-top:10px">${now}</div>` : ''}
-        ${fit.text ? `<div class="note ${fit.ok ? '' : 'warn'}" style="margin-top:8px">${fit.text}</div>` : ''}</div>`;
+        <div class="note ${fit.ok ? 'ok' : 'warn'}" style="margin-top:8px">${fit.text}</div>
+        ${fit.switchTo ? `<button class="btn ghost small" style="margin-top:10px" data-act="starterPick" data-arg="${fit.switchTo.id}">Mit ${esc(fit.switchTo.name)} backen</button>` : ''}
+        ${fit.breed ? `<button class="btn ghost small" style="margin-top:10px" data-act="breedFor" data-arg="${B.rec}">${typeLabels[B.rec]}starter umzüchten</button>` : ''}</div>`;
       html += `<div class="card"><div class="label">${sr.direct ? 'Starter' : 'Sauerteig'}</div><div class="rows">${sour.join('')}</div>
         <div class="label" style="margin-top:16px">Hauptteig</div><div class="rows">${main.join('')}</div>${quell}</div>`;
       const corr = Math.round(t.corr * 100);
@@ -1888,6 +1902,11 @@
     addStarter: () => { ui.add = { name: '', type: 'weizen', typeLabel: '', lastFeed: toLocalInput(new Date()), parentId: null }; push('add'); },
     addType: t => { ui.add.type = t; render(); },
     addStorage: v => { ui.add.storage = v; render(); },
+    breedFor: type => {
+      const parent = breadStarter();
+      ui.add = { name: typeLabels[type] + 'starter', type, typeLabel: '', lastFeed: toLocalInput(new Date()), parentId: parent ? parent.id : null };
+      push('add', { step: 'bred' });
+    },
     addNext: () => { if (!ui.add.name.trim()) ui.add.name = 'Starter ' + (state.starters.length + 1); push('add', { step: 'origin' }); },
     addOrigin: o => {
       const a = ui.add;
