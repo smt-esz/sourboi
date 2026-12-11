@@ -86,17 +86,22 @@ Wichtige Funktionen:
 
 Service Worker: Cache-Name `sourboi-cache-v8`, Netzwerk zuerst, Cache nur als Offline-Fallback. Früher war der Worker cache-first, dadurch kamen Updates nicht an. Das ist behoben. Bei größeren Änderungen den Cache-Namen trotzdem hochzählen.
 
-## 6. Rechenwerte (alle Schätzwerte, nirgends gegen eine Quelle geprüft)
+## 6. Rechenwerte (ab v9: Grundteige aus Quellen)
 
-Das muss in der App und in jeder Antwort so benannt bleiben.
+Bis v8 kamen alle Werte aus einer Formel (Roggen- und Vollkornanteil). Seit v9 gibt es vier feste Grundteige (`BASES` in `index.html`), jeder nach einem gelesenen Rezept:
 
-- Hydration: `0,70 + 0,10 Roggen + 0,08 Vollkorn`, luftig bis +7 Punkte (nur bei wenig Roggen), kräftig minus 4 Punkte, plus Nutzerkorrektur. Grenzen 60 bis 90 %.
-- Salz `2 % minus 0,2 Punkte pro 10 % Roggen`. Anstellgut `20 % + 19 % Roggen + 2,5 % Vollkorn`.
-- Stockgare Standard 4,5 Std. bei 22 °C, skaliert mit Roggen (deutlich kürzer) und Vollkorn, luftig mal 1,15. Stückgare im Kühlschrank 10 Std. (luftig 13, kräftig 10 mit kürzerem Maximum), in der Kastenform bei Raumtemperatur 1,5 Std. Falten 0 bis 4.
-- Backzeit `30 + 12 Roggen + 5 Vollkorn + Gewicht/50` Minuten, Backverlust 12 %.
-- Saaten 12 % vom Mehl (Quellstück: Leinsamen mal 2 Wasser, andere mal 1). Walnüsse 18 % vom Mehl, nicht eingeweicht.
-- Kastenform ab 50 % Roggen oder 75 % Vollkorn, sonst Topf.
-- Offen: ob "luftig" mit Weizen 550 wirklich gelingt (550 ist eher eiweißärmer als die Mehle der Influencer-Rezepte). Dafür gibt es "Hydration anpassen".
+| Teig | Quelle | Wasser* | Salz | Abweichung |
+|---|---|---|---|---|
+| Weißer Teig (85 % W550, 15 % Weizenvollkorn) | Jo Semola, Tartine-Sauerteigbrot | 70 % | 1,9 % | Dinkelvollkorn durch Weizenvollkorn ersetzt |
+| Heller Mischteig (80 % W550, 20 % Roggenvollkorn) | Plötzblog, Rustikales Weizenmischbrot | 74 % | 2,2 % | Sauerteig 1:1:1 statt 0,5 % Anstellgut bei 28 °C |
+| Vollkornteig (60 % Roggenvollkorn, 40 % Weizenvollkorn) | Plötzblog, Roggenvollkornmischbrot 60/40 | 90 % | 2 % | Weizenschrot-Brühstück durch Weizenvollkornmehl ersetzt, Wasser von ca. 98 auf 90 % gesenkt (Schätzung, ungetestet) |
+| Roggenteig (100 % Roggenvollkorn, Goldsaft) | Jo Semola, Roggenvollkorn-Sauerteigbrot | 79 % | 2,3 % | keine |
+
+*Wasser zu Gesamtmehl, Sauerteig und Anstellgut mitgerechnet. Weizenteige halten 4 Punkte als Restwasser zurück ("nach Gefühl").
+
+Geschätzt bleiben: Umrechnung auf andere Gewichte, Backzeit (Quelle mal (Gewicht/Referenz)^0,4), Zeiten bei anderer Raumtemperatur (22/Raumtemperatur), Walnüsse 15 % vom Mehl, Saaten 12 % mit Quellstück, Backverlust 12 %, Handarbeitsminuten.
+
+Rückmeldung nach dem Backen: Mehl nachgegeben, Wasser extra, Restwasser genommen. Daraus wird die tatsächliche Hydration gerechnet und als Korrektur pro Grundteig gespeichert (`state.corr`, Punkte, ±10). Verlauf in `state.bakeLog`.
 
 ## 7. Getestet und wie
 
@@ -159,12 +164,16 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 - v8 (11.12.2026): komplette Neugestaltung nach dem Vorbild Futterassi (Repo `smt-esz/futterassi`). Reiter Heute, Brot, Starter, Mehr. Detailseiten auf ganzem Bildschirm mit Zurück, Umschalter statt langer Seiten, Aktionsknöpfe unten, dunkler Backmodus (Zurück/Weiter, Countdown zum nächsten Schritt, Falt-Timer, "Mache ich jetzt, Rest verschieben"). Termin erklärt gewählte Phasen und Handgriffe außerhalb der Fenster. Eigene Dialoge statt confirm/prompt. Neuer State: `plan`, `bake`. Rechenlogik aus v7 unverändert.
 - Vorschau: Artefakt "SourBoi Arbeitsstand", Slug `d11c7c42-49a0-404b-b38e-6acaa59b1ec3`. Nach jedem Arbeitsschritt mit publish_files neu veröffentlichen (index.html, sw.js, manifest, Icons), erst danach nach `main`.
 
+- v9 (11.12.2026): Formel-Rezepte ersetzt durch Grundteige aus Quellen (Abschnitt 6). Brot-Reiter ist jetzt ein Konfigurator: Zusätze (Pur, Walnüsse, Saaten) filtern die passenden Teige ("passt gut"), dann Teig und Gewicht wählen. Rezept in Sauerteig und Hauptteig getrennt, mit Restwasser, Quelle und Hilfe "Teig zu nass oder zu fest". Der Brotablauf startet mit "Sauerteig ansetzen" (Anstellgut aus dem Glas plus Mehl und Wasser in eine Schüssel), nicht mehr mit dem Füttern des Glases. Beim weißen Teig Fermentolyse wie bei Jo Semola (1 Std. ohne Salz, dann Salz und Restwasser). Nach "Backen beenden" kommt die Rückmeldeseite. "Meine Mehle" entfällt, die Teige sind auf W550, Weizenvollkorn und Roggenvollkorn festgelegt. Migration: alte Brote und eigene Vorlagen werden per Roggen- und Vollkornanteil einem Grundteig zugeordnet.
+- Recherche: Jo Semola (josemola.de, Leonart mag den Stil), Plötzblog. brotdoc.com ist in der Umgebung nicht freigegeben (nur www.brotdoc.com, leitet aber auf brotdoc.com um).
+
 ### Rückmeldung 11.12.2026: Rezepte stimmen nicht
-Leonart hat ein Brot nach den Vorgaben der App angesetzt und musste deutlich Weizenmehl nachgeben, der Teig war also zu nass. Vermutlich ist die Hydration für Weizen 550 zu hoch (Luftiges Weißbrot rechnet mit 77 %). Wunsch: keine Formel-Rezepte mehr, sondern recherchierte, erprobte Rezepte, die zuverlässig gelingen, und eine klare Anleitung, wie man ein Rezept anpasst. Offen: welches Brot es war und wie viel Mehl nachkam.
+Leonart hat ein Brot nach den Vorgaben der App angesetzt und musste deutlich Weizenmehl nachgeben, der Teig war also zu nass. Vermutlich ist die Hydration für Weizen 550 zu hoch (Luftiges Weißbrot rechnet mit 77 %). Wunsch: keine Formel-Rezepte mehr, sondern recherchierte, erprobte Rezepte, die zuverlässig gelingen, und eine klare Anleitung, wie man ein Rezept anpasst. Nachtrag: Es war das luftige Weißbrot (77 %), mit Weizenstarter, etwa 50 g Mehl nachgegeben, also ca. 70 %. Ergebnis sehr gut (groß, aufgegangen, lecker).
 
 ## 10. Bekannte Schwächen und offene Punkte
 
-- Die Schätzwerte aus Abschnitt 6 sind nicht an einer Quelle geprüft. Walnuss und "luftig" sind Erfahrungswerte.
+- Die Grundteige sind Quellrezepte, aber die Umrechnung (Gewicht, Temperatur, Zusätze) ist geschätzt. Vollkornteig ist eine eigene Abwandlung und ungetestet. Walnuss- und Saatenanteil haben keine Quelle.
+- Die Quellen backen oft wärmer (Sauerteig 28 °C, Teig 27 °C). Bei kühler Küche dauert alles länger, die App rechnet nur grob mit der Raumtemperatur.
 - Wenn die Fenster 6 bis 7 und 16 bis 21 Uhr sind, finden die Suchfunktionen oft nur Kompromisse (Falten, Formen und Backende müssen alle in ein Fenster fallen). Beispiel: Luftiges Weißbrot mit Kühlschrankgare liefert Einschieben um 7:45, also außerhalb.
 - Der Roggenstarter (6 Std.) passt kaum in die Fenster, weil Mischen am Mittag nicht möglich ist. Das ist ein Hinweis, den die App erklären sollte.
 - Der Faltentimer nutzt einen iOS-Kurzbefehl `SourBoi Timer`, den Leonart selbst anlegen muss (nimmt Minuten als Text entgegen). Ob er das angelegt hat, ist offen.

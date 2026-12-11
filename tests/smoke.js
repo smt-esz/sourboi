@@ -1,7 +1,8 @@
 // Smoke-Test für SourBoi (ab v8). Start aus dem Repo-Ordner:
 //   python3 -m http.server 8765 &   dann   node tests/smoke.js
 // Prüft bei 360 px Breite: keine JS-Fehler, kein Überlauf nach rechts,
-// Summenprobe (Zutaten ergeben das Teiggewicht) für alle Vorlagen mal 500/750/1000 g,
+// Summenprobe (Zutaten ergeben das Teiggewicht) für alle Schnellwahl-Brote und alle
+// Grundteig-Zusatz-Kombinationen mal 500/750/1000 g, Rückmeldung nach dem Backen,
 // Ablauf zeitlich aufsteigend, Termin und Optimal, Backmodus, Starter anlegen und füttern.
 const { chromium } = require('playwright');
 const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
@@ -46,7 +47,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
     await tab(t);
     await overflow('Reiter ' + t);
   }
-  for (const p of ['windows', 'flours', 'help', 'discard', 'pizza', 'about']) {
+  for (const p of ['windows', 'help', 'discard', 'pizza', 'about']) {
     await tab('mehr');
     await page.click(`[data-act="push"][data-arg="${p}"]`);
     await overflow('Mehr ' + p);
@@ -55,7 +56,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
 
   await tab('brot');
   const presets = await page.$$eval('#main [data-act="openPreset"]', els => els.map(e => e.dataset.arg));
-  if (presets.length < 8) fail('zu wenige Vorlagen: ' + presets.length);
+  if (presets.length < 7) fail('zu wenige Vorlagen: ' + presets.length);
   let checked = 0;
   for (const p of presets) {
     for (const w of ['500', '750', '1000']) {
@@ -78,6 +79,32 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
       checked++;
     }
   }
+
+  // Konfigurator: jeder Grundteig mit jedem Zusatz
+  const sumCheck = async (label) => {
+    const res = await page.evaluate(() => {
+      const num = s => (s.match(/[\d.]+/g) || []).map(Number).reduce((a, b) => a + b, 0);
+      const sum = [...document.querySelectorAll('#push .rows .row .num')].reduce((a, el) => a + num(el.textContent), 0);
+      const dough = num(document.querySelector('#push .metric .num').textContent);
+      return { sum, dough };
+    });
+    if (Math.abs(res.sum - res.dough) > 5) fail(`Summenprobe ${label}: Zutaten ${res.sum} g, Teig ${res.dough} g`);
+  };
+  for (const base of ['weiss', 'misch-hell', 'vollkorn', 'roggen']) {
+    for (const extra of ['cfgPur', 'cfgNuts', 'cfgSeeds']) {
+      await tab('brot');
+      await page.click(`#main [data-act="${extra}"]`);
+      await page.click(`#main [data-act="cfgBase"][data-arg="${base}"]`);
+      await overflow(`Konfigurator ${base} ${extra}`);
+      await page.click('#mainbar [data-act="openBread"]');
+      await sumCheck(`${base} ${extra}`);
+      checked++;
+    }
+  }
+  await tab('brot');
+  await page.click('#main [data-act="cfgPur"]');
+  await page.click('#main [data-act="cfgBase"][data-arg="weiss"]');
+  await page.click('#mainbar [data-act="openBread"]');
 
   // Termin: Schnellwahl, Optimal, Backmodus
   await page.click('#push [data-act="breadView"][data-arg="termin"]');
@@ -104,6 +131,17 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.click('#dlg [data-i="0"]');
   await page.waitForTimeout(200);
   if (await page.isVisible('#bake')) fail('Backen beenden schließt den Backmodus nicht');
+  // Rückmeldung: 50 g Mehl nachgegeben, Restwasser nicht genommen
+  if (!(await page.$('#push [data-act="resSave"]'))) fail('Nach dem Beenden kommt keine Rückmeldung');
+  else {
+    await overflow('Rückmeldung');
+    for (let i = 0; i < 5; i++) await page.click('#push [data-act="step"][data-arg="res.flour"][data-d="1"]');
+    await page.click('#push [data-act="resRest"][data-arg="0"]');
+    await page.click('#push [data-act="resSave"]');
+    if (!(await page.textContent('#main')).includes('50 g Mehl nachgegeben')) fail('Rückmeldung steht nicht unter Zuletzt gebacken');
+    const corr = await page.evaluate(() => JSON.parse(localStorage.getItem('sourboi_v3')).corr.weiss);
+    if (!(corr < 0)) fail('Korrektur nach mehr Mehl nicht negativ: ' + corr);
+  }
   await tab('heute');
   if ((await page.textContent('#main')).includes('Brot läuft')) fail('Brot läuft nach Beenden noch');
 
@@ -111,7 +149,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await tab('brot');
   await page.click('#main [data-act="openPreset"] >> nth=0');
   await page.click('#push [data-act="adjust"]');
-  for (const v of ['mehl', 'extras', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
+  for (const v of ['teig', 'extras', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
 
   errors.forEach(e => fail('JS: ' + e));
   console.log(`${checked} Rezepte geprüft, ${fails} Fehler`);

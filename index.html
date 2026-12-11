@@ -132,6 +132,13 @@
   .row:last-child { border-bottom: 0; }
   .row .num { white-space: nowrap; font-size: 15px; }
   .row.sub { font-size: 14px; color: var(--muted); padding: 8px 0 8px 14px; }
+  .card a { color: var(--accent); font-weight: 650; }
+  .opt { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); }
+  .opt.active { border-color: var(--accent); background: var(--accent-soft); }
+  .opt.dim:not(.active) { opacity: .6; }
+  .opt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; }
+  .opt-meta { display: block; margin-top: 4px; font-family: var(--font-num); font-size: 12px; color: var(--muted); }
+  .opt-text { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
   .listbtn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 58px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-size: 16px; font-weight: 650; }
   .listbtn:last-child { border-bottom: 0; }
   .listbtn small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
@@ -264,7 +271,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v8';
+  const VERSION = 'v9';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -334,8 +341,9 @@
     workWindows: [{ start: '06:00', end: '07:00' }, { start: '16:00', end: '21:00' }],
     finishWin: { start: '17:00', end: '19:00' },
     presets: [],
-    bread: { weight: 750, rye: 0, whole: 0, starterId: null, seeds: false, seedKinds: ['leinsamen', 'sonnenblumenkerne'], nuts: false, nutPct: 18, form: 'auto', feel: 'normal', hydAdj: 0, loss: 12, presetId: 'weizen' },
-    flours: { wv: true, rv: true, rh: false },
+    bread: { weight: 750, base: 'weiss', starterId: null, seeds: false, seedKinds: ['leinsamen', 'sonnenblumenkerne'], nuts: false, nutPct: 15, loss: 12, presetId: 'weiss' },
+    corr: {},
+    bakeLog: [],
     plan: { mode: 'rueckwaerts', target: '', adapt: true, startMs: null, d: null, note: '', key: '' },
     bake: null
   };
@@ -361,7 +369,9 @@
   if (!Array.isArray(state.bread.seedKinds)) state.bread.seedKinds = [];
   if (!Array.isArray(state.presets)) state.presets = [];
   if (!Array.isArray(state.workWindows)) state.workWindows = defaultState.workWindows.slice();
-  state.flours = { ...defaultState.flours, ...(state.flours || {}) };
+  delete state.flours;
+  if (!state.corr || typeof state.corr !== 'object') state.corr = {};
+  if (!Array.isArray(state.bakeLog)) state.bakeLog = [];
   if (!state.finishWin) state.finishWin = { start: '17:00', end: '19:00' };
   state.plan = { ...defaultState.plan, ...(state.plan || {}) };
   if (state.scheduleMode && !state.plan.target) state.plan.mode = state.scheduleMode;
@@ -452,98 +462,120 @@
 
   function dayListFor(s) { return s.origin === 'bred' ? breedingDays : ansetzenDays; }
   // ===================================================================
-  // BROT-KONFIGURATOR (Rezepte > Brot)
-  // Mengen als Bäckerprozente, bezogen auf das gesamte Mehl inklusive
-  // Mehl im Anstellgut. Alle Werte sind übliche Standardwerte aus der
-  // Bäckerpraxis, nicht an einer einzelnen geprüften Quelle abgeglichen.
-  // Hydration, Salz, Anstellgut-Anteil, Gärzeiten und Backform werden aus
-  // Roggenanteil und Vollkornanteil abgeleitet (lineare Näherung, Schätzwerte).
+  // GRUNDTEIGE (ab v9)
+  // Jeder Teig beruht auf einem veröffentlichten Rezept. Mengen als
+  // Bäckerprozente, bezogen auf das gesamte Mehl inklusive Mehl im
+  // Sauerteig und im Anstellgut. Wo die App von der Quelle abweicht,
+  // steht es in "change". Zeiten gelten für ca. 22 °C Raumtemperatur und
+  // werden mit der Raumtemperatur des Starters grob umgerechnet.
+  // Ehrlich bleiben: die Quelle ist geprüft gelesen, die Umrechnung auf
+  // andere Gewichte, Mehle und Temperaturen ist geschätzt.
   // ===================================================================
-  const SEED_SHARE = 0.12; // Saaten insgesamt, Anteil vom Gesamtmehl
+  const FLOUR = { wh: 'Weizenmehl 550', wv: 'Weizenvollkornmehl', rv: 'Roggenvollkornmehl' };
+  const BASES = {
+    weiss: {
+      name: 'Weißer Teig', title: 'Weißbrot', nutTitle: 'Weißes Walnussbrot',
+      blurb: 'Hell, luftig, im Topf gebacken. 15 % Vollkorn für Geschmack.',
+      src: { name: 'Jo Semola: Tartine-Sauerteigbrot', url: 'https://josemola.de/rezepte/tartine-sauerteigbrot/' },
+      change: 'Dinkelvollkornmehl durch Weizenvollkornmehl ersetzt. Mit ca. 70 % Wasser hat dein luftiges Weißbrot am 10.12.2026 geklappt.',
+      flours: { wh: 0.85, wv: 0.15 }, hyd: 0.70, rest: 0.04, salt: 0.019,
+      sour: { pct: 0.186, seed: 1 / 3, flour: 'wh', time: 'peak' },
+      ferm: 1, knead: '5 bis 6 Minuten kneten, bis der Teig glatt ist', folds: 3,
+      bulk: [4.5, 6, 7], bulkText: 'Fertig bei etwa doppeltem Volumen.',
+      pan: false, proof: { fridge: true, range: [10, 12, 14] },
+      bake: { min: 50, ref: 980, text: 'Einschneiden, in den Topf oder mit Dampf einschieben, sofort auf 230 °C runter. 20 Minuten mit Deckel oder Dampf, dann Deckel ab oder Dampf raus, auf 210 °C und fertig backen.' },
+      fits: { nuts: true, seeds: false }
+    },
+    'misch-hell': {
+      name: 'Heller Mischteig', title: 'Helles Mischbrot', nutTitle: 'Walnuss-Mischbrot',
+      blurb: '80 % Weizen, 20 % Roggenvollkorn. Rustikal, im Topf gebacken.',
+      src: { name: 'Plötzblog: Rustikales Weizenmischbrot', url: 'https://www.ploetzblog.de/rezepte/rustikales-weizenmischbrot/id=61b843e6f51707630ab85911' },
+      change: 'Plötzblog setzt den Sauerteig mit 0,5 % Anstellgut für 8 bis 10 Std. bei 28 °C an. Die App nimmt mehr Anstellgut (1:1:1), damit er bei Raumtemperatur in der Reifezeit deines Starters fertig wird. Wasser im Original ca. 74 %, die App hält davon 4 Punkte als Restwasser zurück.',
+      flours: { wh: 0.8, rv: 0.2 }, hyd: 0.74, rest: 0.04, salt: 0.022,
+      sour: { pct: 0.20, seed: 1 / 3, flour: 'wh', time: 'peak' },
+      ferm: 0, knead: 'kneten, bis der Teig glatt und geschmeidig ist', folds: 4,
+      bulk: [3, 4, 5], bulkText: 'Nach dem letzten Falten noch etwa eine Stunde ruhen lassen.',
+      pan: false, proof: { fridge: true, range: [8, 10, 12] },
+      bake: { min: 50, ref: 1010, text: 'Längs einschneiden, mit kräftig Dampf oder im Topf einschieben, sofort auf 220 °C runter. Dampf nach 20 Minuten raus oder Deckel ab und fertig backen.' },
+      fits: { nuts: true, seeds: true }
+    },
+    vollkorn: {
+      name: 'Vollkornteig', title: 'Vollkornmischbrot', nutTitle: 'Vollkorn-Walnussbrot',
+      blurb: '60 % Roggen, 40 % Weizen, alles Vollkorn. Kastenform, saftig.',
+      src: { name: 'Plötzblog: Roggenvollkornmischbrot 60/40', url: 'https://www.ploetzblog.de/2015/05/16/roggenvollkornmischbrot-6040/' },
+      change: 'Im Original sind 10 % Weizenschrot als Brühstück dabei. Die App nimmt dafür Weizenvollkornmehl direkt in den Teig und senkt das Wasser von ca. 98 % auf 90 %. Das ist eine Schätzung von mir, nicht getestet.',
+      flours: { rv: 0.6, wv: 0.4 }, hyd: 0.90, rest: 0, salt: 0.02, sourSalt: 0.008,
+      sour: { pct: 0.88, seed: 0.09, flour: 'rv', time: [9, 11, 14] },
+      ferm: 0, knead: 'etwa 5 Minuten zu einem weichen, klebrigen Teig verrühren', folds: 0, rye: true,
+      bulk: [0.75, 1, 1.5], bulkText: 'Teig abgedeckt ruhen lassen.',
+      pan: true, proof: { fridge: false, range: [1.25, 1.75, 2.5] }, proofText: 'Fertig, wenn der Teig deutlich gewachsen ist und die Oberfläche feine Risse zeigt.',
+      bake: { min: 60, ref: 1320, text: 'Oberfläche mit Wasser abstreichen, Form einschieben, kräftig Dampf, sofort auf 200 °C runter. Dampf nach 20 Minuten raus. Nach dem Backen sofort aus der Form stürzen.' },
+      fits: { nuts: true, seeds: true }
+    },
+    roggen: {
+      name: 'Roggenteig', title: 'Roggenvollkornbrot', nutTitle: 'Roggen-Walnussbrot',
+      blurb: '100 % Roggenvollkorn. Kräftig, saftig, Kastenform.',
+      src: { name: 'Jo Semola: Roggenvollkorn-Sauerteigbrot', url: 'https://josemola.de/rezepte/roggenvollkorn-sauerteigbrot/' },
+      change: 'Mengen wie im Original, nur auf dein Gewicht umgerechnet.',
+      flours: { rv: 1 }, hyd: 0.787, rest: 0, salt: 0.023, sweet: 0.053,
+      sour: { pct: 0.933, seed: 0.114, flour: 'rv', time: [7, 9, 11] },
+      ferm: 0, knead: '3 bis 5 Minuten kneten oder rühren', folds: 0, rye: true,
+      bulk: [0.75, 1, 1.5], bulkText: 'Teig abgedeckt ruhen lassen.',
+      pan: true, proof: { fridge: false, range: [1.5, 2, 3] }, proofText: 'Fertig, wenn der Teig etwa 50 % an Volumen zugelegt hat und die Oberfläche rissig ist.',
+      bake: { min: 45, ref: 1230, text: 'Form einschieben, sofort auf 210 °C runter und fertig backen.' },
+      fits: { nuts: false, seeds: true }
+    }
+  };
+  const BASE_ORDER = ['weiss', 'misch-hell', 'vollkorn', 'roggen'];
+  const NUT_PCT = 15; // Walnüsse vom Mehl, Schätzwert
+  const SEED_SHARE = 0.12; // Saaten insgesamt, Anteil vom Gesamtmehl, Schätzwert
   const seedInfo = {
     leinsamen: { name: 'Leinsamen', soak: 2 },
     sonnenblumenkerne: { name: 'Sonnenblumenkerne', soak: 1 },
     kuerbiskerne: { name: 'Kürbiskerne', soak: 1 },
     sesam: { name: 'Sesam', soak: 1 }
   };
-
+  // Fertige Kombinationen (früher "Vorlagen")
   const BUILTIN_PRESETS = [
-    { id: 'weizen', name: 'Weizenbrot', rye: 0, whole: 0 },
-    { id: 'luftig', name: 'Luftiges Weißbrot', rye: 0, whole: 0, feel: 'luftig' },
-    { id: 'misch-hell', name: 'Helles Mischbrot', rye: 0.3, whole: 0 },
-    { id: 'misch-dunkel', name: 'Dunkles Mischbrot', rye: 0.4, whole: 0.5 },
-    { id: 'roggen', name: 'Roggenbrot', rye: 0.8, whole: 0 },
-    { id: 'vollkorn', name: 'Vollkornbrot', rye: 0.4, whole: 1 },
-    { id: 'vk-saaten', name: 'Vollkorn-Saatenbrot', rye: 0.3, whole: 1, seeds: true, seedKinds: ['leinsamen', 'sonnenblumenkerne', 'kuerbiskerne'] },
-    { id: 'walnuss', name: 'Walnussbrot', rye: 0.3, whole: 0.3, nuts: true }
+    { id: 'weiss', base: 'weiss' },
+    { id: 'walnuss-weiss', base: 'weiss', nuts: true },
+    { id: 'misch-hell', base: 'misch-hell' },
+    { id: 'vollkorn', base: 'vollkorn' },
+    { id: 'vk-walnuss', base: 'vollkorn', nuts: true },
+    { id: 'vk-saaten', base: 'vollkorn', seeds: true, seedKinds: ['leinsamen', 'sonnenblumenkerne', 'kuerbiskerne'] },
+    { id: 'roggen', base: 'roggen' }
   ];
 
+  // v8 -> v9: Brote, Vorlagen und laufendes Brot auf Grundteige umstellen
+  migrateBread(state.bread);
+  state.presets = (state.presets || []).filter(p => p.user).map(p => migrateBread(p));
+  if (state.bake && state.bake.bread) { migrateBread(state.bake.bread); delete state.bake.flours; }
+  saveState();
+
   function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
-  function lerpPts(pts, x) {
-    if (x <= pts[0][0]) return pts[0][1];
-    for (let i = 1; i < pts.length; i++) {
-      if (x <= pts[i][0]) {
-        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-        return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
-      }
-    }
-    return pts[pts.length - 1][1];
+  function baseOf(b) { return BASES[b && b.base] ? b.base : 'weiss'; }
+  // Alte Brote (v8: Roggen- und Vollkornanteil) auf einen Grundteig abbilden
+  function migrateBread(b) {
+    if (!b || (BASES[b.base] && b.rye === undefined && b.whole === undefined)) return b;
+    const map = { weizen: 'weiss', luftig: 'weiss', 'misch-hell': 'misch-hell', 'misch-dunkel': 'vollkorn', vollkorn: 'vollkorn', 'vk-saaten': 'vollkorn', roggen: 'roggen', walnuss: 'weiss' };
+    const r = Number(b.rye) || 0, w = Number(b.whole) || 0;
+    b.base = map[b.presetId] || (r >= 0.7 ? 'roggen' : (r >= 0.35 || w >= 0.5 ? 'vollkorn' : (r >= 0.1 ? 'misch-hell' : 'weiss')));
+    if (b.presetId === 'walnuss') b.nuts = true;
+    if (!BUILTIN_PRESETS.some(p => p.id === b.presetId) && !String(b.presetId || '').startsWith('u')) b.presetId = null;
+    ['rye', 'whole', 'feel', 'form', 'hydAdj', 'type'].forEach(k => delete b[k]);
+    return b;
   }
 
-  function breadLabel(r, w) {
-    if (w >= 0.75) return r < 0.15 ? 'Weizenvollkornbrot' : (r >= 0.7 ? 'Roggenvollkornbrot' : 'Vollkornbrot');
-    if (r < 0.15) return w >= 0.25 ? 'Weizenbrot mit Vollkornanteil' : 'Weizenbrot';
-    if (r >= 0.7) return 'Roggenbrot';
-    if (r >= 0.5) return 'Roggenmischbrot';
-    if (r < 0.35 && w < 0.3) return 'Helles Mischbrot';
-    if (r >= 0.45 || w >= 0.5) return 'Dunkles Mischbrot';
-    return 'Mischbrot';
-  }
-
-  // Leitet aus Mehlzusammensetzung, Charakter und Mehlvorrat alle Backparameter ab.
-  function deriveBread(b, flIn) {
-    const fl = flIn || state.flours || { wv: true, rv: true, rh: false };
-    const r = clamp(Number(b.rye) || 0, 0, 1), w = clamp(Number(b.whole) || 0, 0, 1);
-    const feel = b.feel === 'luftig' || b.feel === 'kraeftig' ? b.feel : 'normal';
-    const wheat = 1 - r;
-    // Ohne Roggenmehl 1150 ist Roggen immer Vollkorn. Ohne Weizenvollkorn gibt es nur Weizen 550.
-    const ryeWhole = fl.rh ? w : 1;
-    const wheatWhole = fl.wv ? w : 0;
-    const flours = [
-      { key: 'wh', name: 'Weizenmehl 550', grain: 'weizen', share: wheat * (1 - wheatWhole) },
-      { key: 'wv', name: 'Weizenvollkornmehl', grain: 'weizen', share: wheat * wheatWhole },
-      { key: 'rh', name: 'Roggenmehl 1150', grain: 'roggen', share: r * (1 - ryeWhole) },
-      { key: 'rv', name: 'Roggenvollkornmehl', grain: 'roggen', share: r * ryeWhole }
-    ].filter(f => f.share > 0.0005);
-    const weff = r * ryeWhole + wheat * wheatWhole; // effektiver Vollkornanteil am Gesamtmehl
-    const autoPan = r >= 0.5 || weff >= 0.75;
-    const pan = b.form === 'kasten' ? true : (b.form === 'topf' ? false : autoPan);
-    const fb = lerpPts([[0, 1], [0.3, 0.89], [0.8, 0.17], [1, 0.12]], r) * (1 - 0.25 * weff) * (feel === 'luftig' ? 1.15 : 1);
-    const bulkDef = Math.max(0.5, 4.5 * fb);
-    const bulk = [Math.max(0.5, Math.min(3.5 * fb, bulkDef)), bulkDef, Math.max(6 * fb, bulkDef + 0.5)];
-    const pf = 1 - 0.2 * r;
-    const fridgeRange = feel === 'luftig' ? [10, 13, 18] : (feel === 'kraeftig' ? [8, 10, 14] : [8, 10, 16]);
-    const proof = pan
-      ? { fridge: false, range: [1 * pf, 1.5 * pf, 2.5 * pf] }
-      : { fridge: true, range: fridgeRange };
-    let folds = r >= 0.6 ? 0 : (r >= 0.25 || weff >= 0.5 ? 2 : 3);
-    if (feel === 'luftig' && r < 0.4 && weff < 0.5) folds = 4;
-    if (feel === 'kraeftig') folds = Math.min(folds, 2);
-    const autolyse = r >= 0.6 ? null
-      : (weff >= 0.5 ? { label: 'Mehl quellen lassen', lead: 1 } : { label: 'Autolyse: Mehl und Wasser mischen', lead: feel === 'luftig' ? 1.5 : 1 });
-    const feelAdj = feel === 'luftig' ? 0.07 * clamp(1 - r / 0.5, 0, 1) : (feel === 'kraeftig' ? -0.04 : 0);
-    const hydAdj = clamp(Number(b.hydAdj) || 0, -10, 10) / 100;
-    const pct = n => Math.round(n * 100);
+  // Backparameter des gewählten Teigs, inklusive deiner Korrektur
+  function deriveBread(b) {
+    const key = baseOf(b), B = BASES[key];
+    const corr = clamp(Number((state.corr || {})[key]) || 0, -10, 10) / 100;
     return {
-      label: breadLabel(r, weff),
-      feel, weff,
-      desc: `${pct(wheat)} % Weizen, ${pct(r)} % Roggen, davon ${pct(weff)} % Vollkorn. ${pan ? 'In der Kastenform gebacken.' : 'Im Topf gebacken.'}`,
-      flours,
-      hydration: clamp(0.70 + 0.10 * r + 0.08 * weff + feelAdj + hydAdj, 0.6, 0.9),
-      salt: 0.02 - 0.002 * r,
-      starterPct: 0.20 + 0.19 * r + 0.025 * weff,
-      pan, folds, autolyse, bulk, proof,
-      bakeBase: 30 + 12 * r + 5 * weff
+      key, base: B, label: B.title, src: B.src,
+      flours: Object.keys(B.flours).map(k => ({ key: k, name: FLOUR[k], share: B.flours[k] })),
+      hydration: clamp(B.hyd + corr, 0.55, 1.05), corr, rest: B.rest, salt: B.salt,
+      pan: B.pan, folds: B.folds, ferm: B.ferm, rye: !!B.rye,
+      bulk: B.bulk, proof: B.proof
     };
   }
 
@@ -565,196 +597,151 @@
   function tempFactor(s) { return 22 / ((s && s.roomTemp) || 22); }
   function ceil5(x) { return Math.ceil(x / 5 - 1e-6) * 5; }
 
-  // Füttern mit Rest: Rest bleibt im Glas, frisches Mehl und Wasser kommen
-  // dazu. Frische Menge muss mindestens so groß sein wie das, was in den
-  // Teig geht, sonst bleibt weniger als der Rest im Glas.
+  // Füttern mit Rest (Starter-Reiter, Pizza): Rest bleibt im Glas, frisches Mehl und Wasser kommen dazu.
   function feedAmounts(s, need) {
     const bf = s ? s.feedFlour : 50, bw = s ? s.feedWater : 50, rest = s ? s.restG : 20;
     const k = Math.max(1, need / (bf + bw));
     return { flour: ceil5(bf * k), water: ceil5(bw * k), rest, scaled: k > 1 };
   }
 
-  function computeRecipe(bIn, fl) {
+  function computeRecipe(bIn) {
     const b = bIn || state.bread;
-    const t = deriveBread(b, fl);
+    const t = deriveBread(b), B = t.base;
     const starter = breadStarter(b);
     const sh = starterHydration(starter);
     const loss = Math.min(30, Math.max(0, Number(b.loss) || 0)) / 100;
     const dough = b.weight / (1 - loss);
-    const kinds = b.seeds ? b.seedKinds.filter(k => seedInfo[k]) : [];
+    const kinds = b.seeds ? (b.seedKinds || []).filter(k => seedInfo[k]) : [];
     const perKind = kinds.length ? SEED_SHARE / kinds.length : 0;
     let soakFrac = 0;
     kinds.forEach(k => { soakFrac += perKind * seedInfo[k].soak; });
     const seedFrac = kinds.length ? SEED_SHARE : 0;
-    const nutFrac = b.nuts ? clamp(Number(b.nutPct) || 0, 0, 40) / 100 : 0;
-    // Teig = F * (1 + Wasser + Salz + Saaten + Quellwasser + Nüsse), F = Gesamtmehl
-    const F = dough / (1 + t.hydration + t.salt + seedFrac + soakFrac + nutFrac);
-    const S = t.starterPct * F;
-    const starterFlour = S / (1 + sh);
-    const starterWater = S - starterFlour;
-    // Mehl im Anstellgut wird vom passenden Mehl im Rezept abgezogen
+    const nutFrac = b.nuts ? clamp(Number(b.nutPct) || NUT_PCT, 5, 30) / 100 : 0;
+    const sweetFrac = B.sweet || 0;
+    // Teig = F * (1 + Wasser + Salz + Sirup + Saaten + Quellwasser + Nüsse), F = Gesamtmehl
+    const F = dough / (1 + t.hydration + t.salt + sweetFrac + seedFrac + soakFrac + nutFrac);
+    // Sauerteig: Anstellgut + Mehl + Wasser (+ Salz)
+    const sourTotal = B.sour.pct * F;
+    const seedG = sourTotal * B.sour.seed;
+    const seedFlour = seedG / (1 + sh), seedWater = seedG - seedFlour;
+    const sourFlour = (sourTotal - seedG) / 2, sourWater = sourFlour; // Sauerteig 1:1
+    const sourSalt = (B.sourSalt || 0) * F;
+    // Mehl im Sauerteig und im Anstellgut wird vom passenden Mehl abgezogen
     const buckets = t.flours.map(f => ({ ...f, g: F * f.share }));
-    let left = starterFlour;
-    const grain = starter && starter.type === 'roggen' ? 'roggen' : 'weizen';
-    [false, true].forEach(vk => {
-      buckets.filter(x => x.grain === grain && (x.key.endsWith('v') === vk)).forEach(x => {
-        const take = Math.min(x.g, left); x.g -= take; left -= take;
-      });
-    });
-    if (left > 0.01) {
-      const tot = buckets.reduce((a, x) => a + x.g, 0);
-      buckets.forEach(x => { x.g -= left * x.g / tot; });
-    }
+    let left = sourFlour + seedFlour;
+    const first = buckets.find(x => x.key === B.sour.flour) || buckets[0];
+    const take = Math.min(first.g, left); first.g -= take; left -= take;
+    if (left > 0.01) { const tot = buckets.reduce((a, x) => a + x.g, 0); buckets.forEach(x => { x.g -= left * x.g / tot; }); }
+    const totalWater = t.hydration * F;
+    const mainWater = totalWater - sourWater - seedWater;
+    const restWater = Math.min(t.rest * F, mainWater * 0.25);
+    const nutG = nutFrac * F;
+    const bakeMin = Math.round(B.bake.min * Math.pow(b.weight / B.bake.ref, 0.4) / 5) * 5;
     return {
-      type: t, rye: clamp(Number(b.rye) || 0, 0, 1), whole: t.weff,
-      starter, weight: b.weight, loss, dough, F, starterG: S, starterFlour, starterWater, starterHyd: sh,
+      type: t, base: B, key: t.key, starter, weight: b.weight, loss, dough, F, starterHyd: sh,
+      sour: { seedG, flour: sourFlour, flourName: FLOUR[B.sour.flour], water: sourWater, salt: sourSalt, total: sourTotal + sourSalt },
+      starterG: seedG, starterFlour: seedFlour, starterWater: seedWater,
       flours: buckets.filter(x => x.g > 0.5).map(x => ({ name: x.name, g: x.g })),
-      mainWater: t.hydration * F - starterWater, totalWater: t.hydration * F,
-      salt: t.salt * F,
+      mainWater: mainWater - restWater, restWater, totalWater,
+      salt: t.salt * F - sourSalt, saltTotal: t.salt * F, sweetG: sweetFrac * F,
       seeds: kinds.map(k => ({ key: k, name: seedInfo[k].name, g: perKind * F, water: perKind * F * seedInfo[k].soak })),
-      nutG: nutFrac * F,
-      feed: feedAmounts(starter, S),
-      bakeMin: Math.round((t.bakeBase + b.weight / 50) / 5) * 5
+      nutG,
+      bakeMin: clamp(bakeMin, 30, 80)
     };
   }
 
-  // Dauern der flexiblen Abschnitte (Stunden, bereits an die Raumtemperatur angepasst)
+  // Dauern der flexiblen Abschnitte (Stunden, an die Raumtemperatur angepasst)
   function durationSpec(t, s) {
     const f = tempFactor(s);
-    const P = (s ? s.peakH : 8) * f;
+    const st = t.base.sour.time;
+    let peak;
+    if (st === 'peak') {
+      const P = (s ? s.peakH : 6) * f;
+      peak = { min: Math.max(2.5, P * 0.8), def: P, max: Math.max(P * 1.3, 4) };
+    } else peak = { min: st[0] * f, def: st[1] * f, max: st[2] * f };
     const pf = t.proof.fridge ? 1 : f;
     return {
-      peak: { min: Math.max(3, P * 0.8), def: P, max: Math.max(P * 1.3, 4) },
+      peak,
       bulk: { min: t.bulk[0] * f, def: t.bulk[1] * f, max: t.bulk[2] * f },
       proof: { min: t.proof.range[0] * pf, def: t.proof.range[1] * pf, max: t.proof.range[2] * pf }
     };
   }
 
-  // Zeitpunkte der Schlüsselschritte in Stunden ab dem Füttern
+  // Zeitpunkte der Schlüsselschritte in Stunden ab dem Sauerteig-Ansetzen
   function planOffsets(r, d) {
     const mix = d.peak;
-    const shape = mix + d.bulk;
+    const knead = mix + (r.type.ferm || 0);
+    const shape = knead + d.bulk;
     let preheat, bake;
     if (r.type.proof.fridge) { preheat = shape + d.proof; bake = preheat + 0.75; }
     else { bake = shape + d.proof; preheat = bake - 0.75; }
     const done = bake + r.bakeMin / 60;
-    return { mix, shape, preheat, bake, done };
+    return { mix, knead, shape, preheat, bake, done };
   }
 
   function buildPlan(r, d) {
-    const t = r.type, s = r.starter;
-    const o = planOffsets(r, d);
+    const t = r.type, B = r.base, s = r.starter;
     const g = n => Math.round(n);
-    const flourStr = r.flours.map(f => `${g(f.g)} g ${f.name}`).join(' und ');
-    const ryeHeavy = r.rye >= 0.6;
+    const flourStr = r.flours.map(f => `${g(f.g)} g ${f.name}`).join(', ');
     const steps = [];
-
-    // Füttern mit Rest
-    const fd = r.feed;
-    const total = fd.rest + fd.flour + fd.water;
+    const sr = r.sour;
     steps.push({
-      id: 'feed', h: 0,
-      label: s ? `Starter füttern (${s.name})` : 'Starter füttern',
-      desc: `Altes Anstellgut abschöpfen und ${fd.rest} g im Glas lassen. Dazu ${fd.flour} g ${starterFlourName(s)} und ${fd.water} g Wasser, gut verrühren. Das ergibt ungefähr ${total} g, davon gehen ${g(r.starterG)} g in den Teig. Der Rest bleibt im Glas.${fd.scaled ? ' Die Mengen sind größer als deine Standardfütterung, weil das Rezept mehr Anstellgut braucht.' : ''}`,
-      tip: s && s.storageMode === 'kuehlschrank' ? 'Kommt der Starter direkt aus dem Kühlschrank, ihn vorher ein bis zwei Mal bei Raumtemperatur füttern, sonst ist er zum Backen oft nicht fit genug.' : ''
+      id: 'feed',
+      label: 'Sauerteig ansetzen',
+      desc: `${g(sr.seedG)} g Anstellgut${s ? ` von ${esc(s.name)}` : ''} in ${g(sr.water)} g lauwarmem Wasser auflösen, ${g(sr.flour)} g ${sr.flourName}${sr.salt ? ` und ${sr.salt.toFixed(1)} g Salz` : ''} unterrühren. Abgedeckt reifen lassen. ${B.sour.time === 'peak' ? 'Fertig kurz vor dem Höhepunkt: deutlich aufgegangen, voller Blasen, mild säuerlich.' : 'Fertig, wenn er deutlich aufgegangen ist, Blasen zeigt und angenehm säuerlich riecht.'}`,
+      tip: 'Das Anstellgut aus dem Glas sollte aktiv sein, also in den letzten ein bis zwei Tagen gefüttert und gut aufgegangen. Den Rest im Glas fütterst du wie gewohnt weiter.' + (B.rye && s && s.type !== 'roggen' ? ` ${esc(s.name)} ist kein Roggensauerteig. Im Original wird Roggenanstellgut genommen. Ich bin nicht sicher, wie gut es mit deinem Starter klappt, das zeigt das erste Backen.` : '')
     });
-
     if (r.seeds.length) {
       steps.push({
-        id: 'quell', h: 0,
+        id: 'quell',
         label: 'Quellstück ansetzen',
-        desc: r.seeds.map(x => `${g(x.g)} g ${x.name} mit ${g(x.water)} g Wasser`).join(', ') + ' übergießen, abdecken und bis zum Teigmischen stehen lassen. Die Saaten ziehen das Wasser vorher und nehmen es dem Teig später nicht weg.'
+        desc: r.seeds.map(x => `${g(x.g)} g ${x.name} mit ${g(x.water)} g Wasser`).join(', ') + ' übergießen, abdecken und bis zum Teigmischen stehen lassen. So ziehen die Saaten ihr Wasser vorher und nehmen es dem Teig nicht weg.'
       });
     }
-
-    if (t.autolyse) {
-      steps.push({
-        id: 'autolyse', h: o.mix - t.autolyse.lead,
-        label: t.autolyse.label,
-        desc: `${flourStr} mit ${g(r.mainWater)} g Wasser (noch ohne Salz und Anstellgut) zu einem rauen Teig verrühren, abdecken und ruhen lassen.${r.whole >= 0.5 ? ' Vollkornmehl braucht Zeit, um das Wasser aufzunehmen.' : ''}`
-      });
-    }
-
+    const restTxt = r.restWater > 1 ? ` Die ${g(r.restWater)} g Restwasser nach und nach dazugeben, solange der Teig sie aufnimmt. Wird er zu weich, den Rest weglassen.` : '';
     const seedMix = r.seeds.length ? ' Das Quellstück samt Wasser mit unterarbeiten.' : '';
-    const nutNow = r.nutG > 0 && t.folds === 0;
-    const nutMix = nutNow ? ` Die ${g(r.nutG)} g Walnüsse (grob gehackt) am Ende unterheben.` : '';
-    if (ryeHeavy) {
+    const nutLate = r.nutG > 0 && t.folds > 0;
+    const nutMix = r.nutG > 0 && !nutLate ? ` Zum Schluss die ${g(r.nutG)} g Walnüsse unterheben.` : '';
+    const sweet = r.sweetG > 0 ? `, ${g(r.sweetG)} g Goldsaft (oder Zuckerrübensirup)` : '';
+    if (t.ferm) {
       steps.push({
-        id: 'mix', h: o.mix,
-        label: 'Teig rühren',
-        desc: `${flourStr}, ${g(r.mainWater)} g Wasser, ${g(r.starterG)} g Anstellgut (auf dem Höhepunkt: mehr als verdoppelt, Blasen, mild säuerlich) und ${r.salt.toFixed(1)} g Salz etwa 5 Minuten zu einem weichen, klebrigen Teig verrühren.${seedMix}${nutMix} Roggenteig bleibt klebrig und lässt sich nicht kneten wie Weizenteig, das ist richtig so.`,
-        tip: 'Riecht der Starter deutlich nach Nagellackentferner, ist er überreif (siehe Tab Problem).'
+        id: 'mix', label: 'Teig mischen (ohne Salz)',
+        desc: `${flourStr} und ${g(r.mainWater)} g Wasser mit dem ganzen Sauerteig grob vermischen. Noch ohne Salz und Restwasser. Abdecken und ${fmtShort(t.ferm)} ruhen lassen, das Mehl quillt in der Zeit.`
+      });
+      steps.push({
+        id: 'knead', label: 'Salz und Restwasser einkneten',
+        desc: `${r.salt.toFixed(1)} g Salz dazugeben und ${B.knead}.${restTxt}${seedMix}${nutMix}`
       });
     } else {
       steps.push({
-        id: 'mix', h: o.mix,
-        label: 'Anstellgut und Salz einarbeiten',
-        desc: `${g(r.starterG)} g Anstellgut (auf dem Höhepunkt: mehr als verdoppelt, Blasen, mild säuerlich) und ${r.salt.toFixed(1)} g Salz in den Teig einarbeiten.${t.autolyse ? '' : ` Dazu ${flourStr} und ${g(r.mainWater)} g Wasser.`}${seedMix}${nutMix} Teig kneten, bis er zusammenhält. Er fühlt sich noch klebrig an, das gibt sich beim Falten.`,
-        tip: 'Riecht der Starter deutlich nach Nagellackentferner, ist er überreif (siehe Tab Problem).'
+        id: 'mix', label: t.rye ? 'Teig rühren' : 'Teig kneten',
+        desc: `Den ganzen Sauerteig mit ${g(r.mainWater)} g Wasser verrühren, dann ${flourStr}, ${r.salt.toFixed(1)} g Salz${sweet} dazu und ${B.knead}.${restTxt}${seedMix}${nutMix}${t.rye ? ' Roggenteig bleibt klebrig und lässt sich nicht kneten wie Weizenteig, das ist richtig so. Mit nassen Händen arbeiten.' : ''}`
       });
     }
-
     if (t.folds > 0) {
       steps.push({
-        id: 'fold', h: o.mix + 0.5,
-        label: `Dehnen und Falten, ${t.folds}x alle 30 Minuten`,
-        desc: t.feel === 'luftig'
-          ? 'Teig an einer Seite hochziehen, dehnen und über sich falten, rundherum. Sanft arbeiten, damit die Gasblasen im Teig bleiben. Der Teig wird nach jeder Runde glatter und elastischer.' + (r.nutG > 0 ? ` Beim ersten Falten die ${g(r.nutG)} g Walnüsse (grob gehackt) einarbeiten.` : '')
-          : r.nutG > 0
-          ? `Teig wird nach jeder Faltung spürbar straffer und glatter. Beim ersten Falten die ${g(r.nutG)} g Walnüsse (grob gehackt, nach Wunsch kurz in der Pfanne angeröstet) einarbeiten.`
-          : 'Teig wird nach jeder Faltung spürbar straffer und glatter.',
+        id: 'fold', label: `Dehnen und Falten, ${t.folds}x alle 30 Minuten`,
+        desc: 'Teig an einer Seite hochziehen, dehnen und über sich falten, rundherum. Sanft arbeiten, damit die Luft im Teig bleibt. Er wird nach jeder Runde glatter und straffer.' + (nutLate ? ` Beim ersten Falten die ${g(r.nutG)} g Walnüsse einarbeiten.` : ''),
         fold: true
       });
     }
-
     if (t.pan) {
-      steps.push({
-        id: 'shape', h: o.shape,
-        label: 'Stockgare Ende, in die Kastenform füllen',
-        desc: 'Teig mit nassen Händen in die gefettete Kastenform füllen und die Oberfläche glatt streichen.'
-      });
-      steps.push({
-        id: 'proof', h: o.shape,
-        label: 'Stückgare bei Raumtemperatur',
-        desc: ryeHeavy
-          ? 'Fertig, wenn der Teig sichtbar gewachsen ist und die Oberfläche kleine Risse zeigt.'
-          : 'Fertig, wenn der Teig sichtbar gewachsen ist und die Oberfläche leicht gewölbt ist.',
-        tip: ryeHeavy ? 'Zu lange Gare lässt Roggenbrot beim Backen einfallen. Im Zweifel lieber früher backen.' : ''
-      });
+      steps.push({ id: 'shape', label: 'In die Kastenform', desc: 'Teig auf der bemehlten Arbeitsfläche lang formen oder mit nassen Händen direkt in die gefettete Kastenform geben, Oberfläche glatt streichen.' });
+      steps.push({ id: 'proof', label: 'Stückgare bei Raumtemperatur', desc: B.proofText || 'Fertig, wenn der Teig sichtbar gewachsen ist.', tip: 'Zu lange Gare lässt Roggenbrot beim Backen einfallen. Im Zweifel lieber etwas früher backen.' });
     } else {
-      steps.push({
-        id: 'shape', h: o.shape,
-        label: 'Stockgare Ende, Teig formen',
-        desc: t.feel === 'luftig'
-          ? 'Teig hat deutlich an Volumen zugelegt, wackelt beim Schütteln der Schüssel und zeigt Blasen. Sanft auf die Arbeitsfläche lösen, rund vorformen, 20 bis 30 Minuten ruhen lassen, dann straff einschlagen und mit Naht nach oben in den bemehlten Gärkorb setzen. Die Spannung an der Oberfläche trägt das Volumen.'
-          : 'Teig hat sichtbar an Volumen zugelegt und wirkt luftig beim Anheben. Rund oder länglich vorformen, kurz ruhen lassen und straff in den bemehlten Gärkorb setzen.'
-      });
-      steps.push({
-        id: 'proof', h: o.shape,
-        label: 'Stückgare im Kühlschrank',
-        desc: 'Gärkorb abdecken und kalt stellen, das Brot reift langsam und bekommt mehr Aroma.',
-        tip: 'Länger im Kühlschrank macht das Brot saurer, kürzer macht es milder (siehe Tab Problem).'
-      });
+      steps.push({ id: 'shape', label: 'Formen', desc: `${B.bulkText} Teig sanft auf die leicht bemehlte Arbeitsfläche lösen, rund oder länglich straff formen und mit Naht nach oben in den bemehlten Gärkorb setzen.` });
+      steps.push({ id: 'proof', label: 'Stückgare im Kühlschrank', desc: 'Gärkorb abdecken und kalt stellen. Das Brot reift langsam und bekommt Aroma.', tip: 'Länger im Kühlschrank macht das Brot saurer, kürzer milder.' });
     }
-
     steps.push({
-      id: 'preheat', h: o.preheat,
-      label: t.pan ? 'Ofen vorheizen (250 °C)' : 'Ofen mit Topf vorheizen (250 °C)',
-      desc: t.pan ? 'Ofen auf 250 °C vorheizen.' : 'Gusseisentopf mit Deckel mindestens 30 Minuten mitheizen.'
+      id: 'preheat', label: t.pan ? 'Ofen vorheizen (250 °C)' : 'Ofen mit Topf vorheizen (250 °C)',
+      desc: t.pan ? 'Ofen auf 250 °C vorheizen, eine Schale für Wasserdampf mit aufheizen.' : 'Gusseisentopf mit Deckel mindestens 30 Minuten mitheizen. Ohne Topf: Backstein oder Blech und eine Schale für Dampf.'
     });
+    steps.push({ id: 'bake', label: t.pan ? 'Backen' : 'Einschneiden und backen', desc: `${B.bake.text} Insgesamt ungefähr ${r.bakeMin} Minuten.` });
     steps.push({
-      id: 'bake', h: o.bake,
-      label: t.pan ? 'Backen' : 'Einschneiden und backen',
-      desc: t.pan
-        ? `Form in den Ofen schieben, nach 10 bis 15 Minuten auf 200 °C reduzieren. Insgesamt ungefähr ${r.bakeMin} Minuten backen.`
-        : `Teig einschneiden und in den heißen Topf setzen. 20 Minuten mit Deckel bei 250 °C backen, dann Deckel ab, auf 220 °C reduzieren und fertig backen. Insgesamt ungefähr ${r.bakeMin} Minuten.`
-    });
-    steps.push({
-      id: 'done', h: o.done,
-      label: 'Fertig gebacken',
-      desc: t.pan || r.rye >= 0.3
-        ? 'Beim Klopfen auf den Boden klingt es hohl. Aus der Form oder dem Topf lösen und auf dem Gitter auskühlen lassen. Roggenhaltige Brote schmecken und schneiden sich am besten, wenn sie vor dem Anschneiden 12 bis 24 Stunden ruhen.'
-        : 'Kruste dunkelbraun, beim Klopfen auf den Boden klingt es hohl. Mindestens eine Stunde auf dem Gitter auskühlen lassen.'
+      id: 'done', label: 'Fertig gebacken',
+      desc: t.rye || t.pan
+        ? 'Beim Klopfen auf den Boden klingt es hohl. Auf dem Gitter auskühlen lassen. Roggenbrot schmeckt und schneidet sich am besten nach 12 bis 24 Stunden Ruhe.'
+        : 'Kruste kräftig braun, beim Klopfen auf den Boden klingt es hohl. Mindestens eine Stunde auf dem Gitter auskühlen lassen.'
     });
     return steps;
   }
@@ -765,10 +752,11 @@
     const H = 3600000, o = planOffsets(r, d);
     const at = h => round5(new Date(startMs + h * H));
     const list = [
-      { label: 'Füttern', t: at(0) },
+      { label: 'Sauerteig ansetzen', t: at(0) },
       { label: 'Teig mischen', t: at(o.mix) }
     ];
-    for (let k = 1; k <= r.type.folds; k++) list.push({ label: `Falten ${k}`, t: at(o.mix + 0.5 * k) });
+    if (o.knead > o.mix) list.push({ label: 'Salz einkneten', t: at(o.knead) });
+    for (let k = 1; k <= r.type.folds; k++) list.push({ label: `Falten ${k}`, t: at(o.knead + 0.5 * k) });
     list.push(
       { label: r.type.pan ? 'In die Form füllen' : 'Formen', t: at(o.shape) },
       { label: 'Ofen anheizen', t: at(o.preheat) },
@@ -826,13 +814,13 @@
       if (!inWin(t)) continue;
       let best = null, bestCost = Infinity;
       for (const peak of peaks) {
-        const mixMs = t + peak * H;
-        if (!inWin(mixMs)) continue;
+        const mixMs = t + peak * H, ferm = r.type.ferm || 0, kneadMs = mixMs + ferm * H;
+        if (!inWin(mixMs) || !inWin(kneadMs)) continue;
         let foldsOk = true;
-        for (let k = 1; k <= r.type.folds; k++) if (!inWin(mixMs + 0.5 * k * H)) { foldsOk = false; break; }
+        for (let k = 1; k <= r.type.folds; k++) if (!inWin(kneadMs + 0.5 * k * H)) { foldsOk = false; break; }
         if (!foldsOk) continue;
         for (const bulk of bulks) {
-          if (!inWin(t + (peak + bulk) * H)) continue;
+          if (!inWin(t + (peak + ferm + bulk) * H)) continue;
           for (const proof of proofs) {
             const d = { peak, bulk, proof };
             const o = planOffsets(r, d);
@@ -917,34 +905,35 @@
 
     add({ kind: 'feed', at: 0, dur: HAND.feed / 60, hand: HAND.feed, label: plan.feed.label, desc: plan.feed.desc, tip: plan.feed.tip });
     if (plan.quell) add({ kind: 'quell', at: 0, dur: HAND.quell / 60, hand: HAND.quell, label: plan.quell.label, desc: plan.quell.desc });
-    const autoStart = t.autolyse ? o.mix - t.autolyse.lead : o.mix;
     add({
-      kind: 'wait', at: 0, dur: autoStart, wait: true, label: 'Warten, Starter reift',
-      note: t.autolyse ? `Starter braucht insgesamt ${fmtShort(d.peak)} bis zum Höhepunkt (${fmtRange(spec.peak)})` : `bis zum Höhepunkt (${fmtRange(spec.peak)})`,
-      desc: 'Nichts zu tun. Der Starter ist bereit, wenn er sich mehr als verdoppelt hat, voller Blasen ist und mild säuerlich riecht. Die Dauer hängt von deiner gemessenen Reifezeit und der Raumtemperatur ab.'
+      kind: 'wait', at: 0, dur: o.mix, wait: true, label: 'Warten, Sauerteig reift',
+      note: fmtRange(spec.peak),
+      desc: t.base.sour.time === 'peak'
+        ? 'Nichts zu tun. Die Dauer hängt von der gemessenen Reifezeit deines Starters und der Raumtemperatur ab.'
+        : 'Nichts zu tun. Die Dauer stammt aus dem Rezept und ist grob auf deine Raumtemperatur umgerechnet.'
     });
-    if (t.autolyse) {
-      add({ kind: 'autolyse', at: autoStart, dur: t.autolyse.lead, hand: HAND.autolyse, label: t.autolyse.label, note: `${HAND.autolyse} Min Handarbeit, dann ruhen, Starter reift parallel`, desc: plan.autolyse.desc });
+    add({ kind: 'mix', at: o.mix, dur: HAND.mix / 60, hand: HAND.mix, label: plan.mix.label, note: t.ferm ? `dann ${fmtShort(t.ferm)} Ruhe` : 'Start der Stockgare', desc: plan.mix.desc });
+    if (t.ferm) {
+      add({ kind: 'wait', at: o.mix, dur: t.ferm, wait: true, label: 'Teig ruht ohne Salz', note: 'Mehl quillt', desc: 'Nichts zu tun.' });
+      add({ kind: 'mix', at: o.knead, dur: HAND.mix / 60, hand: HAND.mix, label: plan.knead.label, note: 'Start der Stockgare', desc: plan.knead.desc });
     }
-    add({ kind: 'mix', at: o.mix, dur: HAND.mix / 60, hand: HAND.mix, label: plan.mix.label, note: 'Start der Stockgare', desc: plan.mix.desc, tip: plan.mix.tip });
     add({
-      kind: 'bulk', at: o.mix, dur: d.bulk, wait: true, label: 'Stockgare bei Raumtemperatur',
+      kind: 'bulk', at: o.knead, dur: d.bulk, wait: true, label: t.folds ? 'Stockgare bei Raumtemperatur' : 'Teigruhe',
       note: `${fmtRange(spec.bulk)}${t.folds ? `, darin ${t.folds}x Falten` : ''}`,
-      desc: t.folds ? 'Teig abgedeckt in der Schüssel. In der ersten Zeit wird gefaltet, danach ruht er bis zum Formen.' : 'Teig abgedeckt in der Schüssel ruhen lassen.'
+      desc: t.folds ? `Teig abgedeckt in der Schüssel. Am Anfang wird gefaltet, danach ruht er. ${t.base.bulkText}` : t.base.bulkText
     });
     for (let i = 1; i <= t.folds; i++) {
-      add({ kind: 'fold', at: o.mix + 0.5 * i, dur: HAND.fold / 60, hand: HAND.fold, sub: true, label: `Falten ${i} von ${t.folds}`, note: i === 1 ? '30 Min nach dem Mischen, dann alle 30 Min' : '', desc: plan.fold.desc });
+      add({ kind: 'fold', at: o.knead + 0.5 * i, dur: HAND.fold / 60, hand: HAND.fold, sub: true, label: `Falten ${i} von ${t.folds}`, note: i === 1 ? '30 Min nach dem Kneten, dann alle 30 Min' : '', desc: plan.fold.desc });
     }
     const shapeHand = t.pan ? HAND.shapeKasten : HAND.shapeKorb;
-    add({ kind: 'shape', at: o.shape, dur: shapeHand / 60, hand: shapeHand, label: t.pan ? 'In die Kastenform füllen' : 'Formen', note: 'Ende der Stockgare', desc: plan.shape.desc });
+    add({ kind: 'shape', at: o.shape, dur: shapeHand / 60, hand: shapeHand, label: plan.shape.label, note: t.folds ? 'Ende der Stockgare' : 'Ende der Teigruhe', desc: plan.shape.desc });
     add({
       kind: 'proof', at: o.shape, dur: d.proof, wait: true,
-      label: t.proof.fridge ? 'Stückgare im Kühlschrank' : 'Stückgare bei Raumtemperatur',
-      note: fmtRange(spec.proof), desc: plan.proof.desc, tip: plan.proof.tip
+      label: plan.proof.label, note: fmtRange(spec.proof), desc: plan.proof.desc, tip: plan.proof.tip
     });
     add({ kind: 'preheat', at: o.preheat, dur: 0.75, hand: HAND.preheat, label: plan.preheat.label, note: t.proof.fridge ? 'nach der Stückgare' : 'läuft in den letzten 45 Min der Stückgare', desc: plan.preheat.desc });
-    add({ kind: 'bake', at: o.bake, dur: r.bakeMin / 60, hand: HAND.bake, label: plan.bake.label, note: `${HAND.bake} Min Handarbeit: ${t.pan ? 'Einschieben, Temperatur runter, Herausnehmen' : 'Einschneiden, Einschieben, Deckel ab, Herausnehmen'}`, desc: plan.bake.desc });
-    const ryeRest = t.pan || r.rye >= 0.3;
+    add({ kind: 'bake', at: o.bake, dur: r.bakeMin / 60, hand: HAND.bake, label: plan.bake.label, note: `ca. ${r.bakeMin} Min`, desc: plan.bake.desc });
+    const ryeRest = t.pan || t.rye;
     add({
       kind: 'cool', at: o.done, dur: ryeRest ? 12 : 1, wait: true, label: 'Herausnehmen und auskühlen',
       note: ryeRest ? 'besser 12 bis 24 Std. vor dem Anschneiden' : 'mindestens 1 Std. auf dem Gitter',
@@ -961,54 +950,53 @@
   function findPreset(id) { return allPresets().find(p => p.id === id) || null; }
   function presetBread(p) {
     const b = JSON.parse(JSON.stringify(state.bread));
-    b.rye = p.rye; b.whole = p.whole;
+    b.base = BASES[p.base] ? p.base : 'weiss';
     b.seeds = !!p.seeds;
     b.seedKinds = Array.isArray(p.seedKinds) ? p.seedKinds.slice() : ['leinsamen', 'sonnenblumenkerne'];
-    b.nuts = !!p.nuts; b.nutPct = p.nutPct || 18;
-    b.form = p.form || 'auto'; b.feel = p.feel || 'normal'; b.hydAdj = p.hydAdj || 0;
+    b.nuts = !!p.nuts; b.nutPct = p.nutPct || NUT_PCT;
     if (p.weight) b.weight = p.weight;
     if (p.loss !== undefined) b.loss = p.loss;
     b.presetId = p.id;
     return b;
   }
-  function breadTitle(b, r) {
+  function presetName(p) { return p.user ? p.name : breadTitle(presetBread(p)); }
+  function breadTitle(b) {
+    const B = BASES[baseOf(b)];
     const p = b.presetId ? findPreset(b.presetId) : null;
-    if (p) return p.name;
-    const ex = [];
-    if (b.seeds && r.seeds.length) ex.push('mit Saaten');
-    if (r.nutG > 0) ex.push('mit Walnüssen');
-    if (r.type.feel === 'luftig') ex.push('luftig');
-    if (r.type.feel === 'kraeftig') ex.push('kräftig');
-    return r.type.label + (ex.length ? ' ' + ex.join(' und ') : '');
+    if (p && p.user) return p.name;
+    const seeds = b.seeds && (b.seedKinds || []).length;
+    if (b.nuts) return B.nutTitle + (seeds ? ' mit Saaten' : '');
+    return B.title + (seeds ? ' mit Saaten' : '');
   }
   function breadTags(b, r) {
     const t = r.type, out = [];
     out.push(t.pan ? 'Kastenform' : 'Topf');
     if (t.proof.fridge) out.push('Kühlschrank-Gare');
-    if (t.feel === 'luftig') out.push('luftig');
-    if (t.feel === 'kraeftig') out.push('kräftig');
     if (b.seeds && r.seeds.length) out.push('Saaten');
     if (r.nutG > 0) out.push('Walnuss');
     return out;
   }
-  function taOf(r) { return Math.round(100 + r.type.hydration * 100); }
+  function hydPct(r) { return Math.round(r.type.hydration * 100); }
   function defaultD(spec) { return { peak: spec.peak.def, bulk: spec.bulk.def, proof: spec.proof.def }; }
   function breadKey() {
     const s = breadStarter() || {};
-    return JSON.stringify([state.bread, state.flours, s.id, s.peakH, s.roomTemp, s.feedFlour, s.feedWater, s.restG]);
+    return JSON.stringify([state.bread, state.corr, s.id, s.peakH, s.roomTemp]);
   }
   function recipeNotes(r) {
     const t = r.type, s = r.starter, g = n => Math.round(n), notes = [];
     if (state.bread.seeds && r.seeds.length === 0) notes.push(['warn', 'Wähle mindestens eine Saat aus. Bis dahin wird ohne Saaten gerechnet.']);
-    if (r.rye >= 0.5 && s && s.type !== 'roggen') notes.push(['warn', `${esc(s.name)} ist ein ${typeLabelFor(s)}-Sauerteig. Roggenbrot gelingt klassisch mit Roggensauerteig, weil die Säure den Roggenteig beim Backen stabilisiert. Mit anderem Starter geht es auch, die Krume kann aber weniger stabil werden. Ich bin nicht sicher, wie stark das bei diesem Mehlverhältnis ausfällt, das zeigt sich beim ersten Backen.`]);
-    if (r.rye >= 0.6 && !t.pan) notes.push(['warn', 'Bei so viel Roggen ist der Teig sehr weich und klebrig. Im Topf ohne Gärkorb wird das schwierig, die Kastenform ist die sicherere Wahl.']);
-    if (t.feel === 'luftig' && (r.rye > 0.3 || r.whole > 0.4)) notes.push(['warn', 'Für eine richtig offene, weiche Krume sollte der Anteil von Roggen und Vollkorn klein bleiben. Ich bin nicht sicher, wo genau die Grenze liegt, als grober Richtwert gelten etwa 20 % Vollkorn oder weniger.']);
-    if (t.feel === 'luftig' && r.rye < 0.3) notes.push(['ok', 'Luftig gelingt vor allem durch einen Starter auf dem Höhepunkt, viel Wasser, sanftes Falten ohne den Teig zu entgasen und straffes Formen. Weizen 550 ist eher eiweißärmer, bei zu weichem Teig unter Anpassen die Hydration senken.']);
-    if (r.nutG > 0) notes.push(['', 'Der Walnussanteil ist ein Erfahrungswert, nicht an einer Quelle geprüft. Walnüsse bringen Gerbstoffe mit, ein leicht herber Geschmack und eine violett getönte Krume sind normal.']);
-    notes.push(['', `Das Anstellgut enthält ungefähr ${g(r.starterFlour)} g ${starterFlourName(s)} und ${g(r.starterWater)} g Wasser. Das ist in Mehl und Wasser gesamt schon eingerechnet, die Mehlmengen sind entsprechend gekürzt. Backzeit ungefähr ${r.bakeMin} Min, Backverlust angenommen mit ${Math.round(r.loss * 100)} %.`]);
-    notes.push(['', 'Alle Mengen und Zeiten sind Schätzwerte aus der Bäckerpraxis, nicht an einer geprüften Quelle abgeglichen. Beim ersten Backen gegenprüfen und im Zweifel nach Teig, Geruch und Optik gehen.']);
+    if (r.nutG > 0) notes.push(['', `Walnüsse: ${Math.round(r.nutG / r.F * 100)} % vom Mehl. Das steht in keinem der Quellrezepte so, es ist ein Schätzwert von mir. Kurz in der Pfanne anrösten und grob hacken. Leicht herber Geschmack und violett getönte Krume sind normal.`]);
+    if (r.seeds.length) notes.push(['', 'Saaten: 12 % vom Mehl, als Quellstück eingeweicht. Menge und Einweichwasser sind Schätzwerte, nicht aus den Quellrezepten.']);
+    notes.push(['', `Gerechnet mit Anstellgut aus ${s ? `${esc(s.name)} (${Math.round(r.starterHyd * 100)} % Hydration)` : 'Standardwerten (kein aktiver Starter)'}. Mehl und Wasser aus Sauerteig und Anstellgut sind in den Summen schon drin. Backverlust angenommen mit ${Math.round(r.loss * 100)} %.`]);
+    notes.push(['', 'Gewicht, Backzeit und Zeiten bei anderer Raumtemperatur sind von mir umgerechnet, also geschätzt. Im Zweifel nach Teig, Geruch und Optik gehen.']);
     return notes;
   }
+  // Teig zu nass, zu fest: kurze Hilfe
+  const DOUGH_HELP = [
+    ['Teig ist zu nass oder klebt nur', 'Restwasser weglassen. Mit nassen Händen falten statt mit Mehl arbeiten, Mehl auf der Arbeitsfläche nur sparsam. Wenn er nach zwei Faltrunden immer noch keine Spannung hat: 20 bis 30 g Mehl einarbeiten und nach dem Backen eintragen, die App merkt es sich.'],
+    ['Teig ist zu fest', 'Restwasser ganz einarbeiten, in kleinen Schlucken. Reicht das nicht, noch 10 bis 20 g Wasser mehr und nach dem Backen eintragen.'],
+    ['Roggenteig wirkt wie Brei', 'Das ist bei Roggen normal. Er lässt sich nicht formen wie Weizenteig. Mit nassen Händen oder einem Teigschaber in die Form geben und glatt streichen.']
+  ];
 
   // ===================================================================
   // TERMIN
@@ -1062,7 +1050,7 @@
   function missExplain(r, spec, d, misses) {
     const out = [];
     const labels = misses.map(m => m.label);
-    if (labels.includes('Teig mischen')) out.push(`Mischen liegt genau eine Starter-Reifezeit nach dem Füttern (hier ${fmtShort(d.peak)}, möglich ${fmtRange(spec.peak)}). Mit deinen Fenstern (${windowsText()}) passt dieser Abstand zu diesem Termin nicht.`);
+    if (labels.includes('Teig mischen')) out.push(`Mischen liegt genau eine Sauerteig-Reifezeit nach dem Ansetzen (hier ${fmtShort(d.peak)}, möglich ${fmtRange(spec.peak)}). Mit deinen Fenstern (${windowsText()}) passt dieser Abstand zu diesem Termin nicht.`);
     if (labels.some(l => l.startsWith('Falten'))) out.push('Die Faltrunden brauchen nach dem Mischen am Stück Zeit (alle 30 Min). Dafür muss das Fenster nach dem Mischen lang genug sein.');
     if (labels.includes('Formen') || labels.includes('In die Form füllen')) out.push(`Formen kommt nach der Stockgare (${fmtShort(d.bulk)}, möglich ${fmtRange(spec.bulk)}).`);
     if (labels.some(l => ['Ofen anheizen', 'Einschieben', 'Herausnehmen'].includes(l))) out.push(`Backen hängt an der Stückgare (${fmtShort(d.proof)}${r.type.proof.fridge ? ' im Kühlschrank' : ''}, möglich ${fmtRange(spec.proof)}). Länger oder kürzer würde das Brot über- oder untergären, deshalb geht es nicht weiter.`);
@@ -1074,7 +1062,7 @@
   // BACKEN (laufendes Brot)
   // ===================================================================
   function bakeData(bk) {
-    const r = computeRecipe(bk.bread, bk.flours);
+    const r = computeRecipe(bk.bread);
     const spec = durationSpec(r.type, r.starter);
     const f = buildFlow(r, spec, bk.d);
     const steps = f.rows.map(x => ({ ...x, t: round5(new Date(bk.startMs + x.at * H)).getTime() }));
@@ -1094,9 +1082,9 @@
     if (state.bake && !(await askYes(`Es läuft schon "${esc(state.bake.name)}". Durch das neue Brot ersetzen?`, 'Ersetzen'))) return;
     const r = computeRecipe();
     state.bake = {
-      name: breadTitle(state.bread, r) + ', ' + Math.round(state.bread.weight) + ' g',
+      name: breadTitle(state.bread) + ', ' + Math.round(state.bread.weight) + ' g',
       bread: JSON.parse(JSON.stringify({ ...state.bread, starterId: r.starter ? r.starter.id : null })),
-      flours: { ...state.flours }, startMs, d, timerEnd: null
+      startMs, d, timerEnd: null
     };
     saveState();
     ui.bakeIdx = null; ui.bakeOpen = true;
@@ -1145,7 +1133,7 @@
   // ===================================================================
   // OBERFLÄCHE
   // ===================================================================
-  const ui = { tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'mehl', discard: 'pancakes', discardG: 150, pizzaG: 250, add: null, bakeIdx: null, bakeOpen: false };
+  const ui = { tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pizzaG: 250, add: null, bakeIdx: null, bakeOpen: false };
   const $ = id => document.getElementById(id);
   const bar = btns => btns && btns.length ? `<div class="actionbar"><div class="actionbar-inner">${btns.join('')}</div></div>` : '';
   const head = (title, sub) => `<div class="pagehead"><button class="iconbtn" data-act="back" aria-label="Zurück">←</button><div class="grow"><h2>${title}</h2>${sub ? `<div class="meta" style="margin-top:4px">${sub}</div>` : ''}</div></div>`;
@@ -1161,9 +1149,10 @@
   const stSet = (k) => ({ get: () => (curStarter() || {})[k], set: v => { const s = curStarter(); if (s) s[k] = v; } });
   const STEP = {
     weight: { get: () => state.bread.weight, set: v => { state.bread.weight = v; }, step: 50, min: 300, max: 2000, fmt: v => v + ' g', bread: true, keep: true },
-    hydAdj: { get: () => state.bread.hydAdj || 0, set: v => { state.bread.hydAdj = v; }, step: 1, min: -10, max: 10, fmt: v => (v > 0 ? '+' : '') + v + ' Pkt', bread: true, keep: true },
     loss: { get: () => state.bread.loss, set: v => { state.bread.loss = v; }, step: 1, min: 0, max: 30, fmt: v => v + ' %', bread: true, keep: true },
-    nutPct: { get: () => state.bread.nutPct, set: v => { state.bread.nutPct = v; }, step: 1, min: 5, max: 40, fmt: v => v + ' %', bread: true },
+    nutPct: { get: () => state.bread.nutPct, set: v => { state.bread.nutPct = v; }, step: 1, min: 5, max: 30, fmt: v => v + ' %', bread: true },
+    'res.flour': { get: () => ui.res.flour, set: v => { ui.res.flour = v; }, step: 10, min: 0, max: 300, fmt: v => v + ' g' },
+    'res.water': { get: () => ui.res.water, set: v => { ui.res.water = v; }, step: 10, min: 0, max: 200, fmt: v => v + ' g' },
     'st.roomTemp': { ...stSet('roomTemp'), step: 1, min: 15, max: 32, fmt: v => v + ' °C' },
     'st.restG': { ...stSet('restG'), step: 5, min: 0, max: 200, fmt: v => v + ' g' },
     'st.feedFlour': { ...stSet('feedFlour'), step: 5, min: 10, max: 300, fmt: v => v + ' g' },
@@ -1192,7 +1181,7 @@
     }
     if (planValid() && state.plan.startMs > Date.now() - H && !state.bake) {
       const r = computeRecipe(), o = planOffsets(r, state.plan.d);
-      html += `<button class="card tap card-accent" data-act="openPlan"><div class="label">Geplant</div><h3>${esc(breadTitle(state.bread, r))}</h3><p class="small" style="margin-top:6px">Füttern ${fmtDay(state.plan.startMs)}, fertig ${fmtDay(round5(new Date(state.plan.startMs + o.done * H)).getTime())}.</p></button>`;
+      html += `<button class="card tap card-accent" data-act="openPlan"><div class="label">Geplant</div><h3>${esc(breadTitle(state.bread))}</h3><p class="small" style="margin-top:6px">Start ${fmtDay(state.plan.startMs)}, fertig ${fmtDay(round5(new Date(state.plan.startMs + o.done * H)).getTime())}.</p></button>`;
     }
     if (!state.bake) html += `<button class="card tap" data-act="tab" data-arg="brot"><div class="label">Brot</div><h3>Brot backen</h3><p class="small muted" style="margin-top:6px">Brot wählen, Rezept und Ablauf ansehen, Termin planen.</p></button>`;
     return { html: html + '</div>' };
@@ -1215,33 +1204,57 @@
     return html + '</div>';
   }
 
-  // ---------- Reiter: Brot ----------
+  // ---------- Reiter: Brot (Konfigurator) ----------
+  function fitsBase(key, b) {
+    const f = BASES[key].fits;
+    return (!b.nuts || f.nuts) && (!b.seeds || f.seeds);
+  }
+  function baseOptions(b) {
+    const keys = BASE_ORDER.slice().sort((x, y) => fitsBase(y, b) - fitsBase(x, b));
+    const extra = b.nuts || b.seeds;
+    return keys.map(k => {
+      const B = BASES[k], fit = fitsBase(k, b);
+      const tb = { ...b, base: k, presetId: null };
+      return `<button class="opt${baseOf(b) === k ? ' active' : ''}${fit ? '' : ' dim'}" data-act="cfgBase" data-arg="${k}">
+        <span class="opt-top"><b>${esc(breadTitle(tb))}</b>${extra && fit ? '<span class="tag ok">passt gut</span>' : ''}</span>
+        <span class="opt-meta">${Math.round((B.hyd + ((state.corr || {})[k] || 0) / 100) * 100)} % Wasser · ${B.pan ? 'Kastenform' : 'Topf'} · ${esc(B.src.name.split(':')[0])}</span>
+        <span class="opt-text">${B.blurb}</span></button>`;
+    }).join('');
+  }
   function tabBrot() {
+    const b = state.bread;
     let html = '<div class="stack">';
     if (state.bake) html += `<button class="card tap card-accent" data-act="bakeOpen"><div class="label">Läuft gerade</div><h3>${esc(state.bake.name)}</h3><p class="small muted" style="margin-top:6px">Tippen für den Backmodus.</p></button>`;
-    if (!state.bread.presetId) {
-      const r = computeRecipe();
-      html += `<div class="label" style="margin:6px 2px 0">Zuletzt bearbeitet</div>` + breadCardHtml(state.bread, r, 'openBread', '');
+    html += `<div class="card"><div class="label">Was soll rein?</div>
+      <div class="chips" style="margin-top:10px">
+        <button class="chip${!b.nuts && !b.seeds ? ' active' : ''}" data-act="cfgPur">Pur</button>
+        <button class="chip${b.nuts ? ' active' : ''}" data-act="cfgNuts">Walnüsse</button>
+        <button class="chip${b.seeds ? ' active' : ''}" data-act="cfgSeeds">Saaten</button></div>
+      <div class="label" style="margin-top:18px">Welcher Teig?</div>${baseOptions(b)}
+      <div class="label" style="margin-top:18px">Gewicht, fertig gebacken</div>
+      <div class="chips" style="margin-top:10px">${[500, 750, 1000, 1250].map(w => `<button class="chip${b.weight === w ? ' active' : ''}" data-act="weightSet" data-arg="${w}">${w} g</button>`).join('')}</div></div>`;
+    const user = (state.presets || []).filter(p => p.user);
+    html += `<div class="card"><div class="label">Schnellwahl</div><div class="chips" style="margin-top:10px">${BUILTIN_PRESETS.concat(user).map(p => `<button class="chip${b.presetId === p.id ? ' active' : ''}" data-act="openPreset" data-arg="${p.id}">${esc(presetName(p))}</button>`).join('')}</div></div>`;
+    const log = (state.bakeLog || []).slice(-5).reverse();
+    if (log.length) {
+      html += `<div class="card"><div class="label">Zuletzt gebacken</div><div class="rows">${log.map(x => `<div class="row"><span>${esc(x.name)}<br><span class="small muted">${fmtDay(x.t)}${resultText(x)}</span></span><span class="num">${x.hyd ? x.hyd + ' %' : ''}</span></div>`).join('')}</div></div>`;
     }
-    html += `<div class="label" style="margin:10px 2px 0">Vorlagen</div>`;
-    allPresets().forEach(p => {
-      const b = presetBread(p), r = computeRecipe(b);
-      html += breadCardHtml(b, r, 'openPreset', p.id, p.user);
-    });
-    return { html: html + '</div>' };
+    return { html: html + '</div>', bar: ['<button class="btn" data-act="openBread">Rezept ansehen</button>'] };
   }
-  function breadCardHtml(b, r, act, arg, user) {
-    const spec = durationSpec(r.type, r.starter), f = buildFlow(r, spec, defaultD(spec));
-    const tags = breadTags(b, r).map(x => `<span class="tag">${x}</span>`).join('') + (user ? '<span class="tag accent">eigene</span>' : '');
-    return `<button class="card tap" data-act="${act}" data-arg="${arg}"><h3>${esc(breadTitle(b, r))}</h3>
-      <div class="meta">${Math.round(b.weight)} g · TA ${taOf(r)} · ${fmtShort(f.total)} · ${Math.round(r.rye * 100)} % Roggen · ${Math.round(r.whole * 100)} % Vollkorn</div>
-      <div class="tags">${tags}</div></button>`;
+  function resultText(x) {
+    const p = [];
+    if (x.flour) p.push(`${x.flour} g Mehl nachgegeben`);
+    if (x.water) p.push(`${x.water} g Wasser extra`);
+    if (x.rest === 0) p.push('ohne Restwasser');
+    if (x.rest === 0.5) p.push('halbes Restwasser');
+    if (x.rating) p.push(x.rating);
+    return p.length ? ' · ' + p.join(', ') : '';
   }
 
   // ---------- Seite: Brot (Rezept, Ablauf, Termin) ----------
   function pageBread() {
-    const r = computeRecipe(), t = r.type, s = r.starter, g = n => Math.round(n);
-    let html = head(esc(breadTitle(state.bread, r)), `${g(r.weight)} g · TA ${taOf(r)} · ${breadTags(state.bread, r).join(' · ')}`);
+    const r = computeRecipe(), t = r.type, B = r.base, s = r.starter, g = n => Math.round(n);
+    let html = head(esc(breadTitle(state.bread)), `${g(r.weight)} g · ${hydPct(r)} % Wasser · ${breadTags(state.bread, r).join(' · ')}`);
     html += seg('breadView', ui.breadView, [['rezept', 'Rezept'], ['ablauf', 'Ablauf'], ['termin', 'Termin']], true);
     let btns = [];
     if (ui.breadView === 'rezept') {
@@ -1251,22 +1264,29 @@
           <div class="metric"><span class="num">${g(r.dough)} g</span><span>Teig</span></div>
           <div class="metric"><span class="num">${g(r.F)} g</span><span>Mehl gesamt</span></div>
           <div class="metric"><span class="num">${g(r.totalWater)} g</span><span>Wasser gesamt</span></div>
-          <div class="metric"><span class="num">${Math.round(t.hydration * 100)} %</span><span>Hydration</span></div>
+          <div class="metric"><span class="num">${hydPct(r)} %</span><span>Wasser zu Mehl</span></div>
         </div></div>`;
-      const rows = [];
-      rows.push(`<div class="row"><span>Anstellgut${s ? ' (' + esc(s.name) + ')' : ''}</span><span class="num">${g(r.starterG)} g</span></div>`);
-      r.flours.forEach(f => rows.push(`<div class="row"><span>${f.name}</span><span class="num">${g(f.g)} g</span></div>`));
-      rows.push(`<div class="row"><span>Wasser</span><span class="num">${g(r.mainWater)} g</span></div>`);
-      rows.push(`<div class="row"><span>Salz</span><span class="num">${r.salt.toFixed(1)} g</span></div>`);
-      if (r.nutG > 0) rows.push(`<div class="row"><span>Walnüsse, grob gehackt</span><span class="num">${g(r.nutG)} g</span></div>`);
-      if (r.seeds.length) {
-        rows.push(`<div class="row"><span>Quellstück, vorab einweichen</span><span></span></div>`);
-        r.seeds.forEach(x => rows.push(`<div class="row sub"><span>${x.name}</span><span class="num">${g(x.g)} g + ${g(x.water)} g Wasser</span></div>`));
-      }
-      const notes = recipeNotes(r);
-      html += `<div class="card"><div class="label">Zutaten</div><div class="rows">${rows.join('')}</div>
-        <p class="small muted" style="margin-top:8px">Gerechnet mit ${s ? `${esc(s.name)} (${typeLabelFor(s)}, ${Math.round(r.starterHyd * 100)} % Hydration)` : 'Standardwerten, kein aktiver Starter'}.</p>
-        <details class="more"><summary>Hinweise und Annahmen (${notes.length})</summary>${notes.map(([c, x]) => `<div class="note ${c}">${x}</div>`).join('')}</details></div>`;
+      const row = (l, v, sub) => `<div class="row"><span>${l}${sub ? `<br><span class="small muted">${sub}</span>` : ''}</span><span class="num">${v}</span></div>`;
+      const sr = r.sour;
+      const sour = [row(`Anstellgut${s ? ' (' + esc(s.name) + ')' : ''}`, g(sr.seedG) + ' g', 'aktiv, aus dem Glas'), row(sr.flourName, g(sr.flour) + ' g'), row('Wasser, lauwarm', g(sr.water) + ' g')];
+      if (sr.salt) sour.push(row('Salz', sr.salt.toFixed(1) + ' g'));
+      const main = r.flours.map(f => row(f.name, g(f.g) + ' g'));
+      main.push(row('Wasser', g(r.mainWater) + ' g'));
+      if (r.restWater > 1) main.push(row('Restwasser', g(r.restWater) + ' g', 'nach Gefühl, nur so viel, wie der Teig nimmt'));
+      main.push(row('Salz', r.salt.toFixed(1) + ' g'));
+      if (r.sweetG > 0) main.push(row('Goldsaft oder Zuckerrübensirup', g(r.sweetG) + ' g'));
+      if (r.nutG > 0) main.push(row('Walnüsse, geröstet, grob gehackt', g(r.nutG) + ' g'));
+      let quell = '';
+      if (r.seeds.length) quell = `<div class="label" style="margin-top:16px">Quellstück</div><div class="rows">${r.seeds.map(x => row(x.name, `${g(x.g)} g + ${g(x.water)} g Wasser`)).join('')}</div>`;
+      html += `<div class="card"><div class="label">Sauerteig</div><div class="rows">${sour.join('')}</div>
+        <div class="label" style="margin-top:16px">Hauptteig</div><div class="rows">${main.join('')}</div>${quell}</div>`;
+      const corr = Math.round(t.corr * 100);
+      html += `<div class="card"><div class="label">Grundlage</div>
+        <p style="margin-top:6px"><a href="${B.src.url}" target="_blank" rel="noopener">${esc(B.src.name)}</a></p>
+        <p class="small muted" style="margin-top:6px">${B.change}</p>
+        ${corr ? `<div class="note ok" style="margin-top:10px">Deine Korrektur aus dem letzten Backen: ${corr > 0 ? '+' : '−'}${Math.abs(corr)} Punkte Wasser. Zurücksetzen unter Anpassen.</div>` : ''}
+        <details class="more"><summary>Teig zu nass oder zu fest?</summary>${DOUGH_HELP.map(([q, a]) => `<div class="note"><b>${q}</b><br>${a}</div>`).join('')}</details>
+        <details class="more"><summary>Hinweise und Annahmen</summary>${recipeNotes(r).map(([c, x]) => `<div class="note ${c}">${x}</div>`).join('')}</details></div>`;
       btns = ['<button class="btn ghost" data-act="adjust">Anpassen</button>', '<button class="btn" data-act="breadView" data-arg="termin">Termin planen</button>'];
     } else if (ui.breadView === 'ablauf') {
       const spec = durationSpec(t, s), d = defaultD(spec), f = buildFlow(r, spec, d);
@@ -1275,7 +1295,7 @@
           <div class="metric"><span class="num">ca. ${f.hand} Min</span><span>Handarbeit</span></div>
           <div class="metric"><span class="num">${f.handCount}</span><span>Handgriffe</span></div>
         </div>
-        <p class="small muted" style="margin-top:12px">Zeiten ab dem Füttern, ohne Termin. ${s ? `Starter ${esc(s.name)}: Reifezeit ${fmtShort(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C.` : 'Standardwerte, kein aktiver Starter.'} Danach ${f.ryeRest ? '12 bis 24 Std. ruhen lassen' : 'mindestens 1 Std. auskühlen'}.</p></div>`;
+        <p class="small muted" style="margin-top:12px">Zeiten ab dem Ansetzen des Sauerteigs, ohne Termin. ${s ? `Starter ${esc(s.name)}: Reifezeit ${fmtShort(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C.` : 'Standardwerte, kein aktiver Starter.'} Danach ${f.ryeRest ? '12 bis 24 Std. ruhen lassen' : 'mindestens 1 Std. auskühlen'}.</p></div>`;
       html += `<div class="card">${stepsHtml(f.rows, null)}</div>`;
       html += `<p class="footnote">Punkt vor dem Schritt: Handgriff. In Klammern steht, wie weit die App eine Phase beim Planen strecken oder kürzen darf. Alle Dauern und die Handarbeit sind Schätzwerte, nicht an einer Quelle geprüft.</p>`;
       btns = ['<button class="btn ghost" data-act="breadView" data-arg="termin">Termin planen</button>', '<button class="btn" data-act="bakeNow">Jetzt starten</button>'];
@@ -1311,10 +1331,10 @@
   function terminHtml(r) {
     const p = state.plan;
     if (p.target && !planValid() && p.note !== 'none') computePlanFromTarget();
-    let html = `<div class="card">${seg('planMode', p.mode, [['rueckwaerts', 'Fertig um'], ['vorwaerts', 'Füttern um']])}
-      <label class="field"><span>${p.mode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Starter füttern um'}</span><input type="datetime-local" data-inp="planTarget" value="${esc(p.target)}"></label>
+    let html = `<div class="card">${seg('planMode', p.mode, [['rueckwaerts', 'Fertig um'], ['vorwaerts', 'Starten um']])}
+      <label class="field"><span>${p.mode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Sauerteig ansetzen um'}</span><input type="datetime-local" data-inp="planTarget" value="${esc(p.target)}"></label>
       <div class="chips" style="margin-top:10px">${quickTargets().map(([v, l]) => `<button class="chip${p.target === v ? ' active' : ''}" data-act="planQuick" data-arg="${v}">${l}</button>`).join('')}</div>
-      ${hasWindows() ? `<div style="margin-top:8px">${toggle('planAdapt', p.adapt, 'An meine Fenster anpassen', 'Hält deine Zeit fest und verschiebt Starter-Reifezeit, Stockgare und Stückgare, bis die Handgriffe in deine Fenster fallen.')}</div>` : ''}
+      ${hasWindows() ? `<div style="margin-top:8px">${toggle('planAdapt', p.adapt, 'An meine Fenster anpassen', 'Hält deine Zeit fest und verschiebt Sauerteig-Reife, Stockgare und Stückgare, bis die Handgriffe in deine Fenster fallen.')}</div>` : ''}
       <button class="btn ghost small" style="margin-top:12px" data-act="optimal">Optimalen Termin finden</button>
       <p class="small muted" style="margin-top:8px">Optimal sucht ab jetzt den frühesten Termin, bei dem alle Handgriffe in deine Fenster fallen (${windowsText()}${hasFinishWin() ? `, fertig zwischen ${state.finishWin.start} und ${state.finishWin.end}` : ''}). Fenster änderst du unter Mehr.</p></div>`;
     if (p.note === 'none') {
@@ -1328,12 +1348,12 @@
     const spec = durationSpec(r.type, r.starter), d = p.d, o = planOffsets(r, d);
     const doneMs = round5(new Date(p.startMs + o.done * H)).getTime();
     const misses = hasWindows() ? missesFor(r, p.startMs, d) : [];
-    html += `<div class="card card-accent"><div class="when"><span class="label">Füttern</span><span class="num">${fmtDay(p.startMs)}</span><span class="label">Fertig</span><span class="num">${fmtDay(doneMs)}</span></div>`;
-    if (p.startMs < Date.now() - 5 * 60000) html += `<div class="note warn" style="margin-top:12px">Der Start liegt in der Vergangenheit. Wähle eine spätere Zeit, oder starte, wenn du schon gefüttert hast.</div>`;
+    html += `<div class="card card-accent"><div class="when"><span class="label">Start</span><span class="num">${fmtDay(p.startMs)}</span><span class="label">Fertig</span><span class="num">${fmtDay(doneMs)}</span></div>`;
+    if (p.startMs < Date.now() - 5 * 60000) html += `<div class="note warn" style="margin-top:12px">Der Start liegt in der Vergangenheit. Wähle eine spätere Zeit, oder starte mit "Jetzt starten" unter Ablauf.</div>`;
     if (p.source === 'optimal' && p.level) html += `<div class="note" style="margin-top:12px">${LEVEL_TEXT[p.level]}</div>`;
     html += '</div>';
     // Gewählte Phasen
-    const ph = [['peak', 'Starter reift'], ['bulk', 'Stockgare'], ['proof', r.type.proof.fridge ? 'Stückgare (Kühlschrank)' : 'Stückgare']];
+    const ph = [['peak', 'Sauerteig reift'], ['bulk', 'Stockgare'], ['proof', r.type.proof.fridge ? 'Stückgare (Kühlschrank)' : 'Stückgare']];
     const changed = ph.some(([k]) => Math.abs(d[k] - spec[k].def) > 0.04);
     html += `<div class="card"><div class="label">Gewählte Phasen</div><div class="rows">${ph.map(([k, l]) => {
       const diff = d[k] - spec[k].def;
@@ -1353,34 +1373,46 @@
 
   // ---------- Seite: Anpassen ----------
   function pageAdjust() {
-    const b = state.bread, r = computeRecipe(), t = r.type;
-    let html = head('Brot anpassen', `${esc(breadTitle(b, r))} · TA ${taOf(r)} · ${Math.round(r.dough)} g Teig`);
-    html += seg('adjustView', ui.adjustView, [['mehl', 'Mehl'], ['extras', 'Extras'], ['fein', 'Feinheiten']], true);
-    const feelText = { luftig: 'Offene, weiche Krume. Mehr Wasser, mehr Falten, längere Gare, am besten mit hellem Weizenmehl.', normal: 'Normale Krume.', kraeftig: 'Festere, feuchte Krume mit weniger Wasser und weniger Falten.' };
-    if (ui.adjustView === 'mehl') {
-      html += `<div class="card">
-        <div class="slider"><div class="slider-top"><span>Roggen am Mehl</span><span class="num" data-val="rye">${Math.round(b.rye * 100)} %</span></div><input type="range" min="0" max="100" step="5" value="${Math.round(b.rye * 100)}" data-inp="rye"></div>
-        <div class="slider" style="border-bottom:0"><div class="slider-top"><span>Vollkorn (Weizen und Roggen)</span><span class="num" data-val="whole">${Math.round(b.whole * 100)} %</span></div><input type="range" min="0" max="100" step="5" value="${Math.round(b.whole * 100)}" data-inp="whole"></div>
-        <p class="small muted">${t.desc}${state.flours.rh ? '' : ' Ohne Roggen 1150 ist Roggen immer Vollkorn.'}</p></div>
-        <div class="card"><div class="label">Charakter</div><div class="chips" style="margin-top:10px">${[['luftig', 'Luftig und weich'], ['normal', 'Ausgewogen'], ['kraeftig', 'Kräftig und dicht']].map(([k, l]) => `<button class="chip${(b.feel || 'normal') === k ? ' active' : ''}" data-act="feel" data-arg="${k}">${l}</button>`).join('')}</div>
-        <p class="small muted" style="margin-top:10px">${feelText[b.feel || 'normal']}</p></div>`;
-      const act = activeStarters(), cur = breadStarter();
-      if (act.length > 1) html += `<div class="card"><div class="label">Sauerteig</div><div class="chips" style="margin-top:10px">${act.map(x => `<button class="chip${cur && cur.id === x.id ? ' active' : ''}" data-act="starterPick" data-arg="${x.id}">${esc(x.name)}</button>`).join('')}</div></div>`;
+    const b = state.bread, r = computeRecipe(), key = r.key;
+    let html = head('Brot anpassen', `${esc(breadTitle(b))} · ${hydPct(r)} % Wasser · ${Math.round(r.dough)} g Teig`);
+    html += seg('adjustView', ui.adjustView, [['teig', 'Teig'], ['extras', 'Zusätze'], ['fein', 'Feinheiten']], true);
+    if (ui.adjustView === 'teig') {
+      html += `<div class="card">${baseOptions(b)}</div>`;
     } else if (ui.adjustView === 'extras') {
-      html += `<div class="card">${toggle('seeds', b.seeds, 'Saaten', '12 % vom Mehl, als Quellstück eingeweicht')}
-        ${b.seeds ? `<div class="chips" style="margin:12px 0">${Object.keys(seedInfo).map(k => `<button class="chip${b.seedKinds.includes(k) ? ' active' : ''}" data-act="seedKind" data-arg="${k}">${seedInfo[k].name}</button>`).join('')}</div>` : ''}
-        ${toggle('nuts', b.nuts, 'Walnüsse', 'grob gehackt, nicht eingeweicht')}
-        ${b.nuts ? stepper('nutPct', 'Walnussanteil', 'vom Mehl, Erfahrungswert 15 bis 20 %') : ''}</div>`;
+      html += `<div class="card">${toggle('nuts', b.nuts, 'Walnüsse', 'geröstet und grob gehackt')}
+        ${b.nuts ? stepper('nutPct', 'Walnussanteil', 'vom Mehl, Schätzwert, keine Quelle') : ''}
+        ${toggle('seeds', b.seeds, 'Saaten', '12 % vom Mehl, als Quellstück eingeweicht')}
+        ${b.seeds ? `<div class="chips" style="margin:12px 0 4px">${Object.keys(seedInfo).map(k => `<button class="chip${b.seedKinds.includes(k) ? ' active' : ''}" data-act="seedKind" data-arg="${k}">${seedInfo[k].name}</button>`).join('')}</div>` : ''}</div>`;
     } else {
-      html += `<div class="card"><div class="label">Backform</div><div class="chips" style="margin:10px 0 4px">${[['auto', 'Automatisch'], ['topf', 'Topf'], ['kasten', 'Kastenform']].map(([k, l]) => `<button class="chip${b.form === k ? ' active' : ''}" data-act="form" data-arg="${k}">${l}</button>`).join('')}</div>
-        <p class="small muted">Automatisch heißt: Kastenform ab 50 % Roggen oder 75 % Vollkorn.</p>
-        ${stepper('hydAdj', 'Hydration anpassen', `gerechnet ${Math.round(t.hydration * 100)} %`)}
-        ${stepper('loss', 'Backverlust', 'Gewicht, das beim Backen verdampft')}</div>
-        <div class="card"><button class="listbtn" data-act="push" data-arg="flours">Meine Mehle<small>Welche Mehle du im Schrank hast</small></button></div>`;
+      const corr = Math.round(((state.corr || {})[key] || 0));
+      html += `<div class="card">${stepper('loss', 'Backverlust', 'Gewicht, das beim Backen verdampft')}
+        <div class="row" style="margin-top:10px"><span>Deine Wasser-Korrektur<br><span class="small muted">für ${esc(BASES[key].name)}, aus deinen Rückmeldungen</span></span><span class="num">${corr > 0 ? '+' : ''}${corr} Pkt</span></div>
+        ${corr ? '<button class="btn ghost small" style="margin-top:10px" data-act="corrReset">Korrektur zurücksetzen</button>' : ''}</div>`;
+      const act = activeStarters(), cur = breadStarter();
+      if (act.length > 1) html += `<div class="card"><div class="label">Anstellgut von</div><div class="chips" style="margin-top:10px">${act.map(x => `<button class="chip${cur && cur.id === x.id ? ' active' : ''}" data-act="starterPick" data-arg="${x.id}">${esc(x.name)}</button>`).join('')}</div></div>`;
       const p = b.presetId ? findPreset(b.presetId) : null;
       if (p && p.user) html += `<button class="btn danger" data-act="deletePreset">Vorlage "${esc(p.name)}" löschen</button>`;
     }
     return { html, bar: ['<button class="btn ghost" data-act="savePreset">Als Vorlage</button>', '<button class="btn" data-act="back">Fertig</button>'] };
+  }
+
+  // ---------- Seite: Rückmeldung nach dem Backen ----------
+  function resultHyd() {
+    const x = ui.res, r = computeRecipe(x.bread);
+    const used = r.totalWater - r.restWater * (1 - x.rest) + x.water;
+    return { r, hyd: used / (r.F + x.flour) };
+  }
+  function pageResult() {
+    const x = ui.res; if (!x) return { html: head('Wie lief es?') };
+    const { r, hyd } = resultHyd();
+    let html = head('Wie lief es?', esc(x.name));
+    html += `<div class="card"><p class="small muted">Was du am Teig geändert hast. Die App rechnet daraus die Wassermenge für das nächste Mal.</p>
+      ${stepper('res.flour', 'Mehl nachgegeben', 'zusätzlich zum Rezept')}
+      ${stepper('res.water', 'Wasser extra', r.restWater > 1 ? 'über das Restwasser hinaus' : 'zusätzlich zum Rezept')}
+      ${r.restWater > 1 ? `<div class="label" style="margin-top:14px">Restwasser (${Math.round(r.restWater)} g)</div><div class="chips" style="margin-top:8px">${[[1, 'Alles'], [0.5, 'Die Hälfte'], [0, 'Nichts']].map(([v, l]) => `<button class="chip${x.rest === v ? ' active' : ''}" data-act="resRest" data-arg="${v}">${l}</button>`).join('')}</div>` : ''}
+      <div class="label" style="margin-top:14px">Ergebnis</div><div class="chips" style="margin-top:8px">${['Sehr gut', 'Zu dicht', 'Zu flach', 'Zu sauer'].map(l => `<button class="chip${x.rating === l ? ' active' : ''}" data-act="resRate" data-arg="${l}">${l}</button>`).join('')}</div></div>
+      <div class="note">Gerechnet waren ${hydPct(r)} % Wasser zu Mehl. Mit deinen Angaben waren es ${Math.round(hyd * 100)} %. Speichern übernimmt das für ${esc(r.base.name)}.</div>`;
+    return { html, bar: ['<button class="btn ghost" data-act="resSkip">Ohne Angaben</button>', '<button class="btn" data-act="resSave">Speichern</button>'] };
   }
 
   // ---------- Backmodus ----------
@@ -1506,7 +1538,6 @@
     const fw = hasFinishWin() ? ` · fertig ${state.finishWin.start} bis ${state.finishWin.end}` : '';
     const items = [
       ['windows', 'Arbeitszeitfenster', windowsText() + fw],
-      ['flours', 'Meine Mehle', ['Weizen 550', state.flours.wv && 'Weizenvollkorn', state.flours.rv && 'Roggenvollkorn', state.flours.rh && 'Roggen 1150'].filter(Boolean).join(', ')],
       ['help', 'Hilfe bei Problemen', 'Hooch, Schimmel, geht nicht auf'],
       ['discard', 'Reste verwerten', 'Pfannkuchen und Cracker aus Anstellgut'],
       ['pizza', 'Sauerteig für Pizza', 'Menge für DoughBoi'],
@@ -1522,16 +1553,6 @@
         <button class="btn ghost small" style="margin-top:14px" data-act="winAdd">Fenster hinzufügen</button></div>
         <div class="card"><div class="label">Fertig-Wunsch</div><p class="small muted" style="margin-top:6px">Wann das Brot am liebsten aus dem Ofen kommt. Beide Felder leer lassen, wenn es egal ist.</p>
         <div class="winrow" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="field"><span>Ab</span><input type="time" data-inp="fin" data-k="start" value="${esc(f.start || '')}"></label><label class="field"><span>Bis</span><input type="time" data-inp="fin" data-k="end" value="${esc(f.end || '')}"></label></div></div>`
-    };
-  }
-  function pageFlours() {
-    return {
-      html: head('Meine Mehle') + `<div class="card">
-        ${toggle('', true, 'Weizenmehl 550', 'immer dabei')}
-        ${toggle('flour', state.flours.wv, 'Weizenvollkornmehl', '', 'wv')}
-        ${toggle('flour', state.flours.rv, 'Roggenvollkornmehl', '', 'rv')}
-        ${toggle('flour', state.flours.rh, 'Roggenmehl 1150', 'ohne: Roggen ist im Rezept immer Vollkorn', 'rh')}</div>
-        <p class="footnote">Weizen 00 nutzt du nur für Pizza, es kommt im Brot nicht vor.</p>`
     };
   }
   const PROBLEMS = [
@@ -1568,21 +1589,17 @@
     };
   }
   function pageAbout() {
+    const row = k => { const B = BASES[k]; return `<div class="row"><span>${esc(B.name)}<br><span class="small muted"><a href="${B.src.url}" target="_blank" rel="noopener">${esc(B.src.name)}</a></span></span><span class="num">${Math.round(B.hyd * 100)} %</span></div>`; };
     return {
-      html: head('Über die Werte') + `<div class="card"><p class="small">Alle Backwerte in SourBoi sind Schätzwerte aus der Bäckerpraxis. Sie sind nicht an einer geprüften Quelle abgeglichen. Das gilt für Hydration, Salz, Anstellgut-Anteil, Gare- und Backzeiten, Saaten, Walnüsse, Backverlust und die Handarbeitsminuten.</p>
-        <div class="rows" style="margin-top:8px">
-        <div class="row sub"><span>Hydration</span><span>70 % + 10 % × Roggen + 8 % × Vollkorn</span></div>
-        <div class="row sub"><span>Salz</span><span>2 %, weniger bei Roggen</span></div>
-        <div class="row sub"><span>Anstellgut</span><span>20 % + 19 % × Roggen</span></div>
-        <div class="row sub"><span>Stockgare</span><span>4:30 Std. bei 22 °C, Roggen kürzer</span></div>
-        <div class="row sub"><span>Stückgare Kühlschrank</span><span>10 Std., luftig 13</span></div>
-        <div class="row sub"><span>Backverlust</span><span>12 %</span></div></div>
-        <p class="small muted" style="margin-top:10px">Beim ersten Backen gegenprüfen und im Zweifel nach Teig, Geruch und Optik gehen, nicht nur nach der Uhr. Ob "luftig" mit Weizen 550 richtig gelingt, ist offen.</p></div>`
+      html: head('Über die Werte') + `<div class="card"><div class="label">Grundteige</div><p class="small" style="margin-top:6px">Jeder Teig beruht auf einem veröffentlichten Rezept. Die Zahl rechts ist Wasser zu Mehl, Sauerteig mitgerechnet.</p>
+        <div class="rows" style="margin-top:8px">${BASE_ORDER.map(row).join('')}</div>
+        <p class="small muted" style="margin-top:10px">Wo die App von der Quelle abweicht, steht es beim Rezept unter Grundlage. Beim Vollkornteig habe ich das Weizenschrot durch Vollkornmehl ersetzt und das Wasser gesenkt, das ist nicht getestet.</p></div>
+        <div class="card"><div class="label">Geschätzt, nicht aus einer Quelle</div><p class="small" style="margin-top:6px">Umrechnung auf dein Gewicht, Backzeit bei anderem Gewicht, Zeiten bei anderer Raumtemperatur, Walnuss- und Saatenanteil, Backverlust (12 %) und die Handarbeitsminuten. Die Quellen backen oft bei anderen Temperaturen, und jedes Mehl nimmt anders Wasser auf. Deshalb hält die App bei Weizenteigen etwas Restwasser zurück und lernt aus deinen Rückmeldungen nach dem Backen.</p></div>`
     };
   }
 
   const TABS = { heute: tabHeute, brot: tabBrot, starter: tabStarter, mehr: tabMehr };
-  const PAGES = { bread: pageBread, adjust: pageAdjust, starter: pageStarter, add: pageAdd, windows: pageWindows, flours: pageFlours, help: pageHelp, discard: pageDiscard, pizza: pagePizza, about: pageAbout };
+  const PAGES = { bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, about: pageAbout };
   function pageOr() { const top = ui.stack[ui.stack.length - 1]; return top ? PAGES[top.page](top) : { html: '' }; }
 
   let lastPushKey = '';
@@ -1654,6 +1671,19 @@
   }
   function push(page, extra) { ui.stack.push({ page, ...(extra || {}) }); render(); }
 
+  function logBake(withData) {
+    const x = ui.res; if (!x) return;
+    const entry = { t: Date.now(), name: x.name, base: baseOf(x.bread), weight: x.bread.weight };
+    if (withData) {
+      const { r, hyd } = resultHyd();
+      Object.assign(entry, { flour: x.flour, water: x.water, rest: r.restWater > 1 ? x.rest : null, rating: x.rating, hyd: Math.round(hyd * 100) });
+      if (x.flour || x.water || x.rest !== 1) state.corr[entry.base] = clamp(Math.round((hyd - r.base.hyd) * 100), -10, 10);
+    }
+    state.bakeLog.push(entry);
+    if (state.bakeLog.length > 30) state.bakeLog = state.bakeLog.slice(-30);
+    saveState(); ui.res = null; ui.stack = []; ui.tab = 'brot'; render();
+    showToast(withData ? 'Gespeichert. Das nächste Rezept rechnet damit.' : 'Backen abgeschlossen.');
+  }
   // ---------- Aktionen ----------
   const ACT = {
     tab: a => { ui.tab = a; ui.stack = []; render(); window.scrollTo(0, 0); },
@@ -1663,7 +1693,7 @@
     openBread: () => { ui.breadView = 'rezept'; push('bread'); },
     openPlan: () => { ui.breadView = 'termin'; ui.tab = 'brot'; ui.stack = []; push('bread'); },
     breadView: v => { ui.breadView = v; render(); $('push').scrollTop = 0; },
-    adjust: () => { ui.adjustView = 'mehl'; push('adjust'); },
+    adjust: () => { ui.adjustView = 'teig'; push('adjust'); },
     adjustView: v => { ui.adjustView = v; render(); },
     weightSet: v => { state.bread.weight = Number(v); onBreadChange(true); },
     step: (key, el) => {
@@ -1672,20 +1702,26 @@
       c.set(clamp(v, c.min, c.max));
       if (c.bread) onBreadChange(c.keep); else { saveState(); render(); }
     },
-    feel: v => { state.bread.feel = v; onBreadChange(); },
+    cfgBase: k => { if (BASES[k]) { state.bread.base = k; onBreadChange(); } },
+    cfgPur: () => { state.bread.nuts = false; state.bread.seeds = false; onBreadChange(); },
+    cfgNuts: () => { state.bread.nuts = !state.bread.nuts; onBreadChange(); },
+    cfgSeeds: () => { state.bread.seeds = !state.bread.seeds; if (state.bread.seeds && !state.bread.seedKinds.length) state.bread.seedKinds = ['leinsamen', 'sonnenblumenkerne']; onBreadChange(); },
+    corrReset: () => { const k = baseOf(state.bread); const old = state.corr[k]; delete state.corr[k]; saveState(); render(); showToast('Korrektur zurückgesetzt.', () => { state.corr[k] = old; saveState(); }); },
+    resRest: v => { ui.res.rest = Number(v); render(); },
+    resRate: v => { ui.res.rating = ui.res.rating === v ? '' : v; render(); },
+    resSkip: () => { logBake(false); },
+    resSave: () => { logBake(true); },
     seeds: () => { state.bread.seeds = !state.bread.seeds; onBreadChange(); },
     seedKind: k => { const l = state.bread.seedKinds; state.bread.seedKinds = l.includes(k) ? l.filter(x => x !== k) : l.concat(k); onBreadChange(); },
     nuts: () => { state.bread.nuts = !state.bread.nuts; onBreadChange(); },
-    form: v => { state.bread.form = v; onBreadChange(); },
     starterPick: id => { state.bread.starterId = id; onBreadChange(true); },
-    flour: k => { state.flours[k] = !state.flours[k]; saveState(); render(); },
     savePreset: async () => {
       const r = computeRecipe();
-      const name = (await askText('Name der Vorlage', breadTitle(state.bread, r))) || '';
+      const name = (await askText('Name der Vorlage', breadTitle(state.bread))) || '';
       if (!name) return;
       const b = state.bread;
       const existing = state.presets.find(p => p.name.toLowerCase() === name.toLowerCase());
-      const preset = { id: existing ? existing.id : 'u' + Date.now().toString(36), user: true, name, rye: b.rye, whole: b.whole, seeds: !!b.seeds, seedKinds: b.seedKinds.slice(), nuts: !!b.nuts, nutPct: b.nutPct, form: b.form, feel: b.feel, hydAdj: b.hydAdj, weight: b.weight, loss: b.loss };
+      const preset = { id: existing ? existing.id : 'u' + Date.now().toString(36), user: true, name, base: baseOf(b), seeds: !!b.seeds, seedKinds: b.seedKinds.slice(), nuts: !!b.nuts, nutPct: b.nutPct, weight: b.weight, loss: b.loss };
       if (existing) state.presets[state.presets.indexOf(existing)] = preset; else state.presets.push(preset);
       b.presetId = preset.id;
       saveState(); render();
@@ -1703,30 +1739,27 @@
     optimal: () => { showToast('Suche den nächsten passenden Termin…'); setTimeout(() => { findOptimal(); render(); }, 30); },
     copyPlan: () => {
       const r = computeRecipe(), spec = durationSpec(r.type, r.starter), f = buildFlow(r, spec, state.plan.d);
-      const text = [`SourBoi: ${breadTitle(state.bread, r)}, ${Math.round(r.weight)} g`].concat(f.rows.map(x => `${fmtWhen(round5(new Date(state.plan.startMs + x.at * H)).getTime())}  ${x.label}`)).join('\n');
+      const text = [`SourBoi: ${breadTitle(state.bread)}, ${Math.round(r.weight)} g`].concat(f.rows.map(x => `${fmtWhen(round5(new Date(state.plan.startMs + x.at * H)).getTime())}  ${x.label}`)).join('\n');
       const done = () => showToast('Zeitplan kopiert.');
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
       else fallbackCopy(text, done);
     },
     bakePlan: () => { if (planValid()) startBake(state.plan.startMs, state.plan.d); },
-    bakeNow: async () => {
-      const r = computeRecipe(), spec = durationSpec(r.type, r.starter), s = r.starter;
-      let start = round5(new Date()).getTime();
-      if (s && s.lastFeed && s.storageMode === 'raum') {
-        const last = new Date(s.lastFeed).getTime();
-        if (Date.now() - last < s.peakH * 22 / (s.roomTemp || 22) * H) {
-          const v = await dialog(`${esc(s.name)} wurde ${fmtDay(last)} gefüttert. Ab dieser Fütterung rechnen oder fütterst du jetzt neu?`, [{ label: 'Ab dieser Fütterung', value: 'last' }, { label: 'Ich füttere jetzt neu', value: 'now', cls: 'ghost' }, { label: 'Abbrechen', value: null, cls: 'ghost' }]);
-          if (!v) return;
-          if (v === 'last') start = last;
-        }
-      }
-      startBake(start, defaultD(spec));
+    bakeNow: () => {
+      const r = computeRecipe(), spec = durationSpec(r.type, r.starter);
+      startBake(round5(new Date()).getTime(), defaultD(spec));
     },
     bakeOpen: () => { ui.bakeIdx = null; ui.bakeOpen = true; render(); },
     bakeClose: () => { ui.bakeOpen = false; render(); },
     bakePrev: () => { ui.bakeIdx = Math.max(0, ui.bakeIdx - 1); render(); },
     bakeNext: () => { ui.bakeIdx += 1; render(); },
-    bakeEnd: async () => { if (!(await askYes('Backen beenden? Der laufende Ablauf wird entfernt.', 'Beenden'))) return; state.bake = null; saveState(); ui.bakeOpen = false; render(); },
+    bakeEnd: async () => {
+      if (!(await askYes('Backen beenden? Danach kannst du eintragen, wie es lief.', 'Beenden'))) return;
+      const bk = state.bake;
+      ui.res = { name: bk.name, bread: bk.bread, flour: 0, water: 0, rest: 1, rating: '' };
+      state.bake = null; saveState(); ui.bakeOpen = false;
+      ui.tab = 'brot'; ui.stack = []; push('result');
+    },
     bakeShift: () => {
       const { steps } = bakeData(state.bake), s = steps[ui.bakeIdx];
       state.bake.startMs = round5(new Date(Date.now() - s.at * H)).getTime();
