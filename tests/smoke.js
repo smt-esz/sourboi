@@ -38,9 +38,14 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   if (!(await page.$('[data-inp="addName"]'))) fail('Zurück beim Anlegen führt nicht zum ersten Schritt');
   await page.click('[data-act="addNext"]');
   await page.click('[data-act="addOrigin"][data-arg="existing"]');
+  await page.click('[data-act="addStorage"][data-arg="kuehlschrank"]');
   await page.click('[data-act="addFinish"]');
-  await page.click('#main [data-act="feed"]');
-  if (!(await page.textContent('#main')).includes('Frisch gefüttert')) fail('Füttern zeigt keinen Status');
+  if (!(await page.textContent('#main')).includes('Ruht im Kühlschrank')) fail('Starter aus dem Kühlschrank wird nicht als kalt angezeigt');
+  await page.click('#main [data-act="feedOut"]');
+  if (!(await page.textContent('#main')).includes('Frisch gefüttert')) fail('Raus und gefüttert zeigt keinen Status');
+  await page.click('#main [data-act="toFridge"]');
+  if (!(await page.textContent('#main')).includes('Ruht im Kühlschrank')) fail('In den Kühlschrank wirkt nicht');
+  await page.click('#main [data-act="feedOut"]');
   await overflow('Heute');
 
   for (const t of ['heute', 'brot', 'starter', 'mehr']) {

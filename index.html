@@ -477,7 +477,7 @@
       name: 'Weißer Teig', title: 'Weißbrot', nutTitle: 'Weißes Walnussbrot',
       blurb: 'Hell, luftig, im Topf gebacken. 15 % Vollkorn für Geschmack.',
       src: { name: 'Jo Semola: Tartine-Sauerteigbrot', url: 'https://josemola.de/rezepte/tartine-sauerteigbrot/' },
-      change: 'Dinkelvollkornmehl durch Weizenvollkornmehl ersetzt. Mit ca. 70 % Wasser hat dein luftiges Weißbrot am 10.12.2026 geklappt.',
+      change: 'Dinkelvollkornmehl durch Weizenvollkornmehl ersetzt. Statt einer eigenen Sauerteigstufe (Anstellgut, Mehl und Wasser 1:1:1) nimmst du deinen frisch gefütterten Starter am Höhepunkt, das ist fast dasselbe. Mit ca. 70 % Wasser hat dein luftiges Weißbrot am 10.12.2026 geklappt.',
       flours: { wh: 0.85, wv: 0.15 }, hyd: 0.70, rest: 0.04, salt: 0.019,
       sour: { pct: 0.186, seed: 1 / 3, flour: 'wh', time: 'peak' },
       ferm: 1, knead: '5 bis 6 Minuten kneten, bis der Teig glatt ist', folds: 3,
@@ -490,7 +490,7 @@
       name: 'Heller Mischteig', title: 'Helles Mischbrot', nutTitle: 'Walnuss-Mischbrot',
       blurb: '80 % Weizen, 20 % Roggenvollkorn. Rustikal, im Topf gebacken.',
       src: { name: 'Plötzblog: Rustikales Weizenmischbrot', url: 'https://www.ploetzblog.de/rezepte/rustikales-weizenmischbrot/id=61b843e6f51707630ab85911' },
-      change: 'Plötzblog setzt den Sauerteig mit 0,5 % Anstellgut für 8 bis 10 Std. bei 28 °C an. Die App nimmt mehr Anstellgut (1:1:1), damit er bei Raumtemperatur in der Reifezeit deines Starters fertig wird. Wasser im Original ca. 74 %, die App hält davon 4 Punkte als Restwasser zurück.',
+      change: 'Plötzblog setzt den Sauerteig mit 0,5 % Anstellgut für 8 bis 10 Std. bei 28 °C an. Die App nimmt stattdessen deinen frisch gefütterten Starter am Höhepunkt, damit es bei Raumtemperatur klappt. Wasser im Original ca. 74 %, die App hält davon 4 Punkte als Restwasser zurück.',
       flours: { wh: 0.8, rv: 0.2 }, hyd: 0.74, rest: 0.04, salt: 0.022,
       sour: { pct: 0.20, seed: 1 / 3, flour: 'wh', time: 'peak' },
       ferm: 0, knead: 'kneten, bis der Teig glatt und geschmeidig ist', folds: 4,
@@ -621,16 +621,22 @@
     // Teig = F * (1 + Wasser + Salz + Sirup + Saaten + Quellwasser + Nüsse), F = Gesamtmehl
     const F = dough / (1 + t.hydration + t.salt + sweetFrac + seedFrac + soakFrac + nutFrac);
     // Sauerteig: Anstellgut + Mehl + Wasser (+ Salz)
+    // direct: der frisch gefütterte Starter ist am Höhepunkt der Sauerteig.
+    // Sonst: Anstellgut vom Höhepunkt kommt in eine eigene Sauerteigstufe.
+    const direct = B.sour.time === 'peak';
     const sourTotal = B.sour.pct * F;
-    const seedG = sourTotal * B.sour.seed;
+    const seedG = direct ? sourTotal : sourTotal * B.sour.seed;
     const seedFlour = seedG / (1 + sh), seedWater = seedG - seedFlour;
-    const sourFlour = (sourTotal - seedG) / 2, sourWater = sourFlour; // Sauerteig 1:1
+    const sourFlour = direct ? 0 : (sourTotal - seedG) / 2, sourWater = sourFlour; // Sauerteig 1:1
     const sourSalt = (B.sourSalt || 0) * F;
-    // Mehl im Sauerteig und im Anstellgut wird vom passenden Mehl abgezogen
+    // Mehl im Sauerteig und im Starter wird vom passenden Mehl abgezogen
     const buckets = t.flours.map(f => ({ ...f, g: F * f.share }));
-    let left = sourFlour + seedFlour;
-    const first = buckets.find(x => x.key === B.sour.flour) || buckets[0];
-    const take = Math.min(first.g, left); first.g -= take; left -= take;
+    const sub = (key, amt) => {
+      const x = buckets.find(y => y.key === key) || buckets[0];
+      const take = Math.min(x.g, amt); x.g -= take; return amt - take;
+    };
+    const starterKey = starter && starter.type === 'roggen' && buckets.some(x => x.key === 'rv') ? 'rv' : B.sour.flour;
+    let left = sub(B.sour.flour, sourFlour) + sub(starterKey, seedFlour);
     if (left > 0.01) { const tot = buckets.reduce((a, x) => a + x.g, 0); buckets.forEach(x => { x.g -= left * x.g / tot; }); }
     const totalWater = t.hydration * F;
     const mainWater = totalWater - sourWater - seedWater;
@@ -639,8 +645,10 @@
     const bakeMin = Math.round(B.bake.min * Math.pow(b.weight / B.bake.ref, 0.4) / 5) * 5;
     return {
       type: t, base: B, key: t.key, starter, weight: b.weight, loss, dough, F, starterHyd: sh,
-      sour: { seedG, flour: sourFlour, flourName: FLOUR[B.sour.flour], water: sourWater, salt: sourSalt, total: sourTotal + sourSalt },
+      sour: { direct, seedG, flour: sourFlour, flourName: FLOUR[B.sour.flour], water: sourWater, salt: sourSalt, total: sourTotal + sourSalt },
       starterG: seedG, starterFlour: seedFlour, starterWater: seedWater,
+      feed: feedAmounts(starter, seedG), fridge: !!(starter && starter.storageMode === 'kuehlschrank'),
+      pre: direct ? 0 : (starter ? starter.peakH : 6) * tempFactor(starter),
       flours: buckets.filter(x => x.g > 0.5).map(x => ({ name: x.name, g: x.g })),
       mainWater: mainWater - restWater, restWater, totalWater,
       salt: t.salt * F - sourSalt, saltTotal: t.salt * F, sweetG: sweetFrac * F,
@@ -669,14 +677,15 @@
 
   // Zeitpunkte der Schlüsselschritte in Stunden ab dem Sauerteig-Ansetzen
   function planOffsets(r, d) {
-    const mix = d.peak;
+    const sour = r.pre || 0;
+    const mix = sour + d.peak;
     const knead = mix + (r.type.ferm || 0);
     const shape = knead + d.bulk;
     let preheat, bake;
     if (r.type.proof.fridge) { preheat = shape + d.proof; bake = preheat + 0.75; }
     else { bake = shape + d.proof; preheat = bake - 0.75; }
     const done = bake + r.bakeMin / 60;
-    return { mix, knead, shape, preheat, bake, done };
+    return { sour, mix, knead, shape, preheat, bake, done };
   }
 
   function buildPlan(r, d) {
@@ -684,13 +693,22 @@
     const g = n => Math.round(n);
     const flourStr = r.flours.map(f => `${g(f.g)} g ${f.name}`).join(', ');
     const steps = [];
-    const sr = r.sour;
+    const sr = r.sour, fd = r.feed;
+    const jar = fd.rest + fd.flour + fd.water, keep = Math.max(0, Math.round(jar - sr.seedG));
     steps.push({
       id: 'feed',
-      label: 'Sauerteig ansetzen',
-      desc: `${g(sr.seedG)} g Anstellgut${s ? ` von ${esc(s.name)}` : ''} in ${g(sr.water)} g lauwarmem Wasser auflösen, ${g(sr.flour)} g ${sr.flourName}${sr.salt ? ` und ${sr.salt.toFixed(1)} g Salz` : ''} unterrühren. Abgedeckt reifen lassen. ${B.sour.time === 'peak' ? 'Fertig kurz vor dem Höhepunkt: deutlich aufgegangen, voller Blasen, mild säuerlich.' : 'Fertig, wenn er deutlich aufgegangen ist, Blasen zeigt und angenehm säuerlich riecht.'}`,
-      tip: 'Das Anstellgut aus dem Glas sollte aktiv sein, also in den letzten ein bis zwei Tagen gefüttert und gut aufgegangen. Den Rest im Glas fütterst du wie gewohnt weiter.' + (B.rye && s && s.type !== 'roggen' ? ` ${esc(s.name)} ist kein Roggensauerteig. Im Original wird Roggenanstellgut genommen. Ich bin nicht sicher, wie gut es mit deinem Starter klappt, das zeigt das erste Backen.` : '')
+      label: s ? `Starter füttern (${s.name})` : 'Starter füttern',
+      desc: `${r.fridge ? 'Glas aus dem Kühlschrank nehmen. ' : ''}Altes Anstellgut abschöpfen, ${fd.rest} g im Glas lassen. Dazu ${fd.flour} g ${starterFlourName(s)} und ${fd.water} g Wasser, gut verrühren und bei Raumtemperatur stehen lassen. Das ergibt ca. ${jar} g. Am Höhepunkt gehen ${g(sr.seedG)} g ${sr.direct ? 'in den Teig' : 'in den Sauerteig'}, der Rest (ca. ${keep} g) kommt zurück in den Kühlschrank.${fd.scaled ? ' Mehr als deine normale Fütterung, weil das Rezept mehr braucht.' : ''}`,
+      tip: r.fridge ? 'Nach dem Kühlschrank braucht er oft länger bis zum Höhepunkt, vor allem wenn er länger als eine Woche stand. Geh nach dem Glas: deutlich aufgegangen, gewölbt, voller Blasen. Ich bin nicht sicher, wie viel länger es bei deinem Starter dauert, tipp am Höhepunkt unter Starter auf "Ist am Höhepunkt", dann lernt die App das.' : 'Der Höhepunkt: deutlich aufgegangen, Oberfläche gewölbt, voller Blasen, mild säuerlich. Fällt er schon wieder ein, ist er drüber.'
     });
+    if (!sr.direct) {
+      steps.push({
+        id: 'sour',
+        label: 'Sauerteig ansetzen',
+        desc: `${g(sr.seedG)} g Starter vom Höhepunkt in ${g(sr.water)} g lauwarmem Wasser auflösen, ${g(sr.flour)} g ${sr.flourName}${sr.salt ? ` und ${sr.salt.toFixed(1)} g Salz` : ''} unterrühren und abgedeckt reifen lassen. Den Rest im Glas in den Kühlschrank stellen. Der Sauerteig ist fertig, wenn er deutlich aufgegangen ist, Blasen zeigt und angenehm säuerlich riecht.`,
+        tip: B.rye && s && s.type !== 'roggen' ? `${esc(s.name)} ist kein Roggensauerteig. Im Original wird Roggenanstellgut genommen. Ich bin nicht sicher, wie gut es mit deinem Starter klappt, das zeigt das erste Backen.` : ''
+      });
+    }
     if (r.seeds.length) {
       steps.push({
         id: 'quell',
@@ -703,10 +721,12 @@
     const nutLate = r.nutG > 0 && t.folds > 0;
     const nutMix = r.nutG > 0 && !nutLate ? ` Zum Schluss die ${g(r.nutG)} g Walnüsse unterheben.` : '';
     const sweet = r.sweetG > 0 ? `, ${g(r.sweetG)} g Goldsaft (oder Zuckerrübensirup)` : '';
+    const sourName = sr.direct ? `${g(sr.seedG)} g Starter vom Höhepunkt` : 'den ganzen Sauerteig';
+    const fridgeTxt = sr.direct ? ' Den Rest im Glas in den Kühlschrank stellen.' : '';
     if (t.ferm) {
       steps.push({
         id: 'mix', label: 'Teig mischen (ohne Salz)',
-        desc: `${flourStr} und ${g(r.mainWater)} g Wasser mit dem ganzen Sauerteig grob vermischen. Noch ohne Salz und Restwasser. Abdecken und ${fmtShort(t.ferm)} ruhen lassen, das Mehl quillt in der Zeit.`
+        desc: `${flourStr} und ${g(r.mainWater)} g Wasser mit ${sourName} grob vermischen. Noch ohne Salz und Restwasser. Abdecken und ${fmtShort(t.ferm)} ruhen lassen, das Mehl quillt in der Zeit.${fridgeTxt}`
       });
       steps.push({
         id: 'knead', label: 'Salz und Restwasser einkneten',
@@ -715,7 +735,7 @@
     } else {
       steps.push({
         id: 'mix', label: t.rye ? 'Teig rühren' : 'Teig kneten',
-        desc: `Den ganzen Sauerteig mit ${g(r.mainWater)} g Wasser verrühren, dann ${flourStr}, ${r.salt.toFixed(1)} g Salz${sweet} dazu und ${B.knead}.${restTxt}${seedMix}${nutMix}${t.rye ? ' Roggenteig bleibt klebrig und lässt sich nicht kneten wie Weizenteig, das ist richtig so. Mit nassen Händen arbeiten.' : ''}`
+        desc: `${sourName[0].toUpperCase() + sourName.slice(1)} mit ${g(r.mainWater)} g Wasser verrühren, dann ${flourStr}, ${r.salt.toFixed(1)} g Salz${sweet} dazu und ${B.knead}.${restTxt}${seedMix}${nutMix}${t.rye ? ' Roggenteig bleibt klebrig und lässt sich nicht kneten wie Weizenteig, das ist richtig so. Mit nassen Händen arbeiten.' : ''}${fridgeTxt}`
       });
     }
     if (t.folds > 0) {
@@ -752,9 +772,10 @@
     const H = 3600000, o = planOffsets(r, d);
     const at = h => round5(new Date(startMs + h * H));
     const list = [
-      { label: 'Sauerteig ansetzen', t: at(0) },
+      { label: 'Starter füttern', t: at(0) },
       { label: 'Teig mischen', t: at(o.mix) }
     ];
+    if (o.sour > 0) list.splice(1, 0, { label: 'Sauerteig ansetzen', t: at(o.sour) });
     if (o.knead > o.mix) list.push({ label: 'Salz einkneten', t: at(o.knead) });
     for (let k = 1; k <= r.type.folds; k++) list.push({ label: `Falten ${k}`, t: at(o.knead + 0.5 * k) });
     list.push(
@@ -814,13 +835,15 @@
       if (!inWin(t)) continue;
       let best = null, bestCost = Infinity;
       for (const peak of peaks) {
-        const mixMs = t + peak * H, ferm = r.type.ferm || 0, kneadMs = mixMs + ferm * H;
+        const pre = r.pre || 0;
+        if (pre && !inWin(t + pre * H)) break;
+        const mixMs = t + (pre + peak) * H, ferm = r.type.ferm || 0, kneadMs = mixMs + ferm * H;
         if (!inWin(mixMs) || !inWin(kneadMs)) continue;
         let foldsOk = true;
         for (let k = 1; k <= r.type.folds; k++) if (!inWin(kneadMs + 0.5 * k * H)) { foldsOk = false; break; }
         if (!foldsOk) continue;
         for (const bulk of bulks) {
-          if (!inWin(t + (peak + ferm + bulk) * H)) continue;
+          if (!inWin(t + (pre + peak + ferm + bulk) * H)) continue;
           for (const proof of proofs) {
             const d = { peak, bulk, proof };
             const o = planOffsets(r, d);
@@ -905,13 +928,13 @@
 
     add({ kind: 'feed', at: 0, dur: HAND.feed / 60, hand: HAND.feed, label: plan.feed.label, desc: plan.feed.desc, tip: plan.feed.tip });
     if (plan.quell) add({ kind: 'quell', at: 0, dur: HAND.quell / 60, hand: HAND.quell, label: plan.quell.label, desc: plan.quell.desc });
-    add({
-      kind: 'wait', at: 0, dur: o.mix, wait: true, label: 'Warten, Sauerteig reift',
-      note: fmtRange(spec.peak),
-      desc: t.base.sour.time === 'peak'
-        ? 'Nichts zu tun. Die Dauer hängt von der gemessenen Reifezeit deines Starters und der Raumtemperatur ab.'
-        : 'Nichts zu tun. Die Dauer stammt aus dem Rezept und ist grob auf deine Raumtemperatur umgerechnet.'
-    });
+    if (r.sour.direct) {
+      add({ kind: 'wait', at: 0, dur: o.mix, wait: true, label: 'Warten, Starter geht auf', note: `bis zum Höhepunkt (${fmtRange(spec.peak)})`, desc: 'Nichts zu tun. Die Dauer hängt von der gemessenen Reifezeit deines Starters und der Raumtemperatur ab.' });
+    } else {
+      add({ kind: 'wait', at: 0, dur: o.sour, wait: true, label: 'Warten, Starter geht auf', note: 'bis zum Höhepunkt', desc: 'Nichts zu tun. Die Dauer hängt von der gemessenen Reifezeit deines Starters und der Raumtemperatur ab.' });
+      add({ kind: 'feed', at: o.sour, dur: HAND.feed / 60, hand: HAND.feed, label: plan.sour.label, desc: plan.sour.desc, tip: plan.sour.tip });
+      add({ kind: 'wait', at: o.sour, dur: d.peak, wait: true, label: 'Warten, Sauerteig reift', note: fmtRange(spec.peak), desc: 'Nichts zu tun. Die Dauer stammt aus dem Rezept und ist grob auf deine Raumtemperatur umgerechnet.' });
+    }
     add({ kind: 'mix', at: o.mix, dur: HAND.mix / 60, hand: HAND.mix, label: plan.mix.label, note: t.ferm ? `dann ${fmtShort(t.ferm)} Ruhe` : 'Start der Stockgare', desc: plan.mix.desc });
     if (t.ferm) {
       add({ kind: 'wait', at: o.mix, dur: t.ferm, wait: true, label: 'Teig ruht ohne Salz', note: 'Mehl quillt', desc: 'Nichts zu tun.' });
@@ -1050,7 +1073,7 @@
   function missExplain(r, spec, d, misses) {
     const out = [];
     const labels = misses.map(m => m.label);
-    if (labels.includes('Teig mischen')) out.push(`Mischen liegt genau eine Sauerteig-Reifezeit nach dem Ansetzen (hier ${fmtShort(d.peak)}, möglich ${fmtRange(spec.peak)}). Mit deinen Fenstern (${windowsText()}) passt dieser Abstand zu diesem Termin nicht.`);
+    if (labels.includes('Teig mischen')) out.push(`Mischen liegt eine feste Reifezeit nach dem Füttern (hier ${fmtShort(d.peak)}, möglich ${fmtRange(spec.peak)}). Mit deinen Fenstern (${windowsText()}) passt dieser Abstand zu diesem Termin nicht.`);
     if (labels.some(l => l.startsWith('Falten'))) out.push('Die Faltrunden brauchen nach dem Mischen am Stück Zeit (alle 30 Min). Dafür muss das Fenster nach dem Mischen lang genug sein.');
     if (labels.includes('Formen') || labels.includes('In die Form füllen')) out.push(`Formen kommt nach der Stockgare (${fmtShort(d.bulk)}, möglich ${fmtRange(spec.bulk)}).`);
     if (labels.some(l => ['Ofen anheizen', 'Einschieben', 'Herausnehmen'].includes(l))) out.push(`Backen hängt an der Stückgare (${fmtShort(d.proof)}${r.type.proof.fridge ? ' im Kühlschrank' : ''}, möglich ${fmtRange(spec.proof)}). Länger oder kürzer würde das Brot über- oder untergären, deshalb geht es nicht weiter.`);
@@ -1100,7 +1123,7 @@
     if (s.storageMode === 'kuehlschrank') {
       const due = last + 7 * 24 * H, overdue = Date.now() > due;
       return { big: overdue ? 'Füttern fällig' : 'Ruht im Kühlschrank', cls: overdue ? 'warn' : '', since: last,
-        sub: overdue ? `Fällig seit ${fmtDay(due)}. Im Kühlschrank reicht Füttern alle 5 bis 7 Tage.` : `Im Kühlschrank reicht Füttern alle 5 bis 7 Tage, spätestens ${fmtDay(due)}.` };
+        sub: (overdue ? `Fällig seit ${fmtDay(due)}. ` : `Spätestens ${fmtDay(due)} füttern. `) + 'Zum Backen: rausnehmen und füttern, am Höhepunkt nutzen, den Rest zurück in den Kühlschrank.' };
     }
     const f = (s.roomTemp || 22) / 22, P = s.peakH;
     const eff = (Date.now() - last) / H * f;
@@ -1124,9 +1147,16 @@
       html += `<div class="bar-legend"><span>${st.legend[0]}</span><span>${st.legend[1]}</span></div>`;
     }
     html += `<p class="small" style="margin-top:10px">${st.sub}</p>`;
-    html += `<div class="btn-row" style="margin-top:14px"><button class="btn" data-act="feed" data-arg="${s.id}">Jetzt gefüttert</button>`;
-    html += s.storageMode === 'raum' && s.lastFeed ? `<button class="btn ghost" data-act="peakNow" data-arg="${s.id}">Ist backbereit</button>` : `<button class="btn ghost" data-act="openStarter" data-arg="${s.id}">Details</button>`;
-    html += `</div><p class="small muted" style="margin-top:10px">Füttern: ${s.restG} g Rest im Glas lassen, dazu ${s.feedFlour} g Mehl und ${s.feedWater} g Wasser.${s.storageMode === 'raum' ? ' "Ist backbereit" misst die echte Reifezeit.' : ''}</p>`;
+    const fridge = s.storageMode === 'kuehlschrank';
+    html += `<div class="btn-row" style="margin-top:14px">`;
+    if (fridge) html += `<button class="btn" data-act="feedOut" data-arg="${s.id}">Raus und gefüttert</button><button class="btn ghost" data-act="feed" data-arg="${s.id}">Gefüttert, bleibt kalt</button>`;
+    else {
+      html += `<button class="btn${st.cls === 'ok' ? ' ghost' : ''}" data-act="feed" data-arg="${s.id}">Jetzt gefüttert</button>`;
+      if (s.lastFeed) html += `<button class="btn${st.cls === 'ok' ? '' : ' ghost'}" data-act="peakNow" data-arg="${s.id}">Ist am Höhepunkt</button>`;
+    }
+    html += '</div>';
+    if (!fridge && s.lastFeed) html += `<button class="btn ghost small" style="margin-top:10px" data-act="toFridge" data-arg="${s.id}">Benutzt, Rest in den Kühlschrank</button>`;
+    html += `<p class="small muted" style="margin-top:10px">Füttern: ${s.restG} g Rest im Glas lassen, dazu ${s.feedFlour} g Mehl und ${s.feedWater} g Wasser.${fridge ? '' : ' "Ist am Höhepunkt" misst die echte Reifezeit.'}</p>`;
     return html + '</div>';
   }
 
@@ -1267,8 +1297,10 @@
           <div class="metric"><span class="num">${hydPct(r)} %</span><span>Wasser zu Mehl</span></div>
         </div></div>`;
       const row = (l, v, sub) => `<div class="row"><span>${l}${sub ? `<br><span class="small muted">${sub}</span>` : ''}</span><span class="num">${v}</span></div>`;
-      const sr = r.sour;
-      const sour = [row(`Anstellgut${s ? ' (' + esc(s.name) + ')' : ''}`, g(sr.seedG) + ' g', 'aktiv, aus dem Glas'), row(sr.flourName, g(sr.flour) + ' g'), row('Wasser, lauwarm', g(sr.water) + ' g')];
+      const sr = r.sour, fd = r.feed;
+      const sour = sr.direct
+        ? [row(`Starter${s ? ' ' + esc(s.name) : ''}, am Höhepunkt`, g(sr.seedG) + ' g', `vorher füttern: ${fd.rest} g Rest + ${fd.flour} g Mehl + ${fd.water} g Wasser`)]
+        : [row(`Starter${s ? ' ' + esc(s.name) : ''}, am Höhepunkt`, g(sr.seedG) + ' g', `vorher füttern: ${fd.rest} g Rest + ${fd.flour} g Mehl + ${fd.water} g Wasser`), row(sr.flourName, g(sr.flour) + ' g'), row('Wasser, lauwarm', g(sr.water) + ' g')];
       if (sr.salt) sour.push(row('Salz', sr.salt.toFixed(1) + ' g'));
       const main = r.flours.map(f => row(f.name, g(f.g) + ' g'));
       main.push(row('Wasser', g(r.mainWater) + ' g'));
@@ -1278,7 +1310,7 @@
       if (r.nutG > 0) main.push(row('Walnüsse, geröstet, grob gehackt', g(r.nutG) + ' g'));
       let quell = '';
       if (r.seeds.length) quell = `<div class="label" style="margin-top:16px">Quellstück</div><div class="rows">${r.seeds.map(x => row(x.name, `${g(x.g)} g + ${g(x.water)} g Wasser`)).join('')}</div>`;
-      html += `<div class="card"><div class="label">Sauerteig</div><div class="rows">${sour.join('')}</div>
+      html += `<div class="card"><div class="label">${sr.direct ? 'Starter' : 'Sauerteig'}</div><div class="rows">${sour.join('')}</div>
         <div class="label" style="margin-top:16px">Hauptteig</div><div class="rows">${main.join('')}</div>${quell}</div>`;
       const corr = Math.round(t.corr * 100);
       html += `<div class="card"><div class="label">Grundlage</div>
@@ -1295,9 +1327,9 @@
           <div class="metric"><span class="num">ca. ${f.hand} Min</span><span>Handarbeit</span></div>
           <div class="metric"><span class="num">${f.handCount}</span><span>Handgriffe</span></div>
         </div>
-        <p class="small muted" style="margin-top:12px">Zeiten ab dem Ansetzen des Sauerteigs, ohne Termin. ${s ? `Starter ${esc(s.name)}: Reifezeit ${fmtShort(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C.` : 'Standardwerte, kein aktiver Starter.'} Danach ${f.ryeRest ? '12 bis 24 Std. ruhen lassen' : 'mindestens 1 Std. auskühlen'}.</p></div>`;
+        <p class="small muted" style="margin-top:12px">Zeiten ab dem Füttern des Starters, ohne Termin. ${s ? `Starter ${esc(s.name)}: Reifezeit ${fmtShort(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C.` : 'Standardwerte, kein aktiver Starter.'} Danach ${f.ryeRest ? '12 bis 24 Std. ruhen lassen' : 'mindestens 1 Std. auskühlen'}.</p></div>`;
       html += `<div class="card">${stepsHtml(f.rows, null)}</div>`;
-      html += `<p class="footnote">Punkt vor dem Schritt: Handgriff. In Klammern steht, wie weit die App eine Phase beim Planen strecken oder kürzen darf. Alle Dauern und die Handarbeit sind Schätzwerte, nicht an einer Quelle geprüft.</p>`;
+      html += `<p class="footnote">Punkt vor dem Schritt: Handgriff. Darunter steht, wie weit die App eine Phase beim Planen strecken oder kürzen darf. Gare- und Backzeiten kommen aus dem Quellrezept und sind grob auf deine Raumtemperatur und dein Gewicht umgerechnet. Die Reifezeit des Starters kommt von dir. Handarbeit ist geschätzt.</p>`;
       btns = ['<button class="btn ghost" data-act="breadView" data-arg="termin">Termin planen</button>', '<button class="btn" data-act="bakeNow">Jetzt starten</button>'];
     } else {
       const out = terminHtml(r);
@@ -1332,7 +1364,7 @@
     const p = state.plan;
     if (p.target && !planValid() && p.note !== 'none') computePlanFromTarget();
     let html = `<div class="card">${seg('planMode', p.mode, [['rueckwaerts', 'Fertig um'], ['vorwaerts', 'Starten um']])}
-      <label class="field"><span>${p.mode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Sauerteig ansetzen um'}</span><input type="datetime-local" data-inp="planTarget" value="${esc(p.target)}"></label>
+      <label class="field"><span>${p.mode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Starter füttern um'}</span><input type="datetime-local" data-inp="planTarget" value="${esc(p.target)}"></label>
       <div class="chips" style="margin-top:10px">${quickTargets().map(([v, l]) => `<button class="chip${p.target === v ? ' active' : ''}" data-act="planQuick" data-arg="${v}">${l}</button>`).join('')}</div>
       ${hasWindows() ? `<div style="margin-top:8px">${toggle('planAdapt', p.adapt, 'An meine Fenster anpassen', 'Hält deine Zeit fest und verschiebt Sauerteig-Reife, Stockgare und Stückgare, bis die Handgriffe in deine Fenster fallen.')}</div>` : ''}
       <button class="btn ghost small" style="margin-top:12px" data-act="optimal">Optimalen Termin finden</button>
@@ -1353,7 +1385,7 @@
     if (p.source === 'optimal' && p.level) html += `<div class="note" style="margin-top:12px">${LEVEL_TEXT[p.level]}</div>`;
     html += '</div>';
     // Gewählte Phasen
-    const ph = [['peak', 'Sauerteig reift'], ['bulk', 'Stockgare'], ['proof', r.type.proof.fridge ? 'Stückgare (Kühlschrank)' : 'Stückgare']];
+    const ph = [['peak', r.sour.direct ? 'Starter geht auf' : 'Sauerteig reift'], ['bulk', 'Stockgare'], ['proof', r.type.proof.fridge ? 'Stückgare (Kühlschrank)' : 'Stückgare']];
     const changed = ph.some(([k]) => Math.abs(d[k] - spec[k].def) > 0.04);
     html += `<div class="card"><div class="label">Gewählte Phasen</div><div class="rows">${ph.map(([k, l]) => {
       const diff = d[k] - spec[k].def;
@@ -1522,7 +1554,9 @@
     }
     if (step === 'existing') {
       return {
-        html: head(`${esc(a.name)} ist schon aktiv`) + `<div class="card"><label class="field" style="margin-top:0"><span>Zuletzt gefüttert</span><input type="datetime-local" data-inp="addLastFeed" value="${esc(a.lastFeed)}"></label></div>`,
+        html: head(`${esc(a.name)} ist schon aktiv`) + `<div class="card"><div class="label">Wo steht er gerade?</div><div style="margin-top:10px">${seg('addStorage', a.storage || 'raum', [['raum', 'Raumtemperatur'], ['kuehlschrank', 'Kühlschrank']])}</div>
+          <label class="field"><span>Zuletzt gefüttert</span><input type="datetime-local" data-inp="addLastFeed" value="${esc(a.lastFeed)}"></label>
+          <p class="small muted" style="margin-top:8px">${a.storage === 'kuehlschrank' ? 'Vor dem Backen nimmst du ihn raus und fütterst ihn. Wenn er am Höhepunkt ist, geht er in den Teig, der Rest zurück in den Kühlschrank.' : 'Weißt du es nicht genau, schätz die Zeit. Die App zeigt dann, wann er etwa am Höhepunkt ist.'}</p></div>`,
         bar: ['<button class="btn" data-act="addFinish">Fertig</button>']
       };
     }
@@ -1745,9 +1779,18 @@
       else fallbackCopy(text, done);
     },
     bakePlan: () => { if (planValid()) startBake(state.plan.startMs, state.plan.d); },
-    bakeNow: () => {
-      const r = computeRecipe(), spec = durationSpec(r.type, r.starter);
-      startBake(round5(new Date()).getTime(), defaultD(spec));
+    bakeNow: async () => {
+      const r = computeRecipe(), spec = durationSpec(r.type, r.starter), s = r.starter;
+      let start = round5(new Date()).getTime();
+      if (s && s.lastFeed && s.storageMode === 'raum') {
+        const last = new Date(s.lastFeed).getTime();
+        if (Date.now() - last < s.peakH * tempFactor(s) * H) {
+          const v = await dialog(`${esc(s.name)} wurde ${fmtDay(last)} gefüttert und geht gerade auf. Ab dieser Fütterung rechnen oder fütterst du jetzt neu?`, [{ label: 'Ab dieser Fütterung', value: 'last' }, { label: 'Ich füttere jetzt neu', value: 'now', cls: 'ghost' }, { label: 'Abbrechen', value: null, cls: 'ghost' }]);
+          if (!v) return;
+          if (v === 'last') start = last;
+        }
+      }
+      startBake(start, defaultD(spec));
     },
     bakeOpen: () => { ui.bakeIdx = null; ui.bakeOpen = true; render(); },
     bakeClose: () => { ui.bakeOpen = false; render(); },
@@ -1783,7 +1826,17 @@
       const old = s.peakH;
       s.peakH = Math.round(eff * 2) / 2;
       saveState(); render();
-      showToast(`Gemerkt: backbereit nach ca. ${fmtShort(s.peakH)} (auf 22 °C umgerechnet).`, () => { s.peakH = old; saveState(); });
+      showToast(`Gemerkt: Höhepunkt nach ca. ${fmtShort(s.peakH)} (auf 22 °C umgerechnet).`, () => { s.peakH = old; saveState(); });
+    },
+    feedOut: id => {
+      const s = getStarter(id); if (!s) return;
+      s.storageMode = 'raum'; ACT.feed(id);
+    },
+    toFridge: id => {
+      const s = getStarter(id); if (!s) return;
+      s.storageMode = 'kuehlschrank'; s.fridgeSince = new Date().toISOString();
+      saveState(); render();
+      showToast(`${esc(s.name)} ruht im Kühlschrank.`, () => { s.storageMode = 'raum'; saveState(); });
     },
     useStarter: id => { state.activeStarterId = id; saveState(); render(); },
     openStarter: id => { ui.starterView = 'status'; push('starter', { id }); },
@@ -1804,6 +1857,7 @@
     },
     addStarter: () => { ui.add = { name: '', type: 'weizen', typeLabel: '', lastFeed: toLocalInput(new Date()), parentId: null }; push('add'); },
     addType: t => { ui.add.type = t; render(); },
+    addStorage: v => { ui.add.storage = v; render(); },
     addNext: () => { if (!ui.add.name.trim()) ui.add.name = 'Starter ' + (state.starters.length + 1); push('add', { step: 'origin' }); },
     addOrigin: o => {
       const a = ui.add;
@@ -1818,6 +1872,7 @@
       if (ui.stack[ui.stack.length - 1].step === 'existing') {
         s = newStarter({ ...a, origin: 'existing' });
         s.starterActive = true;
+        s.storageMode = a.storage === 'kuehlschrank' ? 'kuehlschrank' : 'raum';
         const t = new Date(a.lastFeed).getTime();
         s.lastFeed = new Date(isFinite(t) ? t : Date.now()).toISOString();
         state.activeStarterId = s.id;
