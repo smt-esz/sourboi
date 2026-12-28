@@ -1,12 +1,12 @@
 {
-  "name": "SourBoi",
-  "short_name": "SourBoi",
-  "description": "Sauerteig ansetzen, füttern, Probleme lösen und Rezepte berechnen.",
+  "name": "DoughBoi",
+  "short_name": "DoughBoi",
+  "description": "Sauerteig pflegen und Teige Schritt für Schritt backen.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#EFE6D4",
-  "theme_color": "#EFE6D4",
+  "background_color": "#E9E4DB",
+  "theme_color": "#E9E4DB",
   "orientation": "portrait",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },

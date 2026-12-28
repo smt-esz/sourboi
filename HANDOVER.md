@@ -169,6 +169,15 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 - v9, Starter im Rezept (11.12.2026): Starterauswahl oben im Brot-Reiter und im Rezept (`starterPicker`), mit Kurzstatus. Das Rezept rechnet mit Hydration, Fütterung (Rest, Mehl, Wasser), Reifezeit, Raumtemperatur und Lagerort des gewählten Starters. `starterAdvice` empfiehlt pro Teig einen Startertyp (`rec`, `recWhy`): Weiß und hell Weizen, Vollkorn und Roggen Roggen. Quelle für hell und Vollkorn: Anstellgut im Original. Für Weiß und Roggen nennt Jo Semola keinen Typ, die Empfehlung ist gängiges Bäckerwissen und so gekennzeichnet. Bei Abweichung: Knopf "Mit X backen", wenn ein passender Starter da ist, sonst "umzüchten". In der Auswahl ist der passende Starter mit ✓ markiert.
 - Recherche: Jo Semola (josemola.de, Leonart mag den Stil), Plötzblog. brotdoc.com ist in der Umgebung nicht freigegeben (nur www.brotdoc.com, leitet aber auf brotdoc.com um).
 
+- v13 (28.12.2026): erste Stufe der Zusammenführung mit DoughBoi. App heißt jetzt DoughBoi, Look aus DoughBoi (Stein, Ziegelrot, Serifen, Navigation unten) mit den Bleistiftzeichnungen aus SourBoi. Reiter Jetzt, Teige, Gläser, Mehr. Neuer Kochmodus nach Futterassi: ein Handgriff pro Bildschirm, Mengen je Schritt (`stepItems`), Übersicht und Zutaten oben, dazwischen eigene Pausen-Ansicht. Uhrzeiten hängen am Abhaken (`anchorStep`), flexible Phasen und feste Pausen sind per − und + änderbar (`pauseAdj`). Einstieg mitten im Ablauf (`startOptions`, `pageStart`). iPhone-Timer über einen Kurzbefehl, Standardname `Timer` (`state.shortcut`), gleicher Aufruf wie in DoughBoi. Der Kochmodus trägt Füttern und Kühlschrank beim Starter ein. Backen ist in Einschieben und Deckel ab geteilt.
+
+### Entscheidungen von Leonart (28.12.2026)
+- Eine App für alle Teige: Brot, Pizza mit Poolish, Pizza mit Sauerteig, Blechpizza. Keine Kuchen. Name DoughBoi. Futterassi bleibt eigenständig.
+- Poolish nur für Pizza.
+- Pizzateig-Rechnung aus der alten DoughBoi-App unverändert übernehmen. Laut Leonart stammt sie aus der Ooni-App und funktioniert gut. In den Code von DoughBoi ist keine Quelle eingetragen.
+- Nächste Stufe: Pizzateige aus `smt-esz/doughboi` in den Kochmodus holen, danach mehrere Teige parallel, dann Termin und Ablauf kürzen. Ob Blechpizza auch mit Sauerteig gehen soll, ist offen.
+- Alte DoughBoi-App bleibt online, bis die Pizzateige hier laufen.
+
 ### Rückmeldung 11.12.2026: Rezepte stimmen nicht
 Leonart hat ein Brot nach den Vorgaben der App angesetzt und musste deutlich Weizenmehl nachgeben, der Teig war also zu nass. Vermutlich ist die Hydration für Weizen 550 zu hoch (Luftiges Weißbrot rechnet mit 77 %). Wunsch: keine Formel-Rezepte mehr, sondern recherchierte, erprobte Rezepte, die zuverlässig gelingen, und eine klare Anleitung, wie man ein Rezept anpasst. Nachtrag: Es war das luftige Weißbrot (77 %), mit Weizenstarter, etwa 50 g Mehl nachgegeben, also ca. 70 %. Ergebnis sehr gut (groß, aufgegangen, lecker).
 
@@ -178,7 +187,7 @@ Leonart hat ein Brot nach den Vorgaben der App angesetzt und musste deutlich Wei
 - Die Quellen backen oft wärmer (Sauerteig 28 °C, Teig 27 °C). Bei kühler Küche dauert alles länger, die App rechnet nur grob mit der Raumtemperatur.
 - Wenn die Fenster 6 bis 7 und 16 bis 21 Uhr sind, finden die Suchfunktionen oft nur Kompromisse (Falten, Formen und Backende müssen alle in ein Fenster fallen). Beispiel: Luftiges Weißbrot mit Kühlschrankgare liefert Einschieben um 7:45, also außerhalb.
 - Der Roggenstarter (6 Std.) passt kaum in die Fenster, weil Mischen am Mittag nicht möglich ist. Das ist ein Hinweis, den die App erklären sollte.
-- Der Faltentimer nutzt einen iOS-Kurzbefehl `SourBoi Timer`, den Leonart selbst anlegen muss (nimmt Minuten als Text entgegen). Ob er das angelegt hat, ist offen.
+- Der iPhone-Timer braucht einen Kurzbefehl (Standardname `Timer`, Minuten als Text), den Leonart selbst anlegen muss. Ob es ihn schon gibt, ist offen. Am iPhone nicht getestet.
 - Veraltete Felder `feedRatio` und `starterAmount` stehen noch im Starter-Objekt (nur wegen alter Daten). Beim Umbau mit Migration aufräumen.
 - Die Pizza-Brücke ist nicht auf die neuen Rest-Fütterungsdaten abgestimmt.
 - Nach dem Hochladen einer neuen Version kam bei Leonart zeitweise noch die alte (Service-Worker-Cache, jetzt Netzwerk zuerst). Wenn das wieder passiert: App komplett schließen und neu öffnen, im Zweifel vom Home-Bildschirm löschen und neu hinzufügen (Daten im `localStorage` können dabei verloren gehen, vorher notieren).

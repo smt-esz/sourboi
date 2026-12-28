@@ -1,4 +1,4 @@
-# SourBoi: Regeln für die Arbeit in diesem Repo
+# DoughBoi (früher SourBoi): Regeln für die Arbeit in diesem Repo
 
 Hintergrund, Code-Landkarte und offene Punkte stehen in `HANDOVER.md`. Vor größeren Änderungen lesen.
 
