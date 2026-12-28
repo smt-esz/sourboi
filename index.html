@@ -278,6 +278,7 @@
   .field { display: block; margin-top: 12px; }
   .field > span { display: block; font: 1.15rem/1.15 var(--hand); color: var(--ink); margin-bottom: 5px; }
   .field input, .field select { width: 100%; min-height: 50px; padding: 0 12px; border: 1.5px solid var(--muted); border-radius: var(--r1); background: transparent; font: 1.2rem var(--figures); -webkit-appearance: none; appearance: none; }
+  .field textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--muted); border-radius: var(--r1); background: transparent; color: var(--ink); font: 1.1rem/1.4 var(--body); resize: vertical; }
   .field input[type=text] { font-family: var(--body); font-size: 1.1rem; }
   .field input::placeholder { color: var(--muted); opacity: 1; font-family: var(--body); }
   .field input:focus, .field select:focus { outline: none; border-color: var(--ink); border-width: 2px; }
@@ -1856,7 +1857,8 @@
         : ready ? `<h2>${esc(cur.pause)}</h2><p class="now-line">Die Zeit läuft noch nicht. Du startest sie selbst.</p>`
         : `<div class="now-flag">${soon ? 'Geplant ' + fmtDay(cur.t - (cur.prep || 0) * 60000) : over ? 'Zeit ist um' : 'Jetzt dran'}</div><h2>${esc(over ? cur.pause : p ? ev.label : cur.label)}</h2>${over ? `<p class="now-line">Dann: ${esc(ev.label)}</p>` : ''}`}
       <button class="btn" style="margin-top:14px" data-act="bakeOpen" data-arg="${bk.id}">${wait || soon ? 'Ansehen' : ready ? 'Zur Pause' : 'Weitermachen'}</button>
-      <p class="small muted" style="margin-top:10px">${data.doneWord} ${fmtDay(data.last)}${wait || soon ? '' : ', wenn es jetzt weitergeht'}</p></div>`;
+      <p class="small muted" style="margin-top:10px">${data.doneWord} ${fmtDay(data.last)}${wait || soon ? '' : ', wenn es jetzt weitergeht'}</p>
+      <button class="linkbtn small" style="min-height:44px" data-act="bakeEnd" data-arg="${bk.id}">Beenden oder abbrechen</button></div>`;
   }
 
   // ---------- Reiter: Brot (Konfigurator) ----------
@@ -1898,7 +1900,7 @@
       <button class="btn ghost" style="margin-top:16px" data-act="push" data-arg="config">Brot selbst zusammenstellen</button>`;
     const log = (state.bakeLog || []).slice(-5).reverse();
     if (log.length) {
-      html += `<h3 class="section-head">Zuletzt gebacken</h3><div class="rows">${log.map(x => `<div class="row"><span>${esc(x.name)}<br><span class="small muted">${fmtDay(x.t)}${resultText(x)}</span></span><span class="num">${x.hyd ? x.hyd + ' %' : ''}</span></div>`).join('')}</div>`;
+      html += `<h3 class="section-head">Zuletzt gebacken</h3><div>${log.map(x => `<button class="listbtn logbtn" data-act="logOpen" data-arg="${x.t}"><span>${esc(x.name)}<small>${fmtDay(x.t)}${x.hyd ? ` · ${x.hyd} % Wasser` : ''}</small><small>${resultText(x) || 'Noch keine Rückmeldung, antippen zum Nachtragen'}</small></span></button>`).join('')}</div>`;
     }
     return { html };
   }
@@ -1983,12 +1985,20 @@
   }
   function resultText(x) {
     const p = [];
+    if (x.good && x.good.length) p.push('Gut: ' + x.good.join(', '));
+    if (x.bad && x.bad.length) p.push('Schwierig: ' + x.bad.join(', '));
     if (x.flour) p.push(`${x.flour} g Mehl nachgegeben`);
     if (x.water) p.push(`${x.water} g Wasser extra`);
     if (x.rest === 0) p.push('ohne Restwasser');
     if (x.rest === 0.5) p.push('halbes Restwasser');
     if (x.rating) p.push(x.rating);
-    return p.length ? ' · ' + p.join(', ') : '';
+    if (x.note) p.push(esc(x.note));
+    return p.join(' · ');
+  }
+  // Rückmeldung vom letzten Mal, steht beim selben Teig im Rezept
+  function lastTime(hit) {
+    const x = state.bakeLog.filter(hit).reverse().find(resultText);
+    return x ? `<div class="note ok" style="margin-top:14px"><b>Letztes Mal (${fmtDay(x.t).replace(/ [^ ]*$/, '')})</b><br>${resultText(x)}</div>` : '';
   }
 
   // ---------- Seite: Brot (Rezept, Ablauf, Termin) ----------
@@ -2031,6 +2041,7 @@
           <div class="metric"><span class="num">${g(r.F)} g</span><span>Mehl gesamt</span></div>
           <div class="metric"><span class="num">${g(r.totalWater)} g</span><span>Wasser gesamt</span></div>
           <div class="metric"><span class="num">${hydPct(r)} %</span><span>Wasser zu Mehl</span></div></div>
+        ${lastTime(x => x.base === baseOf(state.bread))}
         <button class="linkbtn" data-act="adjust">Teig, Zusätze oder Backverlust anpassen</button></div>`;
       html += `<details class="more"${fit.ok ? '' : ' open'}><summary>Starter: ${s ? esc(s.name) : 'keiner angelegt'}${s && !fit.ok ? ', passt weniger' : ''}</summary>${starterPicker(state.bread, 'recipe')}
         ${now ? `<div class="note" style="margin-top:10px">${now}</div>` : ''}
@@ -2094,22 +2105,41 @@
   }
 
   // ---------- Seite: Rückmeldung nach dem Backen ----------
-  function resultHyd() {
-    const x = ui.res, r = computeRecipe(x.bread);
-    const used = r.totalWater - r.restWater * (1 - x.rest) + x.water;
-    return { r, hyd: used / (r.F + x.flour) };
+  const GOOD = ['Teigruhe', 'Formen', 'Aufgegangen', 'Kruste', 'Geschmack'], BAD = { bread: ['Zu klebrig', 'Zu dicht', 'Zu flach', 'Zu sauer'], pizza: ['Zu klebrig', 'Zu fest', 'Reißt beim Ziehen', 'Boden zu weich'] };
+  // calc hält die gerechneten Mengen beim Fertigstellen fest: F Mehl, W Wasser, rest Restwasser,
+  // ref der Wasseranteil ohne Korrektur. So lässt sich ein Eintrag auch später noch ändern.
+  function bakeCalc(bk) {
+    if (bk.pizza) {
+      const c = bk.pizza, it = pizzaFlow(c, bk.d).steps.flatMap(x => x.items).filter(x => x.g != null && !x.jar);
+      const F = it.filter(x => x.name === 'Weizenmehl 550' || x.name === 'Pizzamehl 00').reduce((a, x) => a + x.g, 0), W = it.filter(x => x.name === 'Wasser').reduce((a, x) => a + x.g, 0);
+      return { F, W, rest: 0, ref: W / F - c.adj / 100 };
+    }
+    const r = computeRecipe(bk.bread);
+    return { F: r.F, W: r.totalWater, rest: r.restWater > 1 ? r.restWater : 0, ref: r.base.hyd };
   }
+  // Wasser fürs nächste Mal in Punkten, aus dem, was wirklich im Teig war
+  function resultCorr(x) {
+    const c = x.calc; if (!c) return null;
+    const hyd = (c.W - c.rest * (1 - x.rest) + x.water) / (c.F + x.flour);
+    return { hyd, was: c.W / c.F, pts: clamp(Math.round((hyd - c.ref) * 100), x.pizza ? -15 : -10, x.pizza ? 15 : 10) };
+  }
+  const resChanged = x => !!(x.flour || x.water || (x.calc && x.calc.rest && x.rest !== 1));
   function pageResult() {
     const x = ui.res; if (!x) return { html: head('Wie lief es?') };
-    const { r, hyd } = resultHyd();
+    const chips = (act, list, on) => `<div class="chips" style="margin-top:8px">${list.map(l => `<button class="chip${on.includes(l) ? ' active' : ''}" aria-pressed="${on.includes(l)}" data-act="${act}" data-arg="${l}">${l}</button>`).join('')}</div>`;
+    const c = resultCorr(x), pct = v => Math.round(v * 100) + ' %';
     let html = head('Wie lief es?', esc(x.name));
-    html += `<div class="card"><p class="small muted">Was du am Teig geändert hast. Die App rechnet daraus die Wassermenge für das nächste Mal.</p>
-      ${stepper('res.flour', 'Mehl nachgegeben', 'zusätzlich zum Rezept')}
-      ${stepper('res.water', 'Wasser extra', r.restWater > 1 ? 'über das Restwasser hinaus' : 'zusätzlich zum Rezept')}
-      ${r.restWater > 1 ? `<div class="label" style="margin-top:14px">Restwasser (${Math.round(r.restWater)} g)</div><div class="chips" style="margin-top:8px">${[[1, 'Alles'], [0.5, 'Die Hälfte'], [0, 'Nichts']].map(([v, l]) => `<button class="chip${x.rest === v ? ' active' : ''}" data-act="resRest" data-arg="${v}">${l}</button>`).join('')}</div>` : ''}
-      <div class="label" style="margin-top:14px">Ergebnis</div><div class="chips" style="margin-top:8px">${['Sehr gut', 'Zu dicht', 'Zu flach', 'Zu sauer'].map(l => `<button class="chip${x.rating === l ? ' active' : ''}" data-act="resRate" data-arg="${l}">${l}</button>`).join('')}</div></div>
-      <div class="note">Gerechnet waren ${hydPct(r)} % Wasser zu Mehl. Mit deinen Angaben waren es ${Math.round(hyd * 100)} %. Speichern übernimmt das für ${esc(r.base.name)}.</div>`;
-    return { html, bar: ['<button class="btn ghost" data-act="resSkip">Ohne Angaben</button>', '<button class="btn" data-act="resSave">Speichern</button>'] };
+    html += `<h3 class="section-head" style="margin-top:4px">Was lief gut?</h3>${chips('resGood', GOOD, x.good)}
+      <h3 class="section-head">Was nicht?</h3>${chips('resBad', BAD[x.pizza ? 'pizza' : 'bread'], x.bad)}
+      <h3 class="section-head">Was hast du geändert?</h3>
+      ${stepper('res.flour', 'Mehl dazu')}
+      <div class="chips" style="margin:8px 0"><button class="chip" data-act="resHand">+ 1 Handvoll Mehl (ca. 30 g)</button></div>
+      ${stepper('res.water', 'Wasser dazu', x.calc && x.calc.rest ? 'über das Restwasser hinaus' : '')}
+      ${x.calc && x.calc.rest ? `<p style="margin-top:12px">Restwasser (${Math.round(x.calc.rest)} g) genommen?</p><div class="chips" style="margin-top:8px">${[[1, 'Alles'], [0.5, 'Die Hälfte'], [0, 'Nichts']].map(([v, l]) => `<button class="chip${x.rest === v ? ' active' : ''}" data-act="resRest" data-arg="${v}">${l}</button>`).join('')}</div>` : ''}
+      ${c && resChanged(x) ? `${toggle('resLearn', x.learn, 'Wasser fürs nächste Mal anpassen', `Gerechnet waren ${pct(c.was)} Wasser zu Mehl, mit deinen Änderungen ${pct(c.hyd)}.`)}` : ''}
+      <label class="field"><span>Notiz</span><textarea data-inp="resNote" rows="3" maxlength="400" placeholder="z. B. länger im Ofen gelassen">${esc(x.note)}</textarea></label>
+      <p class="footnote">Du kannst das auch später ausfüllen, zum Beispiel nach dem Anschneiden: unter Teige, "Zuletzt gebacken". Eine Handvoll Mehl ist geschätzt.</p>`;
+    return { html, bar: [`<button class="btn ghost" data-act="resSkip">${x.edit ? 'Abbrechen' : 'Später'}</button>`, '<button class="btn" data-act="resSave">Speichern</button>'] };
   }
 
   // ---------- Backmodus ----------
@@ -2186,7 +2216,7 @@
       body = `<ol class="ck-list">${steps.map((x, i) => `<li><button data-act="bakeJump" data-arg="${i}" class="${i === bk.i ? 'cur' : ''}${bk.done.includes(i) ? ' done' : ''}"><span class="num">${i + 1}</span><span>${esc(x.label)}${steps[i + 1] || data.end ? `<small>dann ${fmtShortMin(Math.round(((steps[i + 1] || data.end).at - x.at) * 12) * 5)} Pause${x.subs.length ? ', dabei ' + subsText(x) : ''}</small>` : ''}</span><span class="num t">${bk.done.includes(i) && i !== bk.i ? 'erledigt' : i === bk.i && p ? (ready ? 'Zeit steht' : 'Pause') : ''}</span></button></li>`).join('')}</ol>
         <p class="ck-small">${data.doneWord} <b data-last="${data.last}">${fmtDay(data.last)}</b>, wenn du alles direkt hintereinander machst. Tipp auf einen Schritt, um dort weiterzumachen.</p>
         <button class="btn ghost" style="margin-top:16px" data-act="copyPlan">Zeitplan kopieren</button>
-        <button class="btn ghost" style="margin-top:10px" data-act="bakeEnd">Backen beenden</button>`;
+        <button class="btn ghost" style="margin-top:10px" data-act="bakeEnd">Teig beenden oder abbrechen</button>`;
       prim = 'Zurück zum Schritt';
     } else if (view === 'zutaten') {
       const groups = steps.map(x => ({ label: x.label, items: itemsOf(x).filter(y => y.g != null) })).filter(x => x.items.length);
@@ -2261,17 +2291,26 @@
   function finishBake() {
     const bk = state.bake;
     // Gleich eintragen, damit nichts verloren geht. Die Rückmeldung ergänzt den Eintrag nur.
-    const t = Date.now();
-    state.bakeLog.push(bk.pizza ? { t, name: bk.name } : { t, name: bk.name, base: baseOf(bk.bread), weight: bk.bread.weight });
-    state.bakeLog = state.bakeLog.slice(-30);
-    if (bk.pizza) {
-      state.bake = null; saveState(); ui.bakeOpen = false; ui.stack = []; ui.tab = 'heute'; render();
-      showToast('Guten Appetit. Steht jetzt unter Teige, Zuletzt gebacken.');
-      return;
-    }
-    ui.res = { t, name: bk.name, bread: bk.bread, flour: 0, water: 0, rest: 1, rating: '' };
+    const t = Date.now(), entry = { t, name: bk.name, calc: bakeCalc(bk) };
+    Object.assign(entry, bk.pizza ? { pizza: bk.pizza.kind + '_' + bk.pizza.flour } : { base: baseOf(bk.bread), weight: bk.bread.weight });
+    state.bakeLog = state.bakeLog.concat(entry).slice(-30);
     state.bake = null; saveState(); ui.bakeOpen = false;
-    ui.tab = 'brot'; ui.stack = []; push('result');
+    ui.tab = 'brot'; ui.stack = []; openResult(entry, false);
+  }
+  function openResult(e, edit) {
+    ui.res = { flour: 0, water: 0, rest: 1, note: '', learn: true, ...e, good: (e.good || []).slice(), bad: (e.bad || (e.rating && e.rating !== 'Sehr gut' ? [e.rating] : [])).slice(), edit };
+    if (ui.res.rest == null) ui.res.rest = 1;
+    push('result');
+  }
+  // Fertig, abbrechen oder doch weiter. Gilt für jeden laufenden Teig, auch von "Jetzt" aus.
+  async function endBake(id) {
+    const bk = allBakes().find(x => x.id === id) || state.bake; if (!bk) return;
+    const v = await dialog(`${esc(bk.name)} beenden?`, [{ label: 'Ist fertig, kurz festhalten', value: 'fertig' }, { label: 'Teig abbrechen und verwerfen', value: 'weg', cls: 'danger' }, { label: 'Weitermachen', value: '', cls: 'ghost' }]);
+    if (!v || !allBakes().includes(bk)) return;
+    if (state.bake !== bk) { state.parked = state.parked.filter(x => x !== bk); if (state.bake) state.parked.push(state.bake); state.bake = bk; }
+    if (v === 'fertig') { finishBake(); return; }
+    state.bake = null; saveState(); ui.bakeOpen = false; ui.stack = []; ui.tab = 'heute'; render();
+    showToast('Teig abgebrochen.', () => { state.parked.push(bk); saveState(); });
   }
 
   // ---------- Seite: iPhone-Timer ----------
@@ -2426,6 +2465,7 @@
     let html = head(P.title, k === 'blech' ? `${c.n} × ${c.wd} × ${c.ln} cm` : `${c.balls} × ${c.w} g`);
     html += `<div class="card">${k === 'blech' ? stepper('pz.n', 'Bleche') + `<div class="chips" style="margin-top:12px">${[['thin', 'Dünn'], ['classic', 'Klassisch'], ['thick', 'Dicker']].map(([v, l]) => chip('pzBase', v, c.base === v, l)).join('')}</div>` : stepper('pz.balls', 'Teiglinge') + stepper('pz.w', 'Gewicht je Teigling')}</div>`;
     html += g.steps.filter(x => x.items.some(y => y.g != null)).map(x => `<h3 class="section-head">${esc(x.group || x.label)}</h3><div class="rows">${x.items.filter(y => y.g != null).map(y => `<div class="row"><span>${esc(y.name)}</span><span class="num">${fmtG(y.g)}</span></div>`).join('')}</div>`).join('');
+    html += lastTime(x => x.pizza === k + '_' + c.flour);
     if (g.hefe && g.hefe < 1) html += '<p class="footnote">Unter 1 g Hefe wiegt eine normale Küchenwaage ungenau. Nimm eine Feinwaage oder mach mehr Teig.</p>';
     if (k === 'sauer') {
       const act = activeStarters();
@@ -2567,16 +2607,19 @@
   }
   function push(page, extra) { ui.stack.push({ page, ...(extra || {}) }); render(); }
 
-  function logBake(withData) {
+  function logBake(save) {
     const x = ui.res; if (!x) return;
-    const entry = state.bakeLog.find(y => y.t === x.t);
-    if (withData && entry) {
-      const { r, hyd } = resultHyd();
-      Object.assign(entry, { flour: x.flour, water: x.water, rest: r.restWater > 1 ? x.rest : null, rating: x.rating, hyd: Math.round(hyd * 100) });
-      if (x.flour || x.water || x.rest !== 1) state.corr[entry.base] = clamp(Math.round((hyd - r.base.hyd) * 100), -10, 10);
+    const e = state.bakeLog.find(y => y.t === x.t), c = resultCorr(x);
+    if (save && e) {
+      Object.assign(e, { good: x.good, bad: x.bad, flour: x.flour, water: x.water, rest: x.calc && x.calc.rest ? x.rest : null, note: x.note.trim(), learn: x.learn });
+      delete e.rating;
+      if (c) e.hyd = Math.round(c.hyd * 100);
+      // Auch beim späteren Ändern: war schon gelernt, wird neu gerechnet
+      if (c && x.learn && (resChanged(x) || e.learned)) { if (x.pizza) state.pizza.adj[x.pizza] = c.pts; else state.corr[x.base] = c.pts; e.learned = true; }
     }
     saveState(); ui.res = null; ui.stack = []; ui.tab = 'brot'; render();
-    showToast(withData ? 'Gespeichert. Das nächste Rezept rechnet damit.' : 'Backen abgeschlossen.');
+    if (save) showToast(e && e.learned ? 'Gespeichert. Das nächste Rezept rechnet damit.' : 'Gespeichert.');
+    else if (!x.edit) showToast('Steht unter "Zuletzt gebacken". Dort kannst du es nachtragen.');
   }
   // Das Glas zieht mit: Füttern und Kaltstellen im Kochmodus gelten auch für den Starter
   function starterFollows(st, s, bk) {
@@ -2619,7 +2662,11 @@
     cfgSeeds: () => { state.bread.seeds = !state.bread.seeds; if (state.bread.seeds && !state.bread.seedKinds.length) state.bread.seedKinds = ['leinsamen', 'sonnenblumenkerne']; onBreadChange(); },
     corrReset: () => { const k = baseOf(state.bread); const old = state.corr[k]; delete state.corr[k]; saveState(); render(); showToast('Korrektur zurückgesetzt.', () => { state.corr[k] = old; saveState(); }); },
     resRest: v => { ui.res.rest = Number(v); render(); },
-    resRate: v => { ui.res.rating = ui.res.rating === v ? '' : v; render(); },
+    resGood: v => { const l = ui.res.good; ui.res.good = l.includes(v) ? l.filter(x => x !== v) : l.concat(v); render(); },
+    resBad: v => { const l = ui.res.bad; ui.res.bad = l.includes(v) ? l.filter(x => x !== v) : l.concat(v); render(); },
+    resHand: () => { ui.res.flour = Math.min(300, ui.res.flour + 30); render(); },
+    resLearn: () => { ui.res.learn = !ui.res.learn; render(); },
+    logOpen: t => { const e = state.bakeLog.find(x => String(x.t) === t); if (e) openResult(e, true); },
     resSkip: () => { logBake(false); },
     resSave: () => { logBake(true); },
     seeds: () => { state.bread.seeds = !state.bread.seeds; onBreadChange(); },
@@ -2779,10 +2826,7 @@
     },
     shortcutSet: n => { state.shortcut = n; saveState(); render(); },
     shortcutOther: async () => { const n = await askText('Name deines Kurzbefehls', state.shortcut || 'Timer'); if (n) { state.shortcut = n; saveState(); render(); } },
-    bakeEnd: async () => {
-      if (!(await askYes('Backen beenden? Danach kannst du eintragen, wie es lief.', 'Beenden'))) return;
-      finishBake();
-    },
+    bakeEnd: id => endBake(typeof id === 'string' ? id : ''),
     feed: (id, out) => {
       out = out === true; // der Klick-Verteiler reicht das Element als zweites Argument durch
       const s = getStarter(id); if (!s) return;
@@ -2898,6 +2942,7 @@
     const el = e.target, k = el.dataset && el.dataset.inp;
     if (k === 'rye' || k === 'whole') { const v = document.querySelector(`[data-val="${k}"]`); if (v) v.textContent = el.value + ' %'; }
     if (k === 'addName') ui.add.name = el.value;
+    if (k === 'resNote' && ui.res) ui.res.note = el.value;
     if (k === 'addTypeLabel') ui.add.typeLabel = el.value;
     if (k === 'addLastFeed') ui.add.lastFeed = el.value;
   });

@@ -369,6 +369,12 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     if (Math.abs(n.sum - SOLL[kind]) > 5) fail(`Pizza ${kind}: Mengen im Kochmodus ${n.sum.toFixed(0)} g`);
     if (n.main > 4) fail(`Pizza ${kind}: ${n.main} Hauptschritte`);
     await page.click('#bake [data-act="bakeNext"]');
+    // Rückmeldung: eine Handvoll Mehl senkt das Wasser fürs nächste Mal um wenige Punkte
+    await overflow('Rückmeldung Pizza ' + kind);
+    await page.click('#push [data-act="resHand"]'); await page.click('#push [data-act="resSave"]');
+    const adj = await page.evaluate(k => { const s = JSON.parse(localStorage.sourboi_v3), a = s.pizza.adj[k + '_' + s.pizza.flour]; s.pizza.adj = {}; localStorage.sourboi_v3 = JSON.stringify(s); return a; }, kind);
+    if (!(adj < 0 && adj >= -6)) fail(`Pizza ${kind}: Wasser-Anpassung ${adj} nach einer Handvoll Mehl`);
+    await tab('heute');
     if (!(await page.textContent('#main')).includes('Kein Teig unterwegs')) fail(`Pizza ${kind} läuft nach dem Ende noch`);
     checked++;
   }
@@ -415,7 +421,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   await page.click('#main [data-act="bakeOpen"]');
   await page.click('#bake [data-act="bakeView"][data-arg="uebersicht"]');
   await page.click('#bake [data-act="bakeEnd"] >> nth=0');
-  await page.click('#dlg [data-i="1"]');
+  await page.click('#dlg [data-i="2"]');
   if (!(await page.isVisible('#bake'))) fail('Abbrechen im Dialog hat trotzdem beendet');
   await page.click('#bake [data-act="bakeEnd"] >> nth=0');
   await page.click('#dlg [data-i="0"]');
@@ -434,6 +440,24 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   }
   await tab('heute');
   if (!(await page.textContent('#main')).includes('Kein Teig unterwegs')) fail('Brot läuft nach Beenden noch');
+  // Nachtragen: Eintrag wieder öffnen, Lob und Notiz dazu, Korrektur bleibt gleich und wächst nicht weiter
+  const LS = f => page.evaluate(f), c0 = await LS(() => JSON.parse(localStorage.sourboi_v3).corr.weiss);
+  await tab('brot'); await page.click('#main [data-act="logOpen"] >> nth=0');
+  await page.click('#push [data-act="resGood"][data-arg="Kruste"]'); await page.fill('[data-inp="resNote"]', 'länger <b>gebacken'); await page.click('#push [data-act="resBad"] >> nth=0');
+  await overflow('Rückmeldung nachtragen'); await page.click('#push [data-act="resSave"]');
+  if (!/Gut: Kruste.*länger <b>gebacken/s.test(await page.textContent('#main'))) fail('Nachgetragene Rückmeldung fehlt');
+  if (await LS(() => JSON.parse(localStorage.sourboi_v3).corr.weiss) !== c0) fail('Nachtragen verschiebt die Wasser-Korrektur');
+  await page.click('#main [data-act="openPreset"][data-arg="weiss"]');
+  if (!(await page.textContent('#push')).includes('Letztes Mal')) fail('Rezept zeigt die letzte Rückmeldung nicht');
+  await page.click('#push [data-act="back"]');
+  // Abbrechen von "Jetzt" aus: weg, nicht im Verlauf, und Rückgängig holt ihn zurück
+  await setBread('weiss'); await toWhen('new'); await page.click('#push [data-act="whenGo"]'); await page.click('#bake [data-act="bakeClose"]');
+  const l0 = await LS(() => JSON.parse(localStorage.sourboi_v3).bakeLog.length);
+  await page.click('#main [data-act="bakeEnd"]'); await page.click('#dlg [data-i="1"]'); await page.waitForTimeout(150);
+  if (!(await page.textContent('#main')).includes('Kein Teig unterwegs')) fail('Abgebrochener Teig läuft noch');
+  if (await LS(() => JSON.parse(localStorage.sourboi_v3).bakeLog.length) !== l0) fail('Abgebrochener Teig steht im Verlauf');
+  await page.click('#toast-undo');
+  if (!(await page.$('#main [data-act="bakeOpen"]'))) fail('Rückgängig holt den Teig nicht zurück');
 
   // Kopfzeile mit Zurück bleibt beim Scrollen stehen
   await setBread('weiss'); await page.reload(); await tab('brot'); await page.click('#main [data-act="openPreset"]');

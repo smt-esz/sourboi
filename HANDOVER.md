@@ -188,6 +188,8 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v18 außerdem: Pizza-Essenszeiten `state.pizzaWin` (Standard 17 bis 19 Uhr, unter "Deine Zeiten"). `pizzaSlot` legt "Am frühesten" in dieses Fenster. Eine genaue Uhrzeit darf davon abweichen.
 
+- v18 außerdem: `endBake` (von "Jetzt" und aus der Übersicht) fragt fertig, abbrechen oder weitermachen. Abbrechen verwirft ohne Verlaufseintrag, mit Rückgängig. Die Rückmeldung (`pageResult`) gilt für Brot und Pizza, lässt sich unter "Zuletzt gebacken" nachtragen und passt auf Wunsch das Wasser an (`resultCorr`, `corr` bzw. `pizza.adj`). Handvoll Mehl = 30 g ist geschätzt.
+
 ### Entscheidungen von Leonart (28.12.2026)
 - Der Rahmen steht fest: Kopfzeile, Reiter und Knöpfe bleiben an ihrer Stelle, gescrollt wird nur der Inhalt. Im Kochmodus liegt der iPhone-Timer immer direkt über den Knöpfen (`slot`). Der Test misst die Positionen.
 - Kein Pizza-Frühstück: automatische Vorschläge nur zur Pizzazeit.
