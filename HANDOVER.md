@@ -173,14 +173,22 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v14 (28.12.2026): Planung beim Brot neu. Die Terminseite (Rückwärts, Optimal, Fertig-Wunsch) ist weg. Stattdessen: Einstieg wählen (`pageStart`), dann "Wann passt es dir?" (`pageWhen`) mit Jetzt, Später, Feste Zeit. `planVariants` variiert nur die Phasen mit Spielraum, `planOptions` zeigt je Tageszeit den besten Ablauf (höchstens drei), `planBlocks` fasst Handgriffe zu Terminen zusammen, `betterStart` schlägt einen späteren Beginn vor. Nachts (23 bis 5 Uhr) zählt fünffach. Zeiten getrennt für Arbeitstage (`workWindows`) und freie Tage (`freeWindows`), `workDays` legt die Wochentage fest, `dayTypes` schaltet einzelne Tage um. Dazu handschriftliche Lernnotizen zu jedem Handgriff und jeder Pause (`learnNotes`), allgemeines Bäckerwissen ohne Einzelquelle.
 
+- v15 (28.12.2026): Kochmodus zusammengelegt und Pizza eingebaut.
+  - Hauptschritte statt Einzelhandgriffe: Brot hat höchstens 5, Pizza 3 bis 4. Falten, Ofen einschalten, Deckel ab und "aus dem Kühlschrank" sind `subs` der Pause davor (`groupRows`, `bk.subs`, `ACT.subTick`). Die Planung (`planVariants`) rechnet weiter mit allen Handgriffen (`o.flat`, `x.fi`).
+  - Der Ofen heizt bei allen Broten in den letzten 45 Min der Gare, vorher kam das bei Kühlschrank-Broten obendrauf. Quellstück wird mit dem Füttern oder dem Sauerteig angesetzt.
+  - Pizza: `pizzaFlow` (Mengen, Schritte, Notizen), `pizzaAt` (Zeiten), `pizzaWhen` (Planung vom Essen rückwärts), `keepEat` (Kühlschrankzeit gleicht Verschiebungen aus). Mengen und Dauern aus `smt-esz/doughboi` übernommen. Neu dazu: Starter füttern als erster Schritt bei Sauerteig-Pizza.
+  - Mehrere Teige: `state.bake` ist der geöffnete, `state.parked` die anderen. Laufende Teige aus v12 bis v14 werden nach der Uhr einsortiert (`bk.v`).
+  - Nachts zählt jetzt 23 bis 6 Uhr.
+
 ### Entscheidungen von Leonart (28.12.2026)
+- Zu viele kleine Einzelschritte im Kochmodus stören. Was in eine Ruhezeit passt, gehört in die Pause und bekommt keinen eigenen Schritt.
 - Pizza wird vom Essen rückwärts geplant, Brot vom Moment, in dem man loslegt.
 - Blechpizza bleibt beim Hefeteig. Sauerteig wäre eine spätere Option. Fund aus einer Suche, Seite selbst nicht gelesen (Host gesperrt): brotdoc.com, "Sauerteig-Pizza: Rezept für Pizzateig ohne Hefe", 02.08.2020, für den Stein. Ein geprüftes Blechrezept nur mit Sauerteig wurde nicht gefunden.
 - Notizen zum Mitlernen (woran erkenne ich es, was passiert gerade, warum) gefallen ihm und gehören auch in die Pizzateige.
 - Eine App für alle Teige: Brot, Pizza mit Poolish, Pizza mit Sauerteig, Blechpizza. Keine Kuchen. Name DoughBoi. Futterassi bleibt eigenständig.
 - Poolish nur für Pizza.
 - Pizzateig-Rechnung aus der alten DoughBoi-App unverändert übernehmen. Laut Leonart stammt sie aus der Ooni-App und funktioniert gut. In den Code von DoughBoi ist keine Quelle eingetragen.
-- Nächste Stufe: Pizzateige aus `smt-esz/doughboi` in den Kochmodus holen, danach mehrere Teige parallel, dann den Ablauf kürzen.
+- Offen: Test am iPhone, Übernahme auf `main`, danach die alte DoughBoi-App ablösen.
 - Alte DoughBoi-App bleibt online, bis die Pizzateige hier laufen.
 
 ### Rückmeldung 11.12.2026: Rezepte stimmen nicht

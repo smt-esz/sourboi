@@ -1,14 +1,19 @@
-// Smoke-Test für DoughBoi (ab v14, Reiter: Jetzt, Teige, Gläser, Mehr). Start aus dem Repo-Ordner:
-//   python3 -m http.server 8765 &   dann   node tests/smoke.js
+// Smoke-Test für DoughBoi (ab v15, Reiter: Jetzt, Teige, Gläser, Mehr). Start aus dem Repo-Ordner:
+//   python3 -m http.server 8765 &   dann   node tests/smoke.js   (oder ein Teil: node tests/smoke.js c)
 // Prüft bei 360 px Breite: keine JS-Fehler, kein Überlauf nach rechts,
 // Summenprobe (Zutaten ergeben das Teiggewicht) für alle Schnellwahl-Brote und alle
 // Grundteig-Zusatz-Kombinationen mal 500/750/1000 g, Rückmeldung nach dem Backen,
 // Ablauf zeitlich aufsteigend, Planung (Wann passt es dir), Starter anlegen und füttern,
+// Pizzateige: Mengen, Planung vom Essen her, Kochmodus. Zwei Teige gleichzeitig.
 // Kochmodus: Einstieg mittendrin, Mengen je Schritt, Pause anpassen, Timer-Link, alle Schritte bis zum Ende.
 const { chromium } = require('playwright');
 const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
 
-(async () => {
+const part = process.argv[2];
+if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
+  const { spawn } = require('child_process');
+  Promise.all(['a', 'b', 'c', 'd'].map(p => new Promise(ok => spawn(process.execPath, [__filename, p], { stdio: 'inherit' }).on('exit', ok)))).then(c => process.exit(c.some(Boolean) ? 1 : 0));
+} else (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 360, height: 780 } });
   page.setDefaultTimeout(5000);
@@ -19,7 +24,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.goto(URL);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  let fails = 0;
+  let fails = 0, checked = 0;
   const fail = msg => { fails++; console.log('FEHLER: ' + msg); };
   const overflow = async (where) => {
     const w = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('#push, #bake')].map(e => e.scrollWidth)));
@@ -29,6 +34,42 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   const tab = async (name) => {
     while (await page.isVisible('#push')) await back();
     await page.click(`[data-act="tab"][data-arg="${name}"]`);
+  };
+
+  // Kochmodus von vorne bis zum letzten Knopf durchtippen, Mengen sammeln
+  const walk = async (label) => {
+    let sum = 0, main = 0; const titles = [];
+    for (let k = 0; ; k++) {
+      if (k > 40) { fail(label + ' endet nicht'); break; }
+      const v = await page.evaluate(() => {
+        const b = document.querySelector('.ck-title').getBoundingClientRect(), c = document.querySelector('#ck-body').getBoundingClientRect();
+        const num = x => parseFloat(x.replace(',', '.')) || 0, q = x => document.querySelector('#bake ' + x);
+        return { ok: b.top >= c.top - 1, title: q('.ck-title').textContent, pause: !!q('.ck-adj'), href: (q('[data-timer]') || {}).href || '',
+          g: [...document.querySelectorAll('.ck-items .ck-item')].map(e => [e.querySelector('.ck-name').textContent, num(e.querySelector('.num').textContent)]),
+          tasks: [...document.querySelectorAll('.ck-task')].map(e => e.querySelector('.ck-name').firstChild.textContent), taskG: [...document.querySelectorAll('.ck-task [data-g]')].reduce((a, e) => a + Number(e.dataset.g), 0),
+          open: document.querySelectorAll('.ck-task:not(.on)').length, note: !!q('.ck-learn p'), prim: q('[data-act="bakeNext"]').textContent };
+      });
+      titles.push(v.title, ...v.tasks);
+      if (!v.ok) fail(`${label}: Titel "${v.title}" liegt außerhalb des Bildes`);
+      if (!v.note) fail(`${label}: keine Notiz bei "${v.title}"`);
+      if (/undefined|NaN/.test(await page.textContent('#bake'))) fail(`${label}: undefined oder NaN bei "${v.title}"`);
+      await overflow(`${label} ${v.title}`);
+      if (/ist fertig$/.test(v.prim)) { if (!v.pause) main++; break; }
+      if (!v.pause) { main++; sum += (/^Starter füttern/.test(v.title) ? v.g.slice(3) : v.g).filter(([n]) => !/^(Der ganze Sauerteig|Quellstück)/.test(n)).reduce((a, [, g]) => a + g, 0); }
+      else if (v.open === v.tasks.length) {
+        sum += v.taskG;
+        if (v.href && !/^shortcuts:\/\/run-shortcut\?name=Timer&input=text&text=\d+$/.test(v.href)) fail(`${label}: Timer-Link falsch: ${v.href}`);
+        if (!v.href) fail(`${label}: Pause "${v.title}" ohne Timer`);
+        const gap = () => page.textContent('#bake .ck-adj b'), g0 = await gap();
+        await page.click('#bake [data-act="pauseAdj"][data-arg="1"]');
+        if (await gap() === g0) await page.click('#bake [data-act="pauseAdj"][data-arg="-1"]');
+        if (await gap() === g0) fail(`${label}: Pause "${v.title}" lässt sich nicht ändern (${g0})`);
+      }
+      const before = v.open;
+      await page.click('#bake [data-act="bakeNext"]');
+      if (v.pause && before) { const o = await page.$$eval('.ck-task:not(.on)', e => e.length); if (o !== before - 1) fail(`${label}: Haken in "${v.title}" wirkt nicht`); }
+    }
+    return { sum, main, titles };
   };
 
   // Starter anlegen (schon aktiv) und füttern
@@ -52,12 +93,13 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.click('#main [data-act="feedOut"]');
   await overflow('Heute');
 
+  if (part === 'a') {
   for (const t of ['starter', 'heute', 'brot', 'problem']) {
     await tab(t);
     await overflow('Reiter ' + t);
   }
-  if (!(await page.textContent('#main')).includes('Schimmel')) fail('Reiter Problem zeigt den Schimmel-Hinweis nicht');
-  for (const p of ['timer', 'windows', 'discard', 'pizza', 'about']) {
+  if (!(await page.textContent('#main')).includes('Schimmel')) fail('Reiter Mehr zeigt den Schimmel-Hinweis nicht');
+  for (const p of ['timer', 'windows', 'discard', 'about']) {
     await tab('problem');
     await page.click(`[data-act="push"][data-arg="${p}"]`);
     await overflow('Mehr ' + p);
@@ -65,9 +107,8 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   }
 
   await tab('brot');
-  const presets = await page.$$eval('#main [data-act="openPreset"]', els => els.map(e => e.dataset.arg));
+  var presets = await page.$$eval('#main [data-act="openPreset"]', els => els.map(e => e.dataset.arg));
   if (presets.length < 7) fail('zu wenige Vorlagen: ' + presets.length);
-  let checked = 0;
   for (const p of presets) {
     for (const w of ['500', '750', '1000']) {
       await tab('brot');
@@ -84,7 +125,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
       await page.click('#push [data-act="breadView"][data-arg="ablauf"]');
       const at = await page.$$eval('#push details.step .at', els => els.map(e => e.textContent));
       const mins = at.map(x => { const [h, m] = x.slice(1).split(':').map(Number); return h * 60 + m; });
-      if (mins.length < 6 || mins.some((m, i) => i && m < mins[i - 1])) fail(`Ablauf ${p}/${w} g nicht aufsteigend`);
+      if (mins.length < 4 || mins.some((m, i) => i && m < mins[i - 1])) fail(`Ablauf ${p}/${w} g nicht aufsteigend`);
       await overflow(`Ablauf ${p} ${w} g`);
       checked++;
     }
@@ -146,8 +187,9 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.evaluate(() => document.querySelectorAll('#push details.more').forEach(d => { d.open = true; }));
   await page.click('#push [data-act="starterPick"]:has-text("Testi")');
 
+  }
   // Wann passt es dir: Jetzt, Später, Feste Zeit, freie Tage. Uhr steht für den Test auf festen Zeiten.
-  const setBread = (base) => page.evaluate(base => { const st = JSON.parse(localStorage.getItem('sourboi_v3')); st.bake = null; st.bread = { ...st.bread, base, nuts: false, seeds: false, presetId: null }; st.dayTypes = {}; localStorage.setItem('sourboi_v3', JSON.stringify(st)); }, base);
+  const setBread = (base) => page.evaluate(base => { const st = JSON.parse(localStorage.getItem('sourboi_v3')); st.bake = null; st.parked = []; st.bread = { ...st.bread, base, nuts: false, seeds: false, presetId: null }; st.dayTypes = {}; localStorage.setItem('sourboi_v3', JSON.stringify(st)); }, base);
   const toWhen = async (pick) => {
     await page.reload(); await tab('brot');
     await page.click('#main [data-arg="config"]'); await page.click('#push [data-act="openBread"]'); await page.click('#push [data-act="bakeNow"]');
@@ -155,6 +197,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
     await page.click('#push [data-act="toWhen"]');
   };
   const doneText = () => page.textContent('#push .opt.active .opt-top b');
+  if (part === 'b') {
   for (const [wann, iso] of [['Mittwoch 17 Uhr', '2027-01-13T17:00:00'], ['Samstag 9 Uhr', '2027-01-16T09:00:00'], ['Mittwoch 23 Uhr', '2027-01-13T23:00:00']]) {
     await page.clock.setFixedTime(new Date(iso));
     for (const base of ['weiss', 'misch-hell', 'vollkorn', 'roggen']) {
@@ -169,10 +212,9 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
         if (/Alles in/.test(missText) !== !(await page.$('#push .block.miss'))) fail(`${label}: Text und Blöcke widersprechen sich`);
         if (!blocks.length) fail(`${label}: keine Blöcke`);
         await page.click('#push [data-act="whenGo"]');
-        if (await page.isVisible('#dlg')) await page.click('#dlg [data-i="0"]');
         await page.click('#bake [data-act="bakeView"][data-arg="uebersicht"]');
-        const ist = await page.$$eval('#bake .ck-list [data-act="bakeJump"]', e => e[e.length - 1].textContent);
-        if (!ist.includes(soll.slice(-5))) fail(`${label}: Vorschlag ${soll}, Kochmodus ${ist}`);
+        const ist = await page.textContent('#bake [data-last]');
+        if (ist !== soll) fail(`${label}: Vorschlag ${soll}, Kochmodus ${ist}`);
         await page.click('#bake [data-act="bakeClose"]');
       }
     }
@@ -196,6 +238,8 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.clock.setFixedTime(new Date());
   await setBread('weiss'); await page.reload();
 
+  }
+  if (part === 'd') {
   // Einstieg mittendrin: Starter ist reif
   await tab('brot');
   await page.click('#main [data-act="openPreset"][data-arg="weiss"]');
@@ -204,7 +248,6 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await overflow('Einstieg');
   await page.click('#push [data-act="toWhen"]');
   await page.click('#push [data-act="whenGo"]');
-  if (await page.isVisible('#dlg')) await page.click('#dlg [data-i="0"]');
   await page.waitForTimeout(100);
   if (!(await page.textContent('#bake .ck-title')).includes('Teig mischen')) fail('Einstieg mit reifem Starter landet nicht beim Teig');
   // Haken bleibt, Rest kommt in den Kühlschrank
@@ -220,7 +263,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
       const label = `Kochmodus ${base} ${Object.keys(extra)}`;
       const dough = await page.evaluate(([base, extra]) => {
         const st = JSON.parse(localStorage.getItem('sourboi_v3'));
-        st.bake = null; st.bread = { ...st.bread, base, nuts: false, seeds: false, presetId: null, weight: 750, ...extra };
+        st.bake = null; st.parked = []; st.bread = { ...st.bread, base, nuts: false, seeds: false, presetId: null, weight: 750, ...extra };
         localStorage.setItem('sourboi_v3', JSON.stringify(st));
         return st.bread.weight / (1 - st.bread.loss / 100);
       }, [base, extra]);
@@ -232,34 +275,87 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
       await page.click('#push [data-act="startPick"][data-arg="new"]');
       await page.click('#push [data-act="toWhen"]');
       await page.click('#push [data-act="whenGo"]');
-      let sum = 0, steps = 0, adj = 0, lastT = '';
-      for (;;) {
-        if (++steps > 40) { fail(label + ' endet nicht'); break; }
-        const v = await page.evaluate(() => {
-          const b = document.querySelector('.ck-title').getBoundingClientRect(), c = document.querySelector('#ck-body').getBoundingClientRect();
-          const num = x => parseFloat(x.replace(',', '.')) || 0;
-          const it = [...document.querySelectorAll('.ck-items .ck-item')].map(e => [e.querySelector('.ck-name').textContent, num(e.querySelector('.num').textContent)]);
-          return { ok: b.top >= c.top - 1, title: document.querySelector('.ck-title').textContent, it, pause: !!document.querySelector('.ck-adj'), href: (document.querySelector('[data-timer]') || {}).href || '', text: document.querySelector('.ck-adj small') ? document.querySelector('.ck-adj small').textContent : '', prim: document.querySelector('#bake [data-act="bakeNext"]').textContent };
-        });
-        if (v.prim !== 'Brot ist fertig' && !(await page.$('#bake .ck-learn p'))) fail(`${label}: keine Notiz bei "${v.title}"`);
-        if (!v.ok) fail(`${label}: Titel "${v.title}" liegt außerhalb des Bildes`);
-        await overflow(`${label} ${v.title}`);
-        if (v.pause) {
-          const m0 = Number((v.href.match(/text=(\d+)$/) || [])[1]);
-          if (!/^shortcuts:\/\/run-shortcut\?name=Timer&input=text&text=\d+$/.test(v.href)) fail(`${label}: Timer-Link falsch: ${v.href}`);
-          await page.click('#bake [data-act="pauseAdj"][data-arg="1"]');
-          const m1 = await page.evaluate(() => Number(document.querySelector('[data-timer]').href.match(/text=(\d+)$/)[1]));
-          if (!(m1 > m0)) fail(`${label}: Pause "${v.title}" lässt sich nicht verlängern (${m0} auf ${m1})`);
-          adj++;
-        } else if (!v.title.includes('füttern')) sum += v.it.filter(([n]) => !/^(Der ganze Sauerteig|Quellstück)/.test(n)).reduce((a, [, g]) => a + g, 0);
-        if (v.prim === 'Brot ist fertig') break;
-        await page.click('#bake [data-act="bakeNext"]');
-      }
-      if (Math.abs(sum - dough) > 6) fail(`${label}: Mengen in den Schritten ${sum.toFixed(0)} g, Teig ${dough.toFixed(0)} g`);
-      if (adj < 5) fail(`${label}: nur ${adj} Pausen`);
+      const n = await walk(label);
+      if (Math.abs(n.sum - dough) > 6) fail(`${label}: Mengen in den Schritten ${n.sum.toFixed(0)} g, Teig ${dough.toFixed(0)} g`);
+      if (n.main > 5) fail(`${label}: ${n.main} Hauptschritte, das ist wieder zu kleinteilig`);
+      if (!n.titles.some(t => /Ofen einschalten/.test(t))) fail(`${label}: Ofen fehlt in der Pause`);
       checked++;
     }
   }
+  }
+  if (part === 'c') {
+  // Pizza: Mengen, Planung, Kochmodus
+  await page.clock.setFixedTime(new Date('2027-01-13T17:00:00'));
+  const pzOpen = async (kind) => { await page.reload(); await tab('brot'); await page.click(`#main [data-act="openPizza"][data-arg="${kind}"]`); };
+  const SOLL = { poolish: 5 * 250, sauer: 2 * 250, blech: 400 * (1 + 0.65 + 0.02 + 0.025 + 0.007) };
+  for (const kind of ['poolish', 'sauer', 'blech']) {
+    const sumOf = () => page.$$eval('#push .rows', e => e.filter(x => !/Starter füttern/.test(x.previousElementSibling.textContent)).flatMap(x => [...x.querySelectorAll('.num')]).reduce((a, y) => a + parseFloat(y.textContent.replace(',', '.')), 0));
+    await setBread('weiss'); await pzOpen(kind);
+    await overflow('Pizza ' + kind);
+    const sum = await sumOf();
+    if (Math.abs(sum - SOLL[kind]) > 5) fail(`Pizza ${kind}: Zutaten ${sum.toFixed(0)} g, erwartet ${SOLL[kind]} g`);
+    await page.click('#push [data-act="pzWhen"]');
+    await overflow('Pizza Planung ' + kind);
+    const entries = await page.$$eval('#push [data-act="pzEntry"]', e => e.map(x => x.dataset.arg));
+    for (const en of entries) {
+      for (const eat of ['2027-01-13T19:30', '2027-01-14T18:30', '2027-01-16T18:30']) {
+        const label = `Pizza ${kind} ${en} ${eat}`;
+        await setBread('weiss'); await pzOpen(kind);
+        await page.click('#push [data-act="pzWhen"]');
+        await page.click(`#push [data-act="pzEntry"][data-arg="${en}"]`);
+        await page.fill('[data-inp="pzEat"]', eat); await page.dispatchEvent('[data-inp="pzEat"]', 'change');
+        await overflow(label);
+        if (!(await page.$('#push [data-act="pzGo"]'))) {
+          if (!(await page.textContent('#push')).includes('Frühestens')) fail(label + ': kein Plan und kein Hinweis');
+          await page.click('#push .btn.ghost[data-act="pzEat"]');
+          if (!(await page.$('#push [data-act="pzGo"]'))) { fail(label + ': frühester Termin geht auch nicht'); continue; }
+        } else {
+          await page.click('#push [data-act="pzGo"]');
+          await page.click('#bake [data-act="bakeView"][data-arg="uebersicht"]');
+          const last = await page.textContent('#bake [data-last]');
+          const min = t => Number(t.slice(-5, -3)) * 60 + Number(t.slice(-2)), diff = Math.abs(min(last) - min(eat));
+          if (kind === 'blech' ? diff > 21 : diff > 16) fail(`${label}: Essen laut Kochmodus ${last}`);
+          await page.click('#bake [data-act="bakeClose"]');
+        }
+      }
+    }
+    // Komplett durchspielen
+    await setBread('weiss'); await pzOpen(kind);
+    await page.click('#push [data-act="pzWhen"]');
+    await page.click('#push [data-act="pzEntry"][data-arg="new"]');
+    await page.fill('[data-inp="pzEat"]', '2027-01-15T18:30'); await page.dispatchEvent('[data-inp="pzEat"]', 'change');
+    await page.click('#push [data-act="pzGo"]');
+    const n = await walk('Pizza ' + kind);
+    if (Math.abs(n.sum - SOLL[kind]) > 5) fail(`Pizza ${kind}: Mengen im Kochmodus ${n.sum.toFixed(0)} g`);
+    if (n.main > 4) fail(`Pizza ${kind}: ${n.main} Hauptschritte`);
+    await page.click('#bake [data-act="bakeNext"]');
+    if (!(await page.textContent('#main')).includes('Kein Teig unterwegs')) fail(`Pizza ${kind} läuft nach dem Ende noch`);
+    checked++;
+  }
+  // Essenszeit bleibt, wenn der Poolish später dran ist: der Kühlschrank gleicht aus
+  await setBread('weiss'); await pzOpen('poolish');
+  await page.click('#push [data-act="pzWhen"]');
+  await page.fill('[data-inp="pzEat"]', '2027-01-16T18:30'); await page.dispatchEvent('[data-inp="pzEat"]', 'change');
+  await page.click('#push [data-act="pzGo"]');
+  await page.click('#bake [data-act="bakeNext"]');
+  await page.clock.setFixedTime(new Date('2027-01-14T18:00:00')); await page.reload();
+  await page.click('#main [data-act="bakeOpen"]');
+  await page.click('#bake [data-act="bakeNext"]'); await page.click('#bake [data-act="bakeNext"]');
+  await page.click('#bake [data-act="bakeView"][data-arg="uebersicht"]');
+  if (!/18:[1-4]\d$/.test(await page.textContent('#bake [data-last]'))) fail('Essenszeit verschiebt sich: ' + await page.textContent('#bake [data-last]'));
+  // Zweiter Teig daneben: beide auf "Jetzt", beide öffnen
+  await page.click('#bake [data-act="bakeClose"]');
+  await tab('brot'); await page.click('#main [data-act="openPreset"] >> nth=0'); await page.click('#push [data-act="bakeNow"]');
+  await page.click('#push [data-act="startPick"][data-arg="new"]'); await page.click('#push [data-act="toWhen"]'); await page.click('#push [data-act="whenGo"]');
+  await page.click('#bake [data-act="bakeClose"]');
+  const cards = await page.$$eval('#main .now [data-act="bakeOpen"]', e => e.map(x => x.dataset.arg));
+  if (cards.length !== 2) fail(`Zwei Teige laufen, "Jetzt" zeigt ${cards.length}`);
+  const names = [];
+  for (const id of cards) { await page.click(`#main [data-act="bakeOpen"][data-arg="${id}"]`); names.push(await page.textContent('#bake .ck-sub')); await overflow('zwei Teige'); await page.click('#bake [data-act="bakeClose"]'); }
+  if (names[0] === names[1]) fail('Beide Karten öffnen denselben Teig');
+  }
+  if (part === 'd') {
+  await setBread('weiss'); await toWhen('new'); await page.click('#push [data-act="whenGo"]');
   await page.click('#bake [data-act="bakeView"][data-arg="uebersicht"]');
   await overflow('Übersicht');
   await page.click('#bake [data-act="bakeJump"][data-arg="2"]');
@@ -305,8 +401,9 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
   await page.click('#push [data-act="adjust"]');
   for (const v of ['teig', 'extras', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
 
+  }
   errors.forEach(e => fail('JS: ' + e));
-  console.log(`${checked} Rezepte geprüft, ${fails} Fehler`);
+  console.log(`Teil ${part}: ${checked} Rezepte geprüft, ${fails} Fehler`);
   await browser.close();
   process.exit(fails ? 1 : 0);
 })();
