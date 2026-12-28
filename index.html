@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi (früher SourBoi) v16: Brot, bald auch Pizzateige. Look aus DoughBoi
+  DoughBoi (früher SourBoi) v17: Brot, bald auch Pizzateige. Look aus DoughBoi
   (Stein, Ziegelrot, Serifen) mit den Bleistiftzeichnungen aus SourBoi.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -509,7 +509,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v16';
+  const VERSION = 'v17';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -598,12 +598,20 @@
   };
 
   function loadState() {
+    let raw = null;
+    // Sicherheitskopie der alten Daten: vor dem ersten Start ab v17 und bei unlesbarem Speicher
+    const keep = tag => { try { const k = STORAGE_KEY + tag; if (raw && localStorage.getItem(k) === null) localStorage.setItem(k, raw); } catch (e) { /* Speicher voll oder gesperrt */ } };
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return { ...defaultState, ...JSON.parse(raw) };
+      raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const s = { ...defaultState, ...JSON.parse(raw) };
+        if (!Array.isArray(s.starters)) { keep('_defekt'); s.starters = []; }
+        keep('_vor_v17');
+        return s;
+      }
       const migrated = migrateLegacy();
       if (migrated) return { ...defaultState, ...migrated };
-    } catch (e) { /* kaputte Daten: mit Standard starten */ }
+    } catch (e) { keep('_defekt'); /* mit Standard starten, die Rohdaten bleiben liegen */ }
     return JSON.parse(JSON.stringify(defaultState));
   }
   function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* Speicher gesperrt: läuft ohne Sichern weiter */ } }
@@ -644,11 +652,6 @@
   function getActiveStarter() { return getStarter(state.activeStarterId); }
   function activeStarters() { return state.starters.filter(s => s.starterActive); }
   function typeLabelFor(s) { return s.type === 'sonstiges' ? (s.typeLabel || 'Sonstiges') : typeLabels[s.type]; }
-  function mainStarter() {
-    const a = getActiveStarter();
-    if (a && a.starterActive) return a;
-    return activeStarters()[0] || null;
-  }
 
   // ---------- Zeit ----------
   function round5(date) { const ms = 5 * 60 * 1000; return new Date(Math.round(date.getTime() / ms) * ms); }
@@ -664,12 +667,6 @@
   function toLocalInput(d) {
     const pad = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-  function fmtDur(h) {
-    const m = Math.round(h * 60 / 5) * 5;
-    if (m < 60) return m + ' Min';
-    const hh = Math.floor(m / 60), mm = m % 60;
-    return hh + ' Std.' + (mm ? ' ' + mm + ' Min' : '');
   }
   function fmtLong(h) {
     if (h < 36) return fmtShort(h);
@@ -710,10 +707,10 @@
   const ansetzenDays = [
     { day: 1, title: 'Tag 1: Ansetzen', text: '50 g Roggenvollkornmehl mit 50 g lauwarmem Wasser verrühren. Abgedeckt (nicht luftdicht) bei 24 bis 26 Grad stehen lassen.', sinn: 'Sieht aus wie dicker, grauer Kleister. Es passiert optisch noch nichts.' },
     { day: 2, title: 'Tag 2: Beobachten', text: 'Nicht füttern.', sinn: 'Erste kleine Blasen oder ein leicht käsig-unangenehmer Geruch sind normal, das ist die erste, wilde Bakterienphase.' },
-    { day: 3, title: 'Tag 3: Erste Fütterung', text: '50 g vom Ansatz abnehmen, mit 50 g Mehl und 50 g Wasser füttern (1:1:1). Rest kann entsorgt werden.', sinn: 'Geruch wird milder, erste sichtbare Blasenstruktur.', tip: 'Bildet sich schon jetzt Flüssigkeit obenauf, ist das kein Problem: abgießen und normal weiterfüttern (siehe Tab Problem).' },
+    { day: 3, title: 'Tag 3: Erste Fütterung', text: '50 g vom Ansatz abnehmen, mit 50 g Mehl und 50 g Wasser füttern (1:1:1). Rest kann entsorgt werden.', sinn: 'Geruch wird milder, erste sichtbare Blasenstruktur.', tip: 'Bildet sich schon jetzt Flüssigkeit obenauf, ist das kein Problem: abgießen und normal weiterfüttern (siehe Hilfe unter "Mehr").' },
     { day: 4, title: 'Tag 4: Füttern', text: 'Wieder 1:1:1 füttern, gleiche Menge wie Tag 3.', sinn: 'Der Starter geht nach der Fütterung sichtbar etwas auf, auch wenn noch nicht viel.' },
     { day: 5, title: 'Tag 5: Füttern', text: 'Weiter 1:1:1 füttern.', sinn: 'Geruch wird angenehm säuerlich, weniger streng.' },
-    { day: 6, title: 'Tag 6: Füttern', text: 'Weiter täglich füttern.', sinn: 'Starter sollte sich jetzt innerhalb von 4 bis 6 Stunden sichtbar vergrößern und Blasen an der Oberfläche zeigen.', tip: 'Passiert das noch nicht, einfach weiter täglich füttern, das kann bei kühleren Räumen zwei bis drei Wochen dauern (siehe Tab Problem).' },
+    { day: 6, title: 'Tag 6: Füttern', text: 'Weiter täglich füttern.', sinn: 'Starter sollte sich jetzt innerhalb von 4 bis 6 Stunden sichtbar vergrößern und Blasen an der Oberfläche zeigen.', tip: 'Passiert das noch nicht, einfach weiter täglich füttern, das kann bei kühleren Räumen zwei bis drei Wochen dauern (siehe Hilfe unter "Mehr").' },
     { day: 7, title: 'Tag 7: Schwimmtest', text: 'Löffel Starter in ein Glas Wasser geben.', sinn: 'Schwimmt er, ist er aktiv und einsatzbereit.', tip: 'Schwimmt er nicht, ist das kein Fehlschlag: einfach weiter füttern und in ein paar Tagen nochmal testen.' }
   ];
 
@@ -2214,13 +2211,16 @@
   }
   function finishBake() {
     const bk = state.bake;
+    // Gleich eintragen, damit nichts verloren geht. Die Rückmeldung ergänzt den Eintrag nur.
+    const t = Date.now();
+    state.bakeLog.push(bk.pizza ? { t, name: bk.name } : { t, name: bk.name, base: baseOf(bk.bread), weight: bk.bread.weight });
+    state.bakeLog = state.bakeLog.slice(-30);
     if (bk.pizza) {
-      state.bakeLog.push({ t: Date.now(), name: bk.name });
       state.bake = null; saveState(); ui.bakeOpen = false; ui.stack = []; ui.tab = 'heute'; render();
       showToast('Guten Appetit. Steht jetzt unter Teige, Zuletzt gebacken.');
       return;
     }
-    ui.res = { name: bk.name, bread: bk.bread, flour: 0, water: 0, rest: 1, rating: '' };
+    ui.res = { t, name: bk.name, bread: bk.bread, flour: 0, water: 0, rest: 1, rating: '' };
     state.bake = null; saveState(); ui.bakeOpen = false;
     ui.tab = 'brot'; ui.stack = []; push('result');
   }
@@ -2518,14 +2518,12 @@
 
   function logBake(withData) {
     const x = ui.res; if (!x) return;
-    const entry = { t: Date.now(), name: x.name, base: baseOf(x.bread), weight: x.bread.weight };
-    if (withData) {
+    const entry = state.bakeLog.find(y => y.t === x.t);
+    if (withData && entry) {
       const { r, hyd } = resultHyd();
       Object.assign(entry, { flour: x.flour, water: x.water, rest: r.restWater > 1 ? x.rest : null, rating: x.rating, hyd: Math.round(hyd * 100) });
       if (x.flour || x.water || x.rest !== 1) state.corr[entry.base] = clamp(Math.round((hyd - r.base.hyd) * 100), -10, 10);
     }
-    state.bakeLog.push(entry);
-    if (state.bakeLog.length > 30) state.bakeLog = state.bakeLog.slice(-30);
     saveState(); ui.res = null; ui.stack = []; ui.tab = 'brot'; render();
     showToast(withData ? 'Gespeichert. Das nächste Rezept rechnet damit.' : 'Backen abgeschlossen.');
   }
@@ -2848,7 +2846,7 @@
     }
     else if (k === 'whenLater') { ui.when.later = el.value; ui.when.pick = ''; render(); }
     else if (k === 'pzEat') ACT.pzEat(el.value);
-    else if (k === 'whenTarget') { ui.when.target = el.value; render(); }
+    else if (k === 'whenTarget') { ui.when.target = el.value; ui.when.pick = ''; render(); }
     else if (k === 'win') { state[el.dataset.list][Number(el.dataset.arg)][el.dataset.k] = el.value; saveState(); }
     else if (k === 'day') { const s = curStarter(); if (s) { s.ansetzenLog[el.dataset.arg] = el.checked; saveState(); render(); } }
   });

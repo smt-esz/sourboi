@@ -1,7 +1,7 @@
 {
   "name": "DoughBoi",
   "short_name": "DoughBoi",
-  "description": "Sauerteig pflegen und Teige Schritt für Schritt backen.",
+  "description": "Brot und Pizza Schritt für Schritt, dazu die Pflege deiner Sauerteige.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -182,6 +182,8 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v16 (28.12.2026): Zeit läuft nur noch auf Knopfdruck. Neue Phase `ready` zwischen "Erledigt" und Pause: Dauer und Endzeit sind sichtbar und einstellbar, `ACT.timeStart` startet die Uhr. `bk.ran` merkt gestartete Pausen, `viewData` rechnet die Anzeige ab jetzt, solange die Uhr steht. Der Link "Zeit und iPhone-Timer starten" macht beides. Datums- und Zeitfelder mittig.
 
+- v17 (28.12.2026), Gesamtprüfung: fertiges Brot steht sofort im Verlauf (`finishBake`), die Rückmeldung ergänzt nur. Rohdaten werden vor dem ersten v17-Start nach `sourboi_v3_vor_v17` kopiert, unlesbare nach `sourboi_v3_defekt`. Der Service Worker löscht nur noch eigene Caches und merkt sich keine Fehlerseiten.
+
 ### Entscheidungen von Leonart (28.12.2026)
 - Keine Ruhezeit startet automatisch. Dauer und Endzeit immer zusammen zeigen, beides anpassbar.
 - Zu viele kleine Einzelschritte im Kochmodus stören. Was in eine Ruhezeit passt, gehört in die Pause und bekommt keinen eigenen Schritt.

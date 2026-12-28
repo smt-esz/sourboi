@@ -420,6 +420,22 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   await page.click('#push [data-act="adjust"]');
   for (const v of ['teig', 'extras', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
 
+  // Rückmeldung übersprungen: das Brot steht trotzdem im Verlauf, und zwar einmal
+  for (const how of ['back', 'resSkip', 'resSave']) {
+    await setBread('weiss'); await toWhen('new'); await page.click('#push [data-act="whenGo"]');
+    const n0 = await page.evaluate(() => JSON.parse(localStorage.sourboi_v3).bakeLog.length);
+    await walk('Verlauf ' + how); await page.click('#bake [data-act="bakeNext"]');
+    await page.click(`#push [data-act="${how}"]`);
+    const n1 = await page.evaluate(() => JSON.parse(localStorage.sourboi_v3).bakeLog.length);
+    if (n1 !== n0 + 1) fail(`Verlauf nach ${how}: ${n1 - n0} Einträge`);
+  }
+  // Unlesbarer Speicher: App startet, die Rohdaten bleiben als Kopie liegen
+  for (const raw of ['{"starters":[{"na', '{"starters":null}']) {
+    await page.evaluate(x => { localStorage.removeItem('sourboi_v3_defekt'); localStorage.sourboi_v3 = x; }, raw);
+    await page.reload();
+    if (await page.evaluate(() => localStorage.sourboi_v3_defekt) !== raw) fail('Keine Kopie der defekten Daten');
+    if (!(await page.textContent('#main')).includes('Kein Teig unterwegs')) fail('App startet mit defekten Daten nicht');
+  }
   }
   errors.forEach(e => fail('JS: ' + e));
   console.log(`Teil ${part}: ${checked} Rezepte geprüft, ${fails} Fehler`);
