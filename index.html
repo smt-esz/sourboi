@@ -347,8 +347,8 @@
   .mixrow { padding: 10px 0 4px; border-bottom: 1px solid #C9BFB1; } .mixrow > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
   .mixctl { display: flex; align-items: center; gap: 10px; } .mixctl input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--crust); } .mixctl .iconbtn { border-color: transparent; }
   /* Eckzahlen über den Zutaten */
-  .keyfig { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--ink); margin-bottom: 14px; }
-  .keyfig .metric { padding: 2px 0 12px; } .keyfig .metric + .metric { border-left: 1px solid #C9BFB1; padding-left: 14px; }
+  .keyfig { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--ink); margin-bottom: 14px; text-align: center; }
+  .keyfig .metric { padding: 2px 0 12px; } .keyfig .metric + .metric { border-left: 1px solid #C9BFB1; }
   .keyfig .metric .num { font: 700 2rem/1.1 var(--figures); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
   h1, h2, .brand, .status-big, .ck-title { letter-spacing: -.025em; }
   .ck-shift { margin-top: 18px; }
@@ -530,7 +530,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v19';
+  const VERSION = 'v19.1';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
