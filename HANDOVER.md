@@ -180,7 +180,10 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
   - Mehrere Teige: `state.bake` ist der geöffnete, `state.parked` die anderen. Laufende Teige aus v12 bis v14 werden nach der Uhr einsortiert (`bk.v`).
   - Nachts zählt jetzt 23 bis 6 Uhr.
 
+- v16 (28.12.2026): Zeit läuft nur noch auf Knopfdruck. Neue Phase `ready` zwischen "Erledigt" und Pause: Dauer und Endzeit sind sichtbar und einstellbar, `ACT.timeStart` startet die Uhr. `bk.ran` merkt gestartete Pausen, `viewData` rechnet die Anzeige ab jetzt, solange die Uhr steht. Der Link "Zeit und iPhone-Timer starten" macht beides. Datums- und Zeitfelder mittig.
+
 ### Entscheidungen von Leonart (28.12.2026)
+- Keine Ruhezeit startet automatisch. Dauer und Endzeit immer zusammen zeigen, beides anpassbar.
 - Zu viele kleine Einzelschritte im Kochmodus stören. Was in eine Ruhezeit passt, gehört in die Pause und bekommt keinen eigenen Schritt.
 - Pizza wird vom Essen rückwärts geplant, Brot vom Moment, in dem man loslegt.
 - Blechpizza bleibt beim Hefeteig. Sauerteig wäre eine spätere Option. Fund aus einer Suche, Seite selbst nicht gelesen (Host gesperrt): brotdoc.com, "Sauerteig-Pizza: Rezept für Pizzateig ohne Hefe", 02.08.2020, für den Stein. Ein geprüftes Blechrezept nur mit Sauerteig wurde nicht gefunden.

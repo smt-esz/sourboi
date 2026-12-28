@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi (früher SourBoi) v15: Brot, bald auch Pizzateige. Look aus DoughBoi
+  DoughBoi (früher SourBoi) v16: Brot, bald auch Pizzateige. Look aus DoughBoi
   (Stein, Ziegelrot, Serifen) mit den Bleistiftzeichnungen aus SourBoi.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -287,7 +287,12 @@
   .winrow { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 46px; gap: 8px; align-items: end; }
   .winrow .field { min-width: 0; }
   .winrow .field input { font-size: 1.05rem; padding: 0 6px; }
-  .field input[type=time], .field input[type=datetime-local] { min-width: 0; max-width: 100%; display: block; }
+  /* Datum und Uhrzeit: Anzeige waagerecht und senkrecht mittig, in Safari wie in Chrome.
+     Das Kalendersymbol liegt unsichtbar über dem ganzen Feld, Tippen öffnet die Auswahl. */
+  input[type=time], input[type=datetime-local] { -webkit-appearance: none; appearance: none; position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; max-width: 100%; margin: 0; text-align: center; line-height: 1.3; }
+  input[type=time]::-webkit-date-and-time-value, input[type=datetime-local]::-webkit-date-and-time-value { margin: 0; padding: 0; text-align: center; }
+  input[type=time]::-webkit-datetime-edit, input[type=datetime-local]::-webkit-datetime-edit { flex: 0 1 auto; padding: 0; }
+  input[type=time]::-webkit-calendar-picker-indicator, input[type=datetime-local]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; }
 
   .when { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; margin-top: 4px; }
   .when .num { font-size: 1.5rem; }
@@ -328,13 +333,14 @@
   .ck-learn { margin-top: 20px; padding-left: 14px; border-left: 2px solid #8F7F6C; font: 1.28rem/1.32 var(--pencil); color: #EBDCC3; }
   .ck-learn p + p { margin-top: 12px; } .ck-learn p { line-height: inherit; }
   .ck-learn small { display: block; font: 600 .85rem/1.5 var(--body); color: var(--d-soft); }
+  .ck-adj em { display: block; font-style: normal; font-weight: 600; font-size: 1.02rem; } .ck-adj { padding: 8px 0; }
   .ck-until span { display: block; } .ck-left + .btn { margin-top: 14px; } .ck-tasks { border-top: 1px solid #4A413A; margin-top: 8px; }
   .ck-task .t { color: var(--d-soft); font-size: .95rem; white-space: nowrap; }
   .ck-list small { display: block; font: .85rem/1.35 var(--body); color: var(--d-soft); }
   .pz-art { flex: 0 0 76px; } .pz-art svg { display: block; width: 76px; height: 52px; }
   .ck-warn { margin: 10px 0 0; color: #F0B9AE; font-size: .98rem; }
   .ck-since { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--d-soft); }
-  .ck-since input { min-height: 44px; padding: 0 10px; border: 1px solid var(--d-line); border-radius: 3px; background: none; color: #F3EEE6; color-scheme: dark; }
+  .ck-since input { min-height: 44px; min-width: 104px; font: 1.05rem var(--body); padding: 0 10px; border: 1px solid var(--d-line); border-radius: 3px; background: none; color: #F3EEE6; color-scheme: dark; }
   .ck-small { margin-top: 12px; font-size: .92rem; color: var(--d-soft); }
   .ck-link { border: 0; background: none; padding: 10px 0; color: inherit; text-decoration: underline; }
   .ck-list { list-style: none; margin: 0; padding: 0; }
@@ -503,7 +509,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v15';
+  const VERSION = 'v16';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -1350,12 +1356,25 @@
   // BACKEN (laufendes Brot)
   // ===================================================================
   // bake: { v, id, name, bread | pizza, startMs, d, i, phase, hold, holdFrom, done, checks, subs, eat }
-  // i: Hauptschritt, bei dem du gerade bist. phase: 'do' (Handgriff) oder 'pause' (danach).
+  // i: Hauptschritt, bei dem du gerade bist. phase: 'do' (Handgriff), 'ready' (erledigt, Uhr
+  // steht noch) oder 'pause' (Uhr läuft). Keine Uhr startet von allein: erst "Zeit starten"
+  // verankert die Uhrzeiten. ran merkt, bei welchen Schritten die Zeit schon gestartet wurde.
   // Kleine Handgriffe, die in eine Pause fallen (Falten, Ofen an, Deckel ab), sind subs
   // dieses Schritts und keine eigenen Schritte. subs[`i:id`] merkt, wann sie erledigt wurden.
-  // Uhrzeiten hängen an dem Moment, in dem du einen Schritt wirklich abhakst.
   // hold: verlängerte oder verkürzte feste Pause in ms. eat: Essenszeit bei Pizza.
-  const SUB_BTN = { fold: 'Gefaltet', preheat: 'Ofen ist an', lid: 'Erledigt', out: 'Ist draußen' };
+  const SUB_BTN = { fold: 'Gefaltet', preheat: 'Ofen ist an', lid: 'Erledigt', out: 'Draußen, Ruhe starten' };
+  const subBtn = (s, x) => {
+    const after = s.subs[s.subs.indexOf(x) + 1];
+    return x.kind === 'fold' && after && after.kind === 'fold' ? `Gefaltet, ${Math.round((after.at - x.at) * 60)} Min starten` : SUB_BTN[x.kind];
+  };
+  // Zum Anzeigen: Solange die Uhr nicht läuft, gelten die Zeiten ab jetzt
+  function viewData(bk) {
+    let data = bakeData(bk);
+    const s = data.steps[bk.i], now = Date.now();
+    if (bk.phase === 'ready' || (bk.phase === 'do' && s.t < now)) data = bakeData({ ...bk, startMs: now - s.at * H });
+    else if (bk.phase === 'pause') { const n = data.steps[bk.i + 1] || data.end; if (n && n.t < now) data.last += now - n.t; }
+    return data;
+  }
   function groupRows(rows) {
     const steps = []; let end = null, fi = -1;
     rows.filter(x => x.hand || x.kind === 'cool').forEach(x => {
@@ -1390,6 +1409,7 @@
       bk.done = steps.slice(0, bk.i).map((x, i) => i);
     }
     if (!Array.isArray(bk.done)) bk.done = [];
+    if (!Array.isArray(bk.ran)) bk.ran = bk.phase === 'pause' ? bk.done.slice() : bk.done.filter(x => x < bk.i);
     const time = (at, i) => bk.startMs + at * H + (bk.hold && i >= bk.holdFrom ? bk.hold : 0);
     steps.forEach((x, i) => { x.i = i; x.t = time(x.at, i); });
     if (end) end.t = time(end.at, n);
@@ -1420,7 +1440,7 @@
     const folds = s.subs.filter(x => x.kind === 'fold'), low = folds.length ? folds[folds.length - 1].at - s.at + 0.25 : 0.25;
     return { ...base, key: next.flex, dur, text: sp.text, min: Math.max(low, sp.min - off), max: Math.max(0.5, sp.max - off) };
   }
-  // Schritt ist erledigt: ab jetzt zählt die Uhr neu
+  // "Zeit starten": ab jetzt zählt die Uhr
   function anchorStep(bk, s, when) { bk.startMs = when - s.at * H; bk.hold = 0; }
   const allBakes = () => [state.bake].concat(state.parked).filter(Boolean);
   function openBake(id) {
@@ -1436,6 +1456,7 @@
     const i = (at && at.i) || 0, pause = !!(at && at.pause);
     if (state.bake) state.parked.push(state.bake);
     state.bake = { v: 2, id: Date.now().toString(36), ...x, i, phase: pause ? 'pause' : 'do', hold: 0, holdFrom: 0, checks: {}, subs: {}, done: Array.from({ length: i + (pause ? 1 : 0) }, (_, k) => k) };
+    state.bake.ran = state.bake.done.slice(); state.bake.waiting = !pause; // waiting: noch gar nicht begonnen
     saveState();
     ui.stack = []; ui.tab = 'heute'; ui.bakeView = 'schritt'; ui.bakeOpen = true;
     render();
@@ -1776,7 +1797,7 @@
   // ---------- Reiter: Heute ----------
   function tabHeute() {
     let html = '<div class="stack">';
-    const run = allBakes().map(bk => ({ bk, data: bakeData(bk) })).map(x => ({ ...x, p: x.bk.phase === 'pause' ? pauseInfo(x.bk, x.data) : null }));
+    const run = allBakes().map(bk => ({ bk, data: viewData(bk) })).map(x => ({ ...x, p: x.bk.phase === 'pause' ? pauseInfo(x.bk, x.data) : null }));
     run.sort((a, b) => (a.p ? a.p.ev.t : a.data.steps[a.bk.i].t) - (b.p ? b.p.ev.t : b.data.steps[b.bk.i].t));
     if (run.length) html += run.map(bakeCard).join('') + '<button class="btn ghost" data-act="tab" data-arg="brot">Noch einen Teig starten</button>';
     else html += `<div class="plain"><h2>Kein Teig unterwegs</h2><p class="muted" style="margin-top:4px">Such dir einen Teig aus. Danach führt dich die App hier Schritt für Schritt durch.</p><button class="btn" style="margin-top:14px" data-act="tab" data-arg="brot">Teig starten</button></div>`;
@@ -1791,12 +1812,13 @@
     return { html: html + '</div>' };
   }
   function bakeCard({ bk, data, p }) {
-    const { steps } = data, cur = steps[bk.i], ev = p && p.ev, wait = p && ev.t > Date.now(), soon = !p && cur.t > Date.now() + 5 * 60000;
+    const { steps } = data, cur = steps[bk.i], ev = p && p.ev, wait = p && ev.t > Date.now(), soon = bk.waiting && cur.t > Date.now() + 5 * 60000, ready = bk.phase === 'ready';
     return `<div class="card card-accent now"><div class="label">${esc(bk.name)} · Schritt ${bk.i + 1} von ${steps.length}</div>
       ${wait ? `<h2>${esc(cur.pause)}</h2><p class="now-line">${esc(ev.label)}: ${fmtDay(ev.t)}, <b data-rel="${ev.t}">${fmtRel(ev.t)}</b></p>`
+        : ready ? `<h2>${esc(cur.pause)}</h2><p class="now-line">Die Zeit läuft noch nicht. Du startest sie selbst.</p>`
         : `<div class="now-flag">${soon ? 'Geplant ' + fmtDay(cur.t - (cur.prep || 0) * 60000) : 'Jetzt dran'}</div><h2>${esc(p ? ev.label : cur.label)}</h2>`}
-      <button class="btn" style="margin-top:14px" data-act="bakeOpen" data-arg="${bk.id}">${wait || soon ? 'Ansehen' : 'Weitermachen'}</button>
-      <p class="small muted" style="margin-top:10px">${data.doneWord} ${fmtDay(data.last)}</p></div>`;
+      <button class="btn" style="margin-top:14px" data-act="bakeOpen" data-arg="${bk.id}">${wait || soon ? 'Ansehen' : ready ? 'Zur Pause' : 'Weitermachen'}</button>
+      <p class="small muted" style="margin-top:10px">${data.doneWord} ${fmtDay(data.last)}${wait || soon ? '' : ', wenn es jetzt weitergeht'}</p></div>`;
   }
 
   // ---------- Reiter: Brot (Konfigurator) ----------
@@ -1907,7 +1929,7 @@
     }).join('');
     const alt = w.mode === 'jetzt' ? betterStart(o, x, list[0].miss) : null;
     if (alt) html += `<div class="plain" style="margin-top:14px"><p>${alt.miss ? 'Mit späterem Beginn passt es besser in deine Zeiten.' : 'Mit späterem Beginn passt alles in deine Zeiten.'}</p><button class="btn ghost small" style="margin-top:8px" data-act="whenLater" data-arg="${toLocalInput(new Date(alt.t0))}">${fmtDay(alt.t0)[0].toUpperCase() + fmtDay(alt.t0).slice(1)} anfangen</button></div>`;
-    html += '<p class="footnote">Verändert werden nur Phasen, die im Rezept Spielraum haben, vor allem Kühlschrank und Teigruhe. Alle Zeiten sind Richtwerte, unterwegs kannst du jede Pause noch ändern.</p>';
+    html += '<p class="footnote">Verändert werden nur Phasen, die im Rezept Spielraum haben, vor allem Kühlschrank und Teigruhe. Alle Zeiten sind Richtwerte. Beim Backen läuft keine Zeit von allein, du startest jede Pause selbst.</p>';
     return { html, bar: [`<button class="btn" data-act="whenGo">${future ? 'So einplanen' : 'Los geht\'s'}</button>`] };
   }
   const fmtG = g => g == null ? '' : (g < 20 ? g.toFixed(1).replace('.', ',').replace(',0', '') : Math.round(g)) + ' g';
@@ -1992,7 +2014,7 @@
           <div class="metric"><span class="num">ca. ${f.hand} Min</span><span>Handarbeit</span></div>
           <div class="metric"><span class="num">${gr.steps.length}</span><span>Schritte</span></div>
         </div>
-        <p class="small muted" style="margin-top:12px">Zeiten ab dem Füttern des Starters, ohne Termin. ${s ? `Starter ${esc(s.name)}: Reifezeit ${fmtShort(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C.` : 'Standardwerte, kein aktiver Starter.'} Danach ${f.ryeRest ? '12 bis 24 Std. ruhen lassen' : 'mindestens 1 Std. auskühlen'}.</p></div>`;
+        <p class="small muted" style="margin-top:12px">Zeiten ab dem Füttern des Starters. ${s ? `Starter ${esc(s.name)}: Reifezeit ${fmtShort(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C.` : 'Standardwerte, kein aktiver Starter.'} Danach ${f.ryeRest ? '12 bis 24 Std. ruhen lassen' : 'mindestens 1 Std. auskühlen'}.</p></div>`;
       html += `<div class="card">${stepsHtml(gr, spec, d)}</div>`;
       html += `<p class="footnote">Tipp auf einen Schritt für die Einzelheiten. In Klammern steht, wie weit sich die Pause strecken oder kürzen lässt. Gare- und Backzeiten kommen aus dem Quellrezept und sind grob auf deine Raumtemperatur und dein Gewicht umgerechnet. Die Reifezeit des Starters kommt von dir. Handarbeit ist geschätzt.</p>`;
       btns = ['<button class="btn" data-act="bakeNow">Backen</button>'];
@@ -2117,14 +2139,14 @@
     return a % 60 || b % 60 || a < 60 ? `${fmtShortMin(a)} bis ${fmtShortMin(b)}` : `${a / 60} bis ${b / 60} Std.`;
   };
   function renderBake() {
-    const bk = state.bake, data = bakeData(bk), { steps } = data;
+    const bk = state.bake, data = viewData(bk), { steps } = data;
     const s = steps[bk.i], next = steps[bk.i + 1] || data.end, view = ui.bakeView;
-    const p = bk.phase === 'pause' ? pauseInfo(bk, data) : null, ev = p && p.ev, due = p && ev.t <= Date.now();
+    const ready = bk.phase === 'ready', p = ready || bk.phase === 'pause' ? pauseInfo(bk, data) : null, ev = p && p.ev, due = p && !ready && ev.t <= Date.now();
     const finish = bk.pizza ? 'Pizza ist fertig' : 'Brot ist fertig';
     let body, prim;
     if (view === 'uebersicht') {
-      body = `<ol class="ck-list">${steps.map((x, i) => `<li><button data-act="bakeJump" data-arg="${i}" class="${i === bk.i ? 'cur' : ''}${bk.done.includes(i) ? ' done' : ''}"><span class="num">${i + 1}</span><span>${esc(x.label)}${x.subs.length ? `<small>danach ${subsText(x)}</small>` : ''}</span><span class="num t">${bk.done.includes(i) ? (i === bk.i ? 'Pause' : 'erledigt') : fmtWhen(x.t - (x.prep || 0) * 60000)}</span></button></li>`).join('')}</ol>
-        <p class="ck-small">${data.doneWord} <b data-last="${data.last}">${fmtDay(data.last)}</b>. Tipp auf einen Schritt, um dort weiterzumachen. Die Uhrzeiten rechnen sich neu, sobald du ihn abhakst.</p>
+      body = `<ol class="ck-list">${steps.map((x, i) => `<li><button data-act="bakeJump" data-arg="${i}" class="${i === bk.i ? 'cur' : ''}${bk.done.includes(i) ? ' done' : ''}"><span class="num">${i + 1}</span><span>${esc(x.label)}${steps[i + 1] || data.end ? `<small>dann ${fmtShortMin(Math.round(((steps[i + 1] || data.end).at - x.at) * 12) * 5)} Pause${x.subs.length ? ', dabei ' + subsText(x) : ''}</small>` : ''}</span><span class="num t">${bk.done.includes(i) && i !== bk.i ? 'erledigt' : i === bk.i && p ? (ready ? 'Zeit steht' : 'Pause') : ''}</span></button></li>`).join('')}</ol>
+        <p class="ck-small">${data.doneWord} <b data-last="${data.last}">${fmtDay(data.last)}</b>, wenn du alles direkt hintereinander machst. Tipp auf einen Schritt, um dort weiterzumachen.</p>
         <button class="btn ghost" style="margin-top:16px" data-act="copyPlan">Zeitplan kopieren</button>
         <button class="btn ghost" style="margin-top:10px" data-act="bakeEnd">Backen beenden</button>`;
       prim = 'Zurück zum Schritt';
@@ -2136,23 +2158,32 @@
       const outside = p.key && p.gap >= 2 && !isInWorkWindow(new Date(p.next.t));
       const off = p.key && p.key !== 'cold' && (p.gap < p.min - 0.01 || p.gap > p.max + 0.01);
       const rest = p.key === 'cold' ? pizzaRest(bk.pizza.kind, bk.d.cold) : 0, cold = p.key === 'cold' && bk.d.cold > 0;
-      const adj = `<div class="ck-adj"><button data-act="pauseAdj" data-arg="-1" aria-label="kürzer">−</button><div><b class="num">${p.key === 'cold' ? (cold ? fmtShortMin(Math.round(bk.d.cold * 12) * 5) : 'Ohne Kühlschrank') : fmtShortMin(Math.round(p.gap * 60))}</b><small>${p.key === 'cold' ? `${cold ? 'im Kühlschrank, dann ' : ''}${fmtShortMin(Math.round(rest * 12) * 5)} bei Raumtemperatur` : p.key ? `Rezept: ${p.text || fmtSpan(p)}` : 'feste Pause'}</small></div><button data-act="pauseAdj" data-arg="1" aria-label="länger">+</button></div>`;
-      const timer = due ? '' : timerLink(ev.t);
+      const adj = `<div class="ck-adj"><button data-act="pauseAdj" data-arg="-1" aria-label="kürzer">−</button><div><b class="num">${p.key === 'cold' ? (cold ? fmtShortMin(Math.round(bk.d.cold * 12) * 5) : 'Ohne Kühlschrank') : fmtShortMin(Math.round(p.gap * 60))}</b><em>fertig <span ${ready ? `data-fin="${Math.round(p.gap * H)}"` : ''}>${fmtDay(p.next.t)}</span></em><small>${p.key === 'cold' ? `${cold ? 'im Kühlschrank, dann ' : ''}${fmtShortMin(Math.round(rest * 12) * 5)} bei Raumtemperatur` : p.key ? `Rezept: ${p.text || fmtSpan(p)}` : 'feste Pause'}</small></div><button data-act="pauseAdj" data-arg="1" aria-label="länger">+</button></div>`;
+      const timer = due || ready ? '' : timerLink(ev.t);
+      const after = t => `nach ${fmtShortMin(Math.round((t - s.t) / 300000) * 5)}`;
       const tasks = s.subs.map(x => `<button class="ck-item ck-task${x.done ? ' on' : ''}" data-act="subTick" data-arg="${x.id}" aria-pressed="${!!x.done}"><span class="ck-box"></span><span class="ck-name">${esc(x.label)}${(x.items || []).map(y => `<small data-g="${y.g}">${esc(y.name)}: ${fmtG(y.g)}</small>`).join('')}</span><span class="t">${x.done ? '' : fmtDay(x.t)}</span></button>`).join('');
-      body = `<div class="ck-kicker">${due ? 'Jetzt dran' : 'Pause'}</div>
+      if (ready) body = `<div class="ck-kicker">Die Zeit läuft noch nicht</div>
+        <h2 class="ck-title">${esc(s.pause)}</h2>
+        <p class="ck-do">Stell die Dauer ein. Los geht es erst, wenn du auf "Zeit starten" tippst.</p>
+        ${bk.eat && p.key === 'cold' ? `<p class="ck-small">${Math.abs(p.next.t - bk.eat) < 40 * 60000 ? `Vorschlag, damit ihr ${fmtDay(bk.eat)} essen könnt.` : `Geplant war Essen ${fmtDay(bk.eat)}. Das geht sich mit den Zeiten aus dem Rezept nicht mehr aus.`}</p>` : ''}
+        ${adj}
+        <a class="btn ghost" data-act="timeStart" data-timer="${Date.now() + ev.t - s.t}" data-fix href="${shortcutUrl(Math.max(1, Math.round((ev.t - s.t) / 60000)))}">Zeit und iPhone-Timer starten</a>
+        ${s.subs.length ? `<h3 class="ck-group">In dieser Pause</h3><div class="ck-tasks">${s.subs.map(x => `<div class="ck-item flat ck-task"><span class="ck-name">${esc(x.label)}</span><span class="t">${after(x.t)}</span></div>`).join('')}</div>` : ''}
+        ${learnHtml(noteFor(data, s, p, false))}`;
+      else body = `<div class="ck-kicker">${due ? 'Jetzt dran' : 'Zeit läuft'}</div>
         <h2 class="ck-title">${esc(due ? ev.label : s.pause)}</h2>
-        ${due ? `<p class="ck-do">${ev === p.next && ev !== data.end ? `Die Pause ist um. Schau auf den Teig, dann geht es weiter.` : ev.do}</p><p class="ck-left" style="margin-top:8px">Fällig <span data-rel="${ev.t}">${fmtRel(ev.t)}</span></p>`
-          : `<div class="ck-until"><span>${esc(ev.label)}</span><b class="num">${fmtDay(ev.t)}</b></div><p class="ck-left">Noch <span class="num" data-to="${ev.t}">${fmtCountdown(ev.t)}</span></p>`}
-        ${tasks ? `${timer}<h3 class="ck-group">In dieser Pause</h3><div class="ck-tasks">${tasks}</div><h3 class="ck-group">Ganze Pause bis ${fmtDay(p.next.t)}</h3>${adj}` : `${adj}${timer}`}
+        ${due ? `<p class="ck-do">${ev === p.next && ev !== data.end ? 'Die Zeit ist um. Schau auf den Teig. Ist er so weit, geht es weiter, sonst gib ihm mehr Zeit.' : ev.do}</p><p class="ck-left" style="margin-top:8px">Zeit um <span data-rel="${ev.t}">${fmtRel(ev.t)}</span></p>`
+          : `<div class="ck-until"><span>${ev === p.next ? 'Fertig' : 'Als Nächstes: ' + esc(ev.label)}</span><b class="num">${fmtDay(ev.t)}</b></div><p class="ck-left">Noch <span class="num" data-to="${ev.t}">${fmtCountdown(ev.t)}</span></p>`}
+        ${tasks ? `${timer}<h3 class="ck-group">In dieser Pause</h3><div class="ck-tasks">${tasks}</div><h3 class="ck-group">Ganze Pause</h3>${adj}` : `${adj}${timer}`}
         ${off ? '<p class="ck-warn">Das liegt außerhalb der Spanne aus dem Rezept. Geh nach dem Teig.</p>' : ''}
         ${outside && !due ? `<p class="ck-warn">${esc(p.next.label)} (${fmtDay(p.next.t)}) liegt außerhalb deiner Zeiten. Mit − und + kannst du es verschieben.</p>` : ''}
         ${learnHtml(noteFor(data, s, p, due))}
-        ${ev === p.next ? '' : `<div class="ck-next"><small>Danach</small>${esc(p.next.label)}</div>`}
-        <label class="ck-since">Pause läuft seit <input type="time" data-inp="pauseStart" value="${hhmmStr(new Date(s.t))}"></label>
+        ${ev === p.next && ev === data.end ? '' : `<div class="ck-next"><small>Danach</small>${esc(p.next.label)}</div>`}
+        <label class="ck-since">Zeit läuft seit <input type="time" data-inp="pauseStart" value="${hhmmStr(new Date(s.t))}"></label>
         <p class="ck-small">${data.doneWord} ${fmtDay(data.last)}. <button class="ck-link" data-act="push" data-arg="timer">Timer geht nicht?</button></p>`;
-      prim = p.open ? SUB_BTN[p.open.kind] : p.next === data.end ? finish : due ? 'Weiter' : 'Pause beenden';
+      prim = ready ? 'Zeit starten' : p.open ? subBtn(s, p.open) : p.next === data.end ? finish : due ? 'Weiter' : 'Pause beenden';
     } else {
-      const t = s.t - (s.prep || 0) * 60000, early = t > Date.now() + 10 * 60000, tasks = subsText(s);
+      const t = s.t - (s.prep || 0) * 60000, early = bk.waiting && t > Date.now() + 10 * 60000, tasks = subsText(s);
       const tip = s.tip ? `<p>${s.tip}</p>` : bk.bread && (s.kind === 'knead' || s.kind === 'mix') ? DOUGH_HELP.map(([q, a]) => `<p><b>${q}</b><br>${a}</p>`).join('') : '';
       body = `${early ? `<div class="ck-kicker">Geplant ${fmtDay(t)}</div>` : ''}
         <h2 class="ck-title">${esc(s.label)}</h2>
@@ -2161,16 +2192,16 @@
         ${s.items.length ? `<div class="ck-items">${s.items.map((x, k) => cookItem(x, `${s.i}:${k}`, !!bk.checks[`${s.i}:${k}`])).join('')}</div>` : ''}
         ${learnHtml(noteFor(data, s, null))}
         ${tip ? `<details class="more"><summary>Tipp</summary><div class="ck-tip">${tip}</div></details>` : ''}
-        ${next ? `<div class="ck-next"><small>Als Nächstes</small>${fmtShortMin(Math.round((next.t - s.t) / 60000))} Pause${tasks ? `, dabei ${tasks}` : ''}. Dann ${esc(next.label)}.</div>` : ''}`;
+        ${next ? `<div class="ck-next"><small>Danach</small>${fmtShortMin(Math.round((next.at - s.at) * 12) * 5)} Pause${tasks ? `, dabei ${tasks}` : ''}. Dann ${esc(next.label)}.</div>` : ''}`;
       prim = next ? 'Erledigt' : finish;
     }
-    const canBack = view !== 'schritt' || bk.i > 0 || bk.phase === 'pause';
+    const canBack = view !== 'schritt' || bk.i > 0 || bk.phase !== 'do';
     return `<div class="ck-top"><button class="x" data-act="bakeClose" aria-label="Schließen"><svg class="sketch" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-x"/></svg></button>
         <button class="pill${view === 'uebersicht' ? ' on' : ''}" data-act="bakeView" data-arg="uebersicht">Schritt ${bk.i + 1} von ${steps.length}</button><button class="pill${view === 'zutaten' ? ' on' : ''}" data-act="bakeView" data-arg="zutaten">Zutaten</button></div>
       <div class="ck-prog"><div style="width:${(bk.i + (p ? 0.5 : 0)) / steps.length * 100}%"></div></div>
       <div class="ck-sub">${esc(bk.name)}</div>
-      <div class="ck-body" id="ck-body">${body}</div>
-      <div class="ck-nav"><button class="btn ghost" data-act="bakePrev" ${canBack ? '' : 'disabled'}>Zurück</button><button class="btn${p && !due && view === 'schritt' ? ' ghost' : ''}" data-act="bakeNext">${prim}</button></div>`;
+      <div class="ck-body" id="ck-body" data-phase="${bk.phase}">${body}</div>
+      <div class="ck-nav"><button class="btn ghost" data-act="bakePrev" ${canBack ? '' : 'disabled'}>Zurück</button><button class="btn${p && !due && !ready && view === 'schritt' ? ' ghost' : ''}" data-act="bakeNext">${prim}</button></div>`;
   }
   // Bildschirm anlassen, solange ein Handgriff offen ist
   let wake = null;
@@ -2382,7 +2413,7 @@
     }).join('');
     const days = []; sel.hands.forEach(q => { const d = new Date(q.t); if (!days.some(y => dayKey(y) === dayKey(d))) days.push(d); });
     html += `<h3 class="section-head">Arbeitest du da?</h3>${daysHtml(days)}
-      <p class="footnote">Die App verschiebt ${c.kind === 'blech' ? 'nur die Gehzeit' : c.kind === 'poolish' ? 'Poolish (8 bis 16 Std.) und Kühlschrank (bis 48 Std.)' : 'Starter und Kühlschrank (bis 72 Std.)'}. Läuft unterwegs etwas früher oder später, ${c.kind === 'blech' ? 'rücken die Zeiten mit' : 'gleicht der Kühlschrank das aus und die Essenszeit bleibt, soweit es geht'}.</p>`;
+      <p class="footnote">Die App verschiebt ${c.kind === 'blech' ? 'nur die Gehzeit' : c.kind === 'poolish' ? 'Poolish (8 bis 16 Std.) und Kühlschrank (bis 48 Std.)' : 'Starter und Kühlschrank (bis 72 Std.)'}. Beim Backen läuft keine Zeit von allein, du startest jede Pause selbst.${c.kind === 'blech' ? '' : ' Beim Kaltstellen schlägt dir die App die Dauer vor, die zur Essenszeit passt.'}</p>`;
     return { html, bar: [`<button class="btn" data-act="pzGo">${future ? 'So einplanen' : 'Los geht\'s'}</button>`] };
   }
   function pageAbout() {
@@ -2437,12 +2468,13 @@
   function tickLive() {
     document.querySelectorAll('[data-rel]').forEach(el => { el.textContent = fmtRel(Number(el.dataset.rel)); });
     document.querySelectorAll('[data-to]').forEach(el => { el.textContent = fmtCountdown(Number(el.dataset.to)); });
-    document.querySelectorAll('[data-timer]').forEach(el => {
+    document.querySelectorAll('[data-fin]').forEach(el => { el.textContent = fmtDay(Date.now() + Number(el.dataset.fin)); });
+    document.querySelectorAll('[data-timer]:not([data-fix])').forEach(el => {
       const min = Math.max(1, Math.round((Number(el.dataset.timer) - Date.now()) / 60000));
       el.href = shortcutUrl(min); el.querySelector('span').textContent = fmtShortMin(min);
     });
     // Pause gerade abgelaufen: Anzeige umschalten
-    const due = document.querySelector('#bake [data-timer]');
+    const due = document.querySelector('#bake [data-timer]:not([data-fix])');
     if (due && Number(due.dataset.timer) <= Date.now()) render();
   }
 
@@ -2604,7 +2636,7 @@
     bakeJump: i => {
       const bk = state.bake; i = Number(i);
       if (i !== bk.i) {
-        bk.i = i; bk.phase = 'do'; bk.hold = 0; bk.done = bk.done.filter(x => x < i);
+        bk.i = i; bk.phase = 'do'; bk.hold = 0; bk.waiting = false; bk.done = bk.done.filter(x => x < i); bk.ran = (bk.ran || []).filter(x => x < i);
         Object.keys(bk.subs).forEach(k => { if (parseInt(k, 10) >= i) delete bk.subs[k]; });
       }
       ui.bakeView = 'schritt'; saveState(); render();
@@ -2612,14 +2644,15 @@
     bakePrev: () => {
       const bk = state.bake;
       if (ui.bakeView !== 'schritt') ui.bakeView = 'schritt';
-      else if (bk.phase === 'pause') bk.phase = 'do';
-      else if (bk.i > 0) { bk.i -= 1; bk.phase = bk.done.includes(bk.i) ? 'pause' : 'do'; }
+      else if (bk.phase !== 'do') bk.phase = 'do';
+      else if (bk.i > 0) { bk.i -= 1; bk.phase = (bk.ran || []).includes(bk.i) ? 'pause' : 'do'; }
       saveState(); render();
     },
     bakeNext: () => {
       const bk = state.bake;
       if (ui.bakeView !== 'schritt') { ui.bakeView = 'schritt'; render(); return; }
       const data = bakeData(bk), s = data.steps[bk.i];
+      if (bk.phase === 'ready') { ACT.timeStart(); return; }
       if (bk.phase === 'pause') {
         const open = s.subs.find(x => !x.done);
         if (open) { ACT.subTick(open.id); return; }
@@ -2628,12 +2661,21 @@
       }
       if (!data.steps[bk.i + 1] && !data.end) { finishBake(); return; }
       if (!bk.done.includes(bk.i)) {
-        anchorStep(bk, s, Date.now());
-        bk.done.push(bk.i);
+        bk.done.push(bk.i); bk.waiting = false;
         starterFollows(data.starter, s, bk);
+        anchorStep(bk, s, Date.now()); // vorläufig, damit die vorgeschlagene Dauer passt
         keepEat(bk);
       }
-      bk.phase = 'pause';
+      bk.phase = bk.ran.includes(bk.i) ? 'pause' : 'ready';
+      saveState(); render();
+    },
+    timeStart: () => {
+      const bk = state.bake; if (!bk || bk.phase !== 'ready') return;
+      const hold = bk.hold;
+      anchorStep(bk, bakeData(bk).steps[bk.i], Date.now());
+      bk.hold = hold;
+      bk.ran.push(bk.i); bk.phase = 'pause';
+      if (bk.i < 2) keepEat(bk);
       saveState(); render();
     },
     // Handgriff in der Pause abhaken oder zurücknehmen
@@ -2654,10 +2696,10 @@
       saveState(); render();
     },
     pauseAdj: dir => {
-      const bk = state.bake, p = pauseInfo(bk, bakeData(bk)); if (!p) return;
+      const bk = state.bake, p = pauseInfo(bk, viewData(bk)); if (!p) return;
       if (p.key === 'cold') {
         bk.d.cold = clamp(Math.round(bk.d.cold) + Number(dir), 0, PIZZAS[bk.pizza.kind].cold);
-        bk.eat = bakeData(bk).last;
+        bk.eat = viewData(bk).last;
       } else if (p.key) {
         const st = p.gap >= 4 ? 0.5 : 0.25;
         const g = clamp((Number(dir) > 0 ? Math.floor(p.gap / st + 1.001) : Math.ceil(p.gap / st - 1.001)) * st, Math.min(p.min, p.gap, Math.max(0.25, p.min * 0.5)), p.max * 1.5);
@@ -2781,7 +2823,10 @@
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled || !el.dataset.act) return;
     const fn = ACT[el.dataset.act];
-    if (fn) { e.preventDefault(); fn(el.dataset.arg, el); }
+    if (!fn) return;
+    const url = el.tagName === 'A' ? el.href : ''; // vor dem Neuzeichnen merken
+    e.preventDefault(); fn(el.dataset.arg, el);
+    if (url) window.location.href = url; // z. B. Kurzbefehl für den iPhone-Timer
   });
   document.addEventListener('input', e => {
     const el = e.target, k = el.dataset && el.dataset.inp;

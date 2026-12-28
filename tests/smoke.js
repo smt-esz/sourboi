@@ -1,4 +1,4 @@
-// Smoke-Test für DoughBoi (ab v15, Reiter: Jetzt, Teige, Gläser, Mehr). Start aus dem Repo-Ordner:
+// Smoke-Test für DoughBoi (ab v16, Reiter: Jetzt, Teige, Gläser, Mehr). Start aus dem Repo-Ordner:
 //   python3 -m http.server 8765 &   dann   node tests/smoke.js   (oder ein Teil: node tests/smoke.js c)
 // Prüft bei 360 px Breite: keine JS-Fehler, kein Überlauf nach rechts,
 // Summenprobe (Zutaten ergeben das Teiggewicht) für alle Schnellwahl-Brote und alle
@@ -17,8 +17,9 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 360, height: 780 } });
   page.setDefaultTimeout(5000);
-  const errors = [];
+  const errors = []; let shortcuts = 0;
   page.on('pageerror', e => errors.push(String(e)));
+  page.on('request', r => { if (/^shortcuts:/.test(r.url())) shortcuts++; });
   page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   page.on('dialog', d => d.accept());
   await page.goto(URL);
@@ -44,7 +45,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
       const v = await page.evaluate(() => {
         const b = document.querySelector('.ck-title').getBoundingClientRect(), c = document.querySelector('#ck-body').getBoundingClientRect();
         const num = x => parseFloat(x.replace(',', '.')) || 0, q = x => document.querySelector('#bake ' + x);
-        return { ok: b.top >= c.top - 1, title: q('.ck-title').textContent, pause: !!q('.ck-adj'), href: (q('[data-timer]') || {}).href || '',
+        return { ok: b.top >= c.top - 1, phase: document.querySelector('#ck-body').dataset.phase, title: q('.ck-title').textContent, pause: document.querySelector('#ck-body').dataset.phase === 'pause', href: (q('[data-timer]') || {}).href || '',
           g: [...document.querySelectorAll('.ck-items .ck-item')].map(e => [e.querySelector('.ck-name').textContent, num(e.querySelector('.num').textContent)]),
           tasks: [...document.querySelectorAll('.ck-task')].map(e => e.querySelector('.ck-name').firstChild.textContent), taskG: [...document.querySelectorAll('.ck-task [data-g]')].reduce((a, e) => a + Number(e.dataset.g), 0),
           open: document.querySelectorAll('.ck-task:not(.on)').length, note: !!q('.ck-learn p'), prim: q('[data-act="bakeNext"]').textContent };
@@ -54,6 +55,16 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
       if (!v.note) fail(`${label}: keine Notiz bei "${v.title}"`);
       if (/undefined|NaN/.test(await page.textContent('#bake'))) fail(`${label}: undefined oder NaN bei "${v.title}"`);
       await overflow(`${label} ${v.title}`);
+      if (v.phase === 'ready') { // Uhr steht: Dauer und Endzeit ändern sich zusammen, dann selbst starten
+        const box = () => page.$eval('#bake .ck-adj', e => [e.querySelector('b').textContent, e.querySelector('em').textContent]);
+        const a = await box(); await page.click('#bake [data-act="pauseAdj"][data-arg="1"]'); let z = await box();
+        if (z[0] === a[0]) { await page.click('#bake [data-act="pauseAdj"][data-arg="-1"]'); z = await box(); }
+        if (z[0] === a[0] || z[1] === a[1]) fail(`${label}: Dauer oder Endzeit bei "${v.title}" bleibt stehen (${a} auf ${z})`);
+        if (v.prim !== 'Zeit starten') fail(`${label}: kein Startknopf bei "${v.title}"`);
+        await page.click('#bake [data-act="bakeNext"]');
+        if ((await box())[0] !== z[0]) fail(`${label}: Dauer springt beim Start (${z[0]} auf ${(await box())[0]})`);
+        continue;
+      }
       if (/ist fertig$/.test(v.prim)) { if (!v.pause) main++; break; }
       if (!v.pause) { main++; sum += (/^Starter füttern/.test(v.title) ? v.g.slice(3) : v.g).filter(([n]) => !/^(Der ganze Sauerteig|Quellstück)/.test(n)).reduce((a, [, g]) => a + g, 0); }
       else if (v.open === v.tasks.length) {
@@ -254,6 +265,14 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   for (const el of await page.$$eval('#bake .ck-item', e => e.map(x => x.dataset.arg))) await page.click(`#bake [data-act="bakeCheck"][data-arg="${el}"]`);
   await page.click('#bake [data-act="bakeNext"]');
   if (!(await page.textContent('#bake')).includes('Teig ruht ohne Salz')) fail('Nach dem Mischen kommt keine Pause');
+  // Eine Stunde liegen lassen: nichts läuft. Erst der eigene Start zählt.
+  await page.clock.setFixedTime(new Date(Date.now() + 3600000)); await page.reload(); await page.click('#main [data-act="bakeOpen"]');
+  if (!(await page.textContent('#bake')).includes('Die Zeit läuft noch nicht')) fail('Die Zeit ist von allein losgelaufen');
+  if (await page.isDisabled('#bake [data-act="bakePrev"]')) fail('Zurück ist gesperrt, solange die Zeit steht');
+  await page.click('#bake a[data-act="timeStart"]'); await page.waitForTimeout(300);
+  if (!shortcuts) fail('Zeit und iPhone-Timer starten ruft den Kurzbefehl nicht auf');
+  if (!/^(59:5\d|1:00:00)$/.test(await page.textContent('#bake [data-to]'))) fail('Nach dem Start fehlt Zeit: ' + await page.textContent('#bake [data-to]'));
+  await page.clock.setFixedTime(new Date());
   const fridge = await page.evaluate(() => JSON.parse(localStorage.getItem('sourboi_v3')).starters[0].storageMode);
   if (fridge !== 'kuehlschrank') fail('Rest im Glas wurde nicht in den Kühlschrank gestellt');
   await page.click('#bake [data-act="bakeClose"]');
@@ -337,10 +356,10 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   await page.click('#push [data-act="pzWhen"]');
   await page.fill('[data-inp="pzEat"]', '2027-01-16T18:30'); await page.dispatchEvent('[data-inp="pzEat"]', 'change');
   await page.click('#push [data-act="pzGo"]');
-  await page.click('#bake [data-act="bakeNext"]');
+  await page.click('#bake [data-act="bakeNext"]'); await page.click('#bake [data-act="bakeNext"]');
   await page.clock.setFixedTime(new Date('2027-01-14T18:00:00')); await page.reload();
   await page.click('#main [data-act="bakeOpen"]');
-  await page.click('#bake [data-act="bakeNext"]'); await page.click('#bake [data-act="bakeNext"]');
+  for (let k = 0; k < 3; k++) await page.click('#bake [data-act="bakeNext"]');
   await page.click('#bake [data-act="bakeView"][data-arg="uebersicht"]');
   if (!/18:[1-4]\d$/.test(await page.textContent('#bake [data-last]'))) fail('Essenszeit verschiebt sich: ' + await page.textContent('#bake [data-last]'));
   // Zweiter Teig daneben: beide auf "Jetzt", beide öffnen
