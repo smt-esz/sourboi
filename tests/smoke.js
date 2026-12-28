@@ -39,7 +39,8 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
 
   // Kochmodus von vorne bis zum letzten Knopf durchtippen, Mengen sammeln
   const walk = async (label) => {
-    let sum = 0, main = 0; const titles = [];
+    let sum = 0, main = 0, frame = ''; const titles = [];
+    const pos = sel => page.$$eval(sel, e => e.map(x => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join('/'); }).join(' '));
     for (let k = 0; ; k++) {
       if (k > 40) { fail(label + ' endet nicht'); break; }
       const v = await page.evaluate(() => {
@@ -50,18 +51,26 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
           tasks: [...document.querySelectorAll('.ck-task')].map(e => e.querySelector('.ck-name').firstChild.textContent), taskG: [...document.querySelectorAll('.ck-task [data-g]')].reduce((a, e) => a + Number(e.dataset.g), 0),
           open: document.querySelectorAll('.ck-task:not(.on)').length, note: !!q('.ck-learn p'), prim: q('[data-act="bakeNext"]').textContent };
       });
+      const fr = await pos('#bake .ck-top button, #bake .ck-nav button');
+      if (frame && fr !== frame) fail(`${label}: Knöpfe wandern bei "${v.title}": ${frame} zu ${fr}`);
+      frame = fr;
       titles.push(v.title, ...v.tasks);
-      if (!v.ok) fail(`${label}: Titel "${v.title}" liegt außerhalb des Bildes`);
+      if (!v.ok && !v.pause) fail(`${label}: Titel "${v.title}" liegt außerhalb des Bildes`);
       if (!v.note) fail(`${label}: keine Notiz bei "${v.title}"`);
       if (/undefined|NaN/.test(await page.textContent('#bake'))) fail(`${label}: undefined oder NaN bei "${v.title}"`);
       await overflow(`${label} ${v.title}`);
       if (v.phase === 'ready') { // Uhr steht: Dauer und Endzeit ändern sich zusammen, dann selbst starten
-        const box = () => page.$eval('#bake .ck-adj', e => [e.querySelector('b').textContent, e.querySelector('em').textContent]);
+        const box = () => page.$eval('#bake .ck-adj', e => [e.querySelector('b').textContent, (document.querySelector('.ck-result') || {}).textContent]);
         const a = await box(); await page.click('#bake [data-act="pauseAdj"][data-arg="1"]'); let z = await box();
         if (z[0] === a[0]) { await page.click('#bake [data-act="pauseAdj"][data-arg="-1"]'); z = await box(); }
         if (z[0] === a[0] || z[1] === a[1]) fail(`${label}: Dauer oder Endzeit bei "${v.title}" bleibt stehen (${a} auf ${z})`);
+        const p0 = await pos('#bake .ck-adj'); await page.click('#bake [data-act="pastAdj"][data-arg="1"]'); const p1 = await pos('#bake .ck-adj');
+        if (p0 !== p1) fail(`${label}: Regler springen bei "${v.title}": ${p0} zu ${p1}`);
+        await page.click('#bake [data-act="pastAdj"][data-arg="-1"]');
         if (v.prim !== 'Zeit starten') fail(`${label}: kein Startknopf bei "${v.title}"`);
         await page.click('#bake [data-act="bakeNext"]');
+        if (!(await page.evaluate(() => document.querySelector('.ck-title').getBoundingClientRect().top >= document.querySelector('#ck-body').getBoundingClientRect().top - 1))) fail(`${label}: Titel nach dem Start nicht im Bild`);
+        await page.click('#bake [data-act="adjToggle"]');
         if ((await box())[0] !== z[0]) fail(`${label}: Dauer springt beim Start (${z[0]} auf ${(await box())[0]})`);
         continue;
       }
@@ -71,6 +80,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
         sum += v.taskG;
         if (v.href && !/^shortcuts:\/\/run-shortcut\?name=Timer&input=text&text=\d+$/.test(v.href)) fail(`${label}: Timer-Link falsch: ${v.href}`);
         if (!v.href) fail(`${label}: Pause "${v.title}" ohne Timer`);
+        if (!(await page.$('#bake .ck-adj'))) await page.click('#bake [data-act="adjToggle"]');
         const gap = () => page.textContent('#bake .ck-adj b'), g0 = await gap();
         await page.click('#bake [data-act="pauseAdj"][data-arg="1"]');
         if (await gap() === g0) await page.click('#bake [data-act="pauseAdj"][data-arg="-1"]');
@@ -338,6 +348,17 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
         }
       }
     }
+    // Pizzazeit: der früheste Vorschlag liegt immer im eingestellten Fenster
+    for (const [now, a, b] of [['2027-01-13T21:30:00', '17:00', '19:00'], ['2027-01-13T06:00:00', '17:00', '19:00'], ['2027-01-13T16:00:00', '17:00', '19:00'], ['2027-01-13T22:00:00', '12:00', '13:00']]) {
+      await page.clock.setFixedTime(new Date(now)); await setBread('weiss');
+      await page.evaluate(([a, b]) => { const s = JSON.parse(localStorage.sourboi_v3); s.pizzaWin = [{ start: a, end: b }]; localStorage.sourboi_v3 = JSON.stringify(s); }, [a, b]);
+      await pzOpen(kind); await page.click('#push [data-act="pzWhen"]'); await page.click('#push [data-act="pzEntry"][data-arg="new"]');
+      for (const t of (await page.$$eval('#push .chip[data-act="pzEat"]', e => e.map(x => x.dataset.arg.slice(-5)))).concat((await page.inputValue('[data-inp="pzEat"]')).slice(-5))) if (t < a || t > b) fail(`Pizza ${kind}: Vorschlag ${t} liegt nicht zwischen ${a} und ${b}`);
+      await page.click('#push .chip[data-act="pzEat"]');
+      if (!(await page.$('#push [data-act="pzGo"]'))) fail(`Pizza ${kind} ${now}: frühester Vorschlag ohne Plan`);
+    }
+    await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3); delete s.pizzaWin; localStorage.sourboi_v3 = JSON.stringify(s); });
+    await page.clock.setFixedTime(new Date('2027-01-13T17:00:00'));
     // Komplett durchspielen
     await setBread('weiss'); await pzOpen(kind);
     await page.click('#push [data-act="pzWhen"]');
@@ -414,12 +435,41 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   await tab('heute');
   if (!(await page.textContent('#main')).includes('Kein Teig unterwegs')) fail('Brot läuft nach Beenden noch');
 
+  // Kopfzeile mit Zurück bleibt beim Scrollen stehen
+  await setBread('weiss'); await page.reload(); await tab('brot'); await page.click('#main [data-act="openPreset"]');
+  if ((await page.evaluate(() => { const p = document.querySelector('#push'); p.scrollTop = 400; const h = p.querySelector('.pagehead').getBoundingClientRect(), s = p.querySelector('.seg-sticky').getBoundingClientRect(); return p.scrollTop > 50 && Math.round(h.top) === 0 && Math.abs(s.top - h.bottom) < 2; })) !== true) fail('Kopfzeile bleibt beim Scrollen nicht stehen');
+  await page.click('#push [data-act="back"]');
   // Anpassen
   await tab('brot');
   await page.click('#main [data-act="openPreset"] >> nth=0');
   await page.click('#push [data-act="adjust"]');
   for (const v of ['teig', 'extras', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
 
+  // Ruhezeit lief schon vorher: 9,5 Std., eine davon vorbei, bleiben 8,5 (Fall aus Leonarts Video)
+  await setBread('vollkorn'); await toWhen('ripe'); await page.click('#push [data-act="whenGo"]');
+  const T = x => page.textContent('#bake ' + x), title0 = await T('.ck-title');
+  await page.click('#bake [data-act="bakeNext"]');
+  const rest = await T('.ck-title'), mins = x => { const h = /(\d+) Std/.exec(x), m = /(\d+) Min/.exec(x); return (h ? h[1] * 60 : 0) + (m ? +m[1] : 0); };
+  if (rest === title0 || !(await T('.ck-kicker')).includes('erledigt')) fail('Nach dem Abhaken kommt nicht die Ruhezeit: ' + rest);
+  for (let k = 0; k < 4; k++) await page.click('#bake [data-act="pastAdj"][data-arg="1"]');
+  const total = mins(await T('[data-box="pauseAdj"] b')), past = mins(await T('[data-box="pastAdj"] b')), left = mins(await T('.ck-result b'));
+  if (past !== 60 || Math.abs(total - past - left) > 1) fail(`Ruhezeit ${total}, vorbei ${past}, noch ${left} Min`);
+  await overflow('Ruhezeit einstellen');
+  await page.click('#bake [data-act="bakeNext"]');
+  if (await T('.ck-title') !== rest) fail('Titel springt zum nächsten Schritt');
+  if (!new RegExp(`^${Math.floor((left - 1) / 60)}:|^${Math.floor(left / 60)}:`).test(await T('[data-to]'))) fail('Countdown passt nicht: ' + await T('[data-to]'));
+  // Zurück und nochmal abhaken: die schon vergangene Zeit steht wieder drin
+  await page.click('#bake [data-act="bakePrev"]'); await page.click('#bake [data-act="bakeNext"]');
+  if (mins(await T('[data-box="pastAdj"] b')) !== 60) fail('Vergangene Zeit geht beim Zurückgehen verloren');
+  for (let k = 0; k < 4; k++) await page.click('#bake [data-act="pastAdj"][data-arg="-1"]');
+  if (!(await T('[data-box="pastAdj"] b')).includes('nichts')) fail('Vergangene Zeit lässt sich nicht auf null stellen');
+  await page.click('#bake [data-act="bakeNext"]');
+  // Zeit um: Titel bleibt bei der Ruhezeit, der nächste Schritt steht nur als Ausblick da
+  await page.clock.setFixedTime(new Date(Date.now() + 16 * 3600000)); await page.reload(); await page.click('#main [data-act="bakeOpen"]');
+  if (await T('.ck-title') !== rest || !(await T('.ck-kicker')).includes('Zeit ist um')) fail('Abgelaufene Ruhezeit zeigt ' + await T('.ck-title'));
+  await page.click('#bake [data-act="moreTime"]');
+  if (!/^(30:00|29:5\d)$/.test(await T('[data-to]'))) fail('Mehr Zeit geben: ' + await T('[data-to]'));
+  await page.clock.setFixedTime(new Date());
   // Rückmeldung übersprungen: das Brot steht trotzdem im Verlauf, und zwar einmal
   for (const how of ['back', 'resSkip', 'resSave']) {
     await setBread('weiss'); await toWhen('new'); await page.click('#push [data-act="whenGo"]');

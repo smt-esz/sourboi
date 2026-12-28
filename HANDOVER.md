@@ -184,7 +184,14 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v17 (28.12.2026), Gesamtprüfung: fertiges Brot steht sofort im Verlauf (`finishBake`), die Rückmeldung ergänzt nur. Rohdaten werden vor dem ersten v17-Start nach `sourboi_v3_vor_v17` kopiert, unlesbare nach `sourboi_v3_defekt`. Der Service Worker löscht nur noch eigene Caches und merkt sich keine Fehlerseiten.
 
+- v18 (28.12.2026), nach Leonarts Video: "Erledigt" führt immer zur Ruhezeit dieses Schritts (`ready`), mit Dauer, "Davon schon vorbei" (`ACT.pastAdj`, `bk.from`, `setSince`) und Rest. Der Titel bleibt auch nach Ablauf bei der Ruhezeit, der nächste Schritt steht nur als Ausblick da. In der laufenden Pause liegen dieselben Regler hinter "Zeit anpassen".
+
+- v18 außerdem: Pizza-Essenszeiten `state.pizzaWin` (Standard 17 bis 19 Uhr, unter "Deine Zeiten"). `pizzaSlot` legt "Am frühesten" in dieses Fenster. Eine genaue Uhrzeit darf davon abweichen.
+
 ### Entscheidungen von Leonart (28.12.2026)
+- Der Rahmen steht fest: Kopfzeile, Reiter und Knöpfe bleiben an ihrer Stelle, gescrollt wird nur der Inhalt. Im Kochmodus liegt der iPhone-Timer immer direkt über den Knöpfen (`slot`). Der Test misst die Positionen.
+- Kein Pizza-Frühstück: automatische Vorschläge nur zur Pizzazeit.
+- Ruhezeiten müssen auch rückwirkend beginnen können ("davon schon 1 Std. vorbei, bleiben 8,5").
 - Keine Ruhezeit startet automatisch. Dauer und Endzeit immer zusammen zeigen, beides anpassbar.
 - Zu viele kleine Einzelschritte im Kochmodus stören. Was in eine Ruhezeit passt, gehört in die Pause und bekommt keinen eigenen Schritt.
 - Pizza wird vom Essen rückwärts geplant, Brot vom Moment, in dem man loslegt.
