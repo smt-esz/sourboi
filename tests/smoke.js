@@ -530,6 +530,17 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     await page.click('#push [data-act="back"]');
   }
   await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3); s.starters = s.starters.filter(x => x.id !== 'rog1'); localStorage.sourboi_v3 = JSON.stringify(s); }); await page.reload();
+  // Hefe: Umrechner in beide Richtungen, Umschalter in der Pizza
+  await tab('problem'); await page.click('#main [data-arg="yeast"]');
+  const yv = k => page.inputValue(`#push [data-inp="${k}"]`);
+  await page.fill('#push [data-inp="yeastFresh"]', '10'); if (await yv('yeastDry') !== '3,3') fail('Hefe: 10 g frisch ergibt ' + await yv('yeastDry'));
+  await page.fill('#push [data-inp="yeastDry"]', '1,5'); if (await yv('yeastFresh') !== '4,5') fail('Hefe: 1,5 g trocken ergibt ' + await yv('yeastFresh'));
+  await page.fill('#push [data-inp="yeastDry"]', ''); if (/NaN|undefined/.test(await page.textContent('#push'))) fail('Hefe: leeres Feld');
+  await overflow('Hefe umrechnen'); await tab('brot'); await page.click('#main [data-act="openPizza"][data-arg="poolish"]');
+  const yr = () => page.$$eval('#push .row', e => (e.map(x => x.textContent).find(t => /hefe/i.test(t)) || '').replace(/\s/g, ''));
+  const y1 = await yr(); await page.click('#push [data-act="yeast"][data-arg="frisch"]'); const y2 = await yr();
+  if (y1 !== 'Instant-Trockenhefe2g' || y2 !== 'FrischeHefe6g') fail(`Hefe im Poolish: ${y1} zu ${y2}`);
+  await page.click('#push [data-act="yeast"][data-arg="trocken"]'); await tab('brot');
   // Anpassen
   await tab('brot');
   await page.click('#main [data-act="openPreset"] >> nth=0');

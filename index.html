@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   DoughBoi (früher SourBoi) v19: Brot und Pizzateige, Brot-Baukasten. Look aus DoughBoi
-  (Stein, Ziegelrot, Serifen) mit den Bleistiftzeichnungen aus SourBoi.
+  (Stein, Ziegelrot) mit den Bleistiftzeichnungen aus SourBoi.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
 <html lang="de">
@@ -35,8 +35,8 @@
     --accent: var(--crust);
     --warn: var(--warning);
     --ok: var(--ink);
-    --hand: Georgia, "Times New Roman", serif;
-    --pencil: "Patrick Hand", Georgia, serif;
+    --hand: system-ui, -apple-system, sans-serif; /* Überschriften, seit v19 ohne Serifen */
+    --pencil: "Patrick Hand", system-ui, sans-serif;
     --body: system-ui, -apple-system, sans-serif;
     --figures: system-ui, -apple-system, sans-serif;
     --r1: 3px;
@@ -346,6 +346,11 @@
   .ck-result b { display: block; font-size: 1.35rem; } .ck-result + .btn, .ck-adjbtn { margin-top: 14px; }
   .mixrow { padding: 10px 0 4px; border-bottom: 1px solid #C9BFB1; } .mixrow > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
   .mixctl { display: flex; align-items: center; gap: 10px; } .mixctl input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--crust); } .mixctl .iconbtn { border-color: transparent; }
+  /* Eckzahlen über den Zutaten */
+  .keyfig { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--ink); margin-bottom: 14px; }
+  .keyfig .metric { padding: 2px 0 12px; } .keyfig .metric + .metric { border-left: 1px solid #C9BFB1; padding-left: 14px; }
+  .keyfig .metric .num { font: 700 2rem/1.1 var(--figures); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  h1, h2, .brand, .status-big, .ck-title { letter-spacing: -.025em; }
   .ck-shift { margin-top: 18px; }
   .ck-until span { display: block; } .ck-left + .btn { margin-top: 14px; } .ck-tasks { border-top: 1px solid #C9BFB1; margin-top: 8px; }
   .ck-task .t { color: var(--d-soft); font-size: .95rem; white-space: nowrap; }
@@ -611,7 +616,8 @@
     parked: [],
     pizza: null,
     pizzaWin: [{ start: '17:00', end: '19:00' }],
-    shortcut: 'Timer'
+    shortcut: 'Timer',
+    yeast: 'trocken'
   };
 
   function loadState() {
@@ -1702,6 +1708,8 @@
   }
   const pizzaName = c => c.kind === 'blech' ? `Blechpizza, ${c.n} × ${c.wd} × ${c.ln} cm` : `${PIZZAS[c.kind].title}, ${c.balls} × ${c.w} g`;
   // Ruhe nach dem Kühlschrank in Stunden. Poolish: ohne Kaltgare 9, ab 8 Std. Kaltgare 1,75
+  const FRESH = 3, fresh = () => state.yeast === 'frisch';
+  function yeastItem(g, name) { return fresh() ? { name: 'Frische Hefe', g: g * FRESH, hint: `statt ${yeastG(g)} g Trockenhefe` } : { name: name || 'Trockenhefe', g }; }
   function pizzaRest(kind, cold) { return kind === 'sauer' ? 1.5 : cold >= 8 ? 1.75 : 9 - 7.25 * cold / 8; }
   function pizzaSpec(c) {
     if (c.kind === 'poolish') return { poolish: { min: 8, def: 12, max: 16 }, stock: { min: 1, def: 2, max: 99, text: '2 Std., mindestens 1' } };
@@ -1725,8 +1733,8 @@
     const foldWhy = { see: 'Nach jeder Runde ist er straffer und wehrt sich mehr beim Ziehen.', why: 'Falten gibt dem Teig Spannung, ohne das Gas herauszudrücken.' };
     if (c.kind === 'blech') {
       const F = (BLECH_FLOUR[c.base] || 400) * (c.wd * c.ln / 1200) * c.n;
-      add({ kind: 'teig', label: 'Teig kneten', group: 'Teig', prep: 10, pause: 'Teig geht auf', items: [it(flour, F), it('Wasser', F * (65 + c.adj) / 100), it('Salz', F * 0.02), it('Olivenöl', F * 0.025), it('Trockenhefe', F * 0.007)],
-        do: 'Mehl, Hefe, Wasser und Salz mischen. Öl dazu und ungefähr 10 Minuten kneten, bis der Teig glatt ist. Abdecken.', tip: knead, learn: net,
+      add({ kind: 'teig', label: 'Teig kneten', group: 'Teig', prep: 10, pause: 'Teig geht auf', items: [it(flour, F), it('Wasser', F * (65 + c.adj) / 100), it('Salz', F * 0.02), it('Olivenöl', F * 0.025), yeastItem(F * 0.007)],
+        do: (fresh() ? 'Hefe im Wasser auflösen, dann Mehl und Salz dazu.' : 'Mehl, Hefe, Wasser und Salz mischen.') + ' Öl dazu und ungefähr 10 Minuten kneten, bis der Teig glatt ist. Abdecken.', tip: knead, learn: net,
         wait: { see: 'Er ist sichtbar aufgegangen und weich.', why: 'Die Hefe frisst Zucker aus dem Mehl und macht Gas. In einer warmen Küche geht es schneller.' } });
       add({ kind: 'zieh', label: 'Aufs Blech ziehen, Ofen an', flex: 'gehen', pause: 'Teig entspannt sich, Ofen heizt', items: [it('Ofen auf 240 °C Ober-/Unterhitze', null), it('Bleche leicht ölen', null)],
         do: `Schalte zuerst den Ofen ein. Dann den Teig ${c.n > 1 ? 'auf die Bleche verteilen und' : 'aufs Blech geben und'} bis in die Ecken ziehen. Zieht er sich zusammen, kurz warten und nochmal.`,
@@ -1735,7 +1743,7 @@
       add({ kind: 'back', label: 'Belegen und backen', flex: 'zieh', pause: 'Im Ofen', do: `Belegen und ${c.n > 1 ? 'die Bleche nacheinander ' : ''}bei 240 °C backen, ${c.n > 1 ? 'jedes ' : ''}14 bis 20 Minuten.`,
         learn: { why: 'Die Hitze von unten macht den Boden knusprig. Viel nasser Belag hält ihn weich.' }, wait: { why: 'Das Gas dehnt sich aus, der Teig geht noch einmal auf. Danach wird er fest und bräunt.' } });
       const end = { kind: 'end', label: 'Nachschauen', at: at[2] + 14 / 60, note: 'bis 20 Min', do: `Sind Rand und Unterseite goldbraun? Sonst noch ein paar Minuten, bis etwa Minute 20.${c.n > 1 ? ' Dann das nächste Blech, wieder 14 bis 20 Minuten.' : ''}`, learn: { see: 'Heb eine Ecke an. Der Boden soll Farbe haben.' } };
-      return { steps, end, spec, hefe: F * 0.007, starter: null };
+      return { steps, end, spec, hefe: F * 0.007 * (fresh() ? FRESH : 1), starter: null };
     }
     const poo = c.kind === 'poolish', k = c.balls * c.w / (poo ? 1250 : 500);
     const starter = poo ? null : getStarter(c.starterId), jar = starter ? starter.name : 'Starter';
@@ -1743,8 +1751,8 @@
     const up = { see: 'Er ist sichtbar aufgegangen und locker, mit Blasen unter der Oberfläche. Eine Delle geht langsam zurück.', why: `${poo ? 'Die Hefe' : 'Der Sauerteig'} macht Gas, das Klebernetz hält es fest. Dabei entsteht auch Geschmack.` };
     folds.forEach(x => { x.after = up; });
     if (poo) {
-      add({ kind: 'poolish', label: 'Poolish ansetzen', group: 'Poolish', pause: 'Poolish reift', items: [it(flour, 250 * k), it('Wasser', 250 * k), it('Instant-Trockenhefe', 2 * k)],
-        do: 'Mehl und Wasser verrühren, Hefe unterrühren. Abdecken und bei Raumtemperatur stehen lassen.', tip: 'Richtwert für die Teigtemperatur nach dem Rühren: 24 bis 25 °C.',
+      add({ kind: 'poolish', label: 'Poolish ansetzen', group: 'Poolish', pause: 'Poolish reift', items: [it(flour, 250 * k), it('Wasser', 250 * k), yeastItem(2 * k, 'Instant-Trockenhefe')],
+        do: (fresh() ? 'Hefe im Wasser auflösen, Mehl unterrühren.' : 'Mehl und Wasser verrühren, Hefe unterrühren.') + ' Abdecken und bei Raumtemperatur stehen lassen.', tip: 'Richtwert für die Teigtemperatur nach dem Rühren: 24 bis 25 °C.',
         learn: { see: 'Ein weicher, glatter Brei ohne Klumpen.', why: 'Ein Vorteig aus gleich viel Mehl und Wasser mit wenig Hefe. Er bringt den Geschmack, den ein schneller Hefeteig nicht hat.' },
         wait: { see: 'Die Oberfläche ist voller Blasen und er fällt gerade leicht in sich zusammen. Dann ist er reif. Kaum Blasen? Noch etwas warten oder wärmer stellen.', why: 'Die wenige Hefe vermehrt sich langsam und macht dabei Aroma. Das Mehl quillt schon, deshalb wird der Teig später dehnbarer.' } });
       add({ kind: 'teig', label: 'Hauptteig kneten', group: 'Hauptteig', flex: 'poolish', pause: 'Teig ruht und wird gefaltet', subs: folds, items: [it(flour, 508 * k), it('Wasser', 204 * k + c.adj / 100 * 758 * k), it('Salz', 22 * k), it('Olivenöl', 15 * k)],
@@ -1770,7 +1778,7 @@
       wait: cold ? { see: 'Sie wachsen im Kühlschrank nur wenig, das ist normal.', why: 'Kälte bremst den Teig fast ganz. Das Aroma entwickelt sich trotzdem weiter, und du gewinnst Zeit.' } : up });
     add({ kind: 'back', label: 'Pizza backen', flex: 'cold', do: 'Teigling ausziehen, belegen und zügig auf den Stein schieben. Ungefähr 90 Sekunden, dabei drehen. Geh nach der Farbe.', tip: 'Klebt der Teig an der Schaufel, nimm mehr Mehl oder Grieß und schieb in einer Bewegung.',
       learn: { see: 'Der Teigling ist luftig und wabbelt beim Anheben.', why: 'Drück beim Ausziehen nur die Mitte flach. Das Gas im Rand dehnt sich im heißen Ofen schlagartig aus.' } });
-    return { steps, end: null, spec, hefe: poo ? 2 * k : 0, starter };
+    return { steps, end: null, spec, hefe: poo ? 2 * k * (fresh() ? FRESH : 1) : 0, starter };
   }
   // Verschiebt sich etwas, gleicht der Kühlschrank es aus, damit die Essenszeit bleibt
   function keepEat(bk) {
@@ -1958,7 +1966,7 @@
     const attrs = `data-form="${B.pan ? 'kasten' : 'topf'}" data-feel="${BREAD_FEEL[key] || 'normal'}" data-seeds="${b.seeds ? 'on' : 'off'}" data-nuts="${b.nuts ? 'on' : 'off'}" style="--rye:${rye};--whole:${whole};--weight:${Number(b.weight) || 750}"`;
     return BREAD_SVG.replace('<svg class="bread-art"', `<svg class="bread-art" ${attrs}`);
   }
-  const ui = { tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pz: { eat: '', entry: '', pick: '' }, add: null, startId: null, startStep: 0, when: { mode: 'jetzt', later: '', target: '', pick: '' }, bakeView: 'schritt', bakeOpen: false };
+  const ui = { yeastDry: 7, tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pz: { eat: '', entry: '', pick: '' }, add: null, startId: null, startStep: 0, when: { mode: 'jetzt', later: '', target: '', pick: '' }, bakeView: 'schritt', bakeOpen: false };
   const $ = id => document.getElementById(id);
   const bar = btns => btns && btns.length ? `<div class="actionbar"><div class="actionbar-inner">${btns.join('')}</div></div>` : '';
   const head = (title, sub) => `<div class="pagehead"><button class="iconbtn" data-act="back" aria-label="Zurück"><svg class="sketch" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-back"/></svg></button><div class="grow"><h2>${title}</h2>${sub ? `<div class="meta" style="margin-top:4px">${sub}</div>` : ''}</div></div>`;
@@ -2219,13 +2227,8 @@
           : st.big === 'Wächst' || st.big === 'Frisch gefüttert' ? `${esc(s.name)} geht gerade auf. Mit "Backen" kannst du ab dieser Fütterung rechnen, wenn genug im Glas ist.`
           : `${esc(s.name)}: ${st.big}.`;
       }
-      html += `<div class="card" style="margin-top:14px"><div class="label">${sr.direct ? 'Starter' : 'Sauerteig'}</div><div class="rows">${sour.join('')}</div>
+      html += `<div class="card" style="margin-top:14px">${keyfig([[g(r.dough) + ' g', 'Teig'], [g(r.F) + ' g', 'Mehl gesamt']])}<div class="label">${sr.direct ? 'Starter' : 'Sauerteig'}</div><div class="rows">${sour.join('')}</div>
         <div class="label" style="margin-top:16px">Hauptteig</div><div class="rows">${main.join('')}</div>${quell}
-        <div class="metrics">
-          <div class="metric"><span class="num">${g(r.dough)} g</span><span>Teig</span></div>
-          <div class="metric"><span class="num">${g(r.F)} g</span><span>Mehl gesamt</span></div>
-          <div class="metric"><span class="num">${g(r.totalWater)} g</span><span>Wasser gesamt</span></div>
-          <div class="metric"><span class="num">${hydPct(r)} %</span><span>Wasser zu Mehl</span></div></div>
         ${lastTime(x => x.base === baseOf(state.bread))}
         <button class="linkbtn" data-act="adjust">Teig, Zusätze oder Backverlust anpassen</button></div>`;
       html += `<details class="more"${fit.ok ? '' : ' open'}><summary>Starter: ${s ? esc(s.name) : 'keiner angelegt'}${s && !fit.ok ? ', passt weniger' : ''}</summary>${starterPicker(state.bread, 'recipe')}
@@ -2600,6 +2603,7 @@
   // ---------- Rezepte: weitere Seiten (früher Mehr) ----------
   function moreList() {
     const items = [
+      ['yeast', 'Hefe umrechnen', 'Trockenhefe in frische Hefe und zurück', 'sb-pancake'],
       ['timer', 'iPhone-Timer', `Kurzbefehl "${esc(state.shortcut || 'Timer')}", einmal einrichten`, 'sb-clock'],
       ['discard', 'Reste verwerten', 'Pfannkuchen und Cracker aus Anstellgut', 'sb-pancake'],
       ['windows', 'Deine Zeiten', 'Wann du backen kannst und wann es Pizza gibt', 'sb-clock'],
@@ -2643,13 +2647,31 @@
     };
   }
   // ---------- Seite: Pizzateig ----------
+  // Hefe: 1 g Trockenhefe = 3 g frische. Übliche Faustregel (Päckchen 7 g = halber Würfel 21 g).
+  const yeastG = v => (v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',').replace(/,0$/, '');
+  const yeastNum = v => { const n = parseFloat(String(v).replace(',', '.')); return n >= 0 && n < 10000 ? n : 0; };
+  const frac = n => n < 0.05 ? '' : ({ 0.25: '¼', 0.5: '½', 0.75: '¾', 1: '1' })[n] || n.toFixed(1).replace('.', ',').replace(/,0$/, '');
+  const yeastText = dry => `Das sind ungefähr ${frac(dry / 7) || 'unter 0,1'} Päckchen Trockenhefe (je 7 g) oder ${frac(dry * FRESH / 42) || 'unter 0,1'} Würfel frische Hefe (je 42 g).`;
+  function pageYeast() {
+    const dry = ui.yeastDry, inp = (k, l, v) => `<label class="field"><span>${l}</span><input type="text" inputmode="decimal" autocomplete="off" data-inp="${k}" value="${yeastG(v)}"></label>`;
+    return { html: head('Hefe umrechnen', 'Trockenhefe und frische Hefe') + `<div class="card">${inp('yeastDry', 'Trockenhefe in g', dry)}${inp('yeastFresh', 'Frische Hefe in g', dry * FRESH)}
+      <p id="yeast-text" style="margin-top:14px">${yeastText(dry)}</p></div>
+      <div class="chips" style="margin-top:14px">${[[7, '1 Päckchen'], [7, '½ Würfel'], [14, '1 Würfel']].map(([v, l]) => `<button class="chip" data-act="yeastSet" data-arg="${v}">${l}</button>`).join('')}</div>
+      <h3 class="section-head">Welche Hefe nimmst du meistens?</h3>${yeastChips()}
+      <p class="footnote">Trag in ein Feld ein, was im Rezept steht, das andere rechnet mit. Faustregel: 1 g Trockenhefe ersetzt 3 g frische Hefe. Frische Hefe löst du vorher in der Flüssigkeit auf.</p>` };
+  }
+  const yeastChips = () => `<div class="chips">${[['trocken', 'Trockenhefe'], ['frisch', 'Frische Hefe']].map(([v, l]) => `<button class="chip${(state.yeast === 'frisch') === (v === 'frisch') ? ' active' : ''}" data-act="yeast" data-arg="${v}">${l}</button>`).join('')}</div>`;
+  const keyfig = l => `<div class="keyfig">${l.map(([n, t]) => `<div class="metric"><span class="num">${n}</span><span>${t}</span></div>`).join('')}</div>`;
   function pagePizza() {
     const k = state.pizza.kind, c = pizzaConfig(), g = pizzaFlow(c, pizzaD(c)), P = PIZZAS[k];
     const chip = (act, arg, on, label) => `<button class="chip${on ? ' active' : ''}" data-act="${act}" data-arg="${arg}">${label}</button>`;
     let html = head(P.title, k === 'blech' ? `${c.n} × ${c.wd} × ${c.ln} cm` : `${c.balls} × ${c.w} g`);
     html += `<div class="card">${k === 'blech' ? stepper('pz.n', 'Bleche') + `<div class="chips" style="margin-top:12px">${[['thin', 'Dünn'], ['classic', 'Klassisch'], ['thick', 'Dicker']].map(([v, l]) => chip('pzBase', v, c.base === v, l)).join('')}</div>` : stepper('pz.balls', 'Teiglinge') + stepper('pz.w', 'Gewicht je Teigling')}</div>`;
+    const q = bakeCalc({ pizza: c, d: pizzaD(c) }), doughG = g.steps.flatMap(x => x.items).filter(x => x.g != null && !x.jar).reduce((a, x) => a + x.g, 0);
+    html += `<div style="margin-top:18px">${keyfig([[fmtG(Math.round(doughG)), 'Teig'], [fmtG(Math.round(q.F)), k === 'sauer' ? 'Mehl, ohne Starter' : 'Mehl gesamt']])}</div>`;
     html += g.steps.filter(x => x.items.some(y => y.g != null)).map(x => `<h3 class="section-head">${esc(x.group || x.label)}</h3><div class="rows">${x.items.filter(y => y.g != null).map(y => `<div class="row"><span>${esc(y.name)}</span><span class="num">${fmtG(y.g)}</span></div>`).join('')}</div>`).join('');
     html += lastTime(x => x.pizza === k + '_' + c.flour);
+    if (g.hefe) html += `<h3 class="section-head">Hefe</h3>${yeastChips()}`;
     if (g.hefe && g.hefe < 1) html += '<p class="footnote">Unter 1 g Hefe wiegt eine normale Küchenwaage ungenau. Nimm eine Feinwaage oder mach mehr Teig.</p>';
     if (k === 'sauer') {
       const act = activeStarters();
@@ -2701,7 +2723,7 @@
   }
 
   const TABS = { starter: tabStarter, heute: tabHeute, brot: tabBrot, problem: tabProblem };
-  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, shift: pageShift, about: pageAbout };
+  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, shift: pageShift, yeast: pageYeast, about: pageAbout };
   function pageOr() { const top = ui.stack[ui.stack.length - 1]; return top ? PAGES[top.page](top) : { html: '' }; }
 
   let lastPushKey = '', lastCookKey = '';
@@ -2859,6 +2881,8 @@
     mixAdd: k => { const { mix } = mixOf(baseOf(state.bread)); if (!FLOURS[k] || mix[k]) return; if (!state.shelf.includes(k)) state.shelf.push(k); ui.moreFlour = false; setShare(k, 30); },
     mixDel: k => { setShare(k, 0); },
     mixForm: f => { const { mix } = mixOf(baseOf(state.bread)), auto = baseFor(mixKey(mix, '')).pan; setMix(mix, (f === 'kasten') === auto ? '' : f); },
+    yeast: v => { state.yeast = v; saveState(); render(); },
+    yeastSet: v => { ui.yeastDry = Number(v); render(); },
     savePreset: async v => {
       const fromLog = v === 'log', b = fromLog ? ui.res.bread : state.bread; if (!b) return;
       const name = ((await askText('Name des Rezepts', breadTitle(b))) || '').trim();
@@ -3132,6 +3156,10 @@
   });
   document.addEventListener('input', e => {
     const el = e.target, k = el.dataset && el.dataset.inp;
+    if (k === 'yeastDry' || k === 'yeastFresh') {
+      const dry = k === 'yeastDry'; ui.yeastDry = yeastNum(el.value) / (dry ? 1 : FRESH);
+      document.querySelector(`[data-inp="${dry ? 'yeastFresh' : 'yeastDry'}"]`).value = yeastG(ui.yeastDry * (dry ? FRESH : 1)); $('yeast-text').textContent = yeastText(ui.yeastDry);
+    }
     if (k === 'mix') { const v = document.querySelector(`[data-mix="${el.dataset.k}"]`); if (v) v.textContent = el.value + ' %'; }
     if (k === 'addName') ui.add.name = el.value;
     if (k === 'resNote' && ui.res) ui.res.note = el.value;
