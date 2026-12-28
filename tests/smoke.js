@@ -46,7 +46,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
       const v = await page.evaluate(() => {
         const b = document.querySelector('.ck-title').getBoundingClientRect(), c = document.querySelector('#ck-body').getBoundingClientRect();
         const num = x => parseFloat(x.replace(',', '.')) || 0, q = x => document.querySelector('#bake ' + x);
-        return { ok: b.top >= c.top - 1, phase: document.querySelector('#ck-body').dataset.phase, title: q('.ck-title').textContent, pause: document.querySelector('#ck-body').dataset.phase === 'pause', href: (q('[data-timer]') || {}).href || '',
+        return { ok: b.top >= 0 && b.bottom <= c.top + 1 && c.height > 150, phase: document.querySelector('#ck-body').dataset.phase, title: q('.ck-title').textContent, pause: document.querySelector('#ck-body').dataset.phase === 'pause', href: (q('[data-timer]') || {}).href || '',
           g: [...document.querySelectorAll('.ck-items .ck-item')].map(e => [e.querySelector('.ck-name').textContent, num(e.querySelector('.num').textContent)]),
           tasks: [...document.querySelectorAll('.ck-task')].map(e => e.querySelector('.ck-name').firstChild.textContent), taskG: [...document.querySelectorAll('.ck-task [data-g]')].reduce((a, e) => a + Number(e.dataset.g), 0),
           open: document.querySelectorAll('.ck-task:not(.on)').length, note: !!q('.ck-learn p'), prim: q('[data-act="bakeNext"]').textContent };
@@ -55,7 +55,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
       if (frame && fr !== frame) fail(`${label}: Knöpfe wandern bei "${v.title}": ${frame} zu ${fr}`);
       frame = fr;
       titles.push(v.title, ...v.tasks);
-      if (!v.ok && !v.pause) fail(`${label}: Titel "${v.title}" liegt außerhalb des Bildes`);
+      if (!v.ok) fail(`${label}: Titel "${v.title}" liegt außerhalb des Bildes`);
       if (!v.note) fail(`${label}: keine Notiz bei "${v.title}"`);
       if (/undefined|NaN/.test(await page.textContent('#bake'))) fail(`${label}: undefined oder NaN bei "${v.title}"`);
       await overflow(`${label} ${v.title}`);
@@ -69,7 +69,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
         await page.click('#bake [data-act="pastAdj"][data-arg="-1"]');
         if (v.prim !== 'Zeit starten') fail(`${label}: kein Startknopf bei "${v.title}"`);
         await page.click('#bake [data-act="bakeNext"]');
-        if (!(await page.evaluate(() => document.querySelector('.ck-title').getBoundingClientRect().top >= document.querySelector('#ck-body').getBoundingClientRect().top - 1))) fail(`${label}: Titel nach dem Start nicht im Bild`);
+        if (!(await page.evaluate(() => document.querySelector('.ck-title').getBoundingClientRect().bottom <= document.querySelector('#ck-body').getBoundingClientRect().top + 1))) fail(`${label}: Titel nach dem Start nicht im Bild`);
         await page.click('#bake [data-act="adjToggle"]');
         if ((await box())[0] !== z[0]) fail(`${label}: Dauer springt beim Start (${z[0]} auf ${(await box())[0]})`);
         continue;
@@ -664,6 +664,38 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     if (await page.locator('#bake [data-inp="pauseStart"]').count()) { await page.evaluate(() => document.querySelectorAll('#bake details').forEach(d => { d.open = true; })); const hm = n => { const d = new Date(Date.now() - n * 6e4); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }; await hold('Pause seit', '#bake [data-inp="pauseStart"]', [hm(30), hm(90)]); }
     await page.click('#bake [data-act="bakeClose"]'); await page.click('#main [data-act="shift"], #main button:has-text("Verschieben")'); await hold('Verschieben', '#push [data-inp="shiftAt"]', [day(1, '18:00'), day(1, '19:00')]);
     console.log(`Teil f: ${hits} Datumsfelder geprüft`);
+    await page.evaluate(() => localStorage.clear()); await page.reload();
+  }
+  if (part === 'f') { // Echte Zeiten: kürzere Pause wird gemerkt, erklärt und beim nächsten Mal gezeigt
+    const J = () => page.evaluate(() => JSON.parse(localStorage.sourboi_v3));
+    const start = async () => { await page.click('.tabs [data-arg="brot"]'); await page.click('#main [data-act="openPreset"] >> nth=0'); await page.click('#push [data-act="bakeNow"]'); await page.click('#push [data-act="startPick"][data-arg="new"]'); await page.click('#push [data-act="toWhen"]'); await page.click('#push [data-act="whenGo"]'); };
+    // Teig durchlaufen. want: Pausenschlüssel zu Stunden, sonst volle Zeit aus der App
+    const bake = async (hours, seen) => {
+      for (let n = 0; n < 60; n++) {
+        const b = (await J()).bake; if (!b) return;
+        if (b.phase === 'ready') { const l = page.locator('#bake .ck-last'); seen.push([b.i, await l.count() ? await l.textContent() : '']); }
+        if (b.phase === 'pause') {
+          if (await page.locator('#bake .ck-task:not(.on)').count()) { await page.click('#bake .ck-task:not(.on)'); continue; }
+          await page.evaluate(h => { const s = JSON.parse(localStorage.sourboi_v3); s.bake.startMs -= h * 36e5; localStorage.sourboi_v3 = JSON.stringify(s); }, hours[b.i] || 0.2);
+          await page.reload(); await page.click('#main [data-act="bakeOpen"]');
+          const on = await page.evaluate(() => { const c = document.getElementById('ck-body'), h = document.querySelector('.ck-now'); c.scrollTop = 999; const r = h.getBoundingClientRect(); return r.top >= 0 && r.bottom <= c.getBoundingClientRect().top + 1; }); if (!on) fail('Kopf bleibt beim Scrollen nicht stehen');
+        }
+        await page.click('#bake [data-act="bakeNext"]');
+      }
+      fail('Teig endet nicht');
+    };
+    await page.evaluate(() => localStorage.clear()); await page.reload();
+    const seen1 = [], seen2 = []; await start(); await bake({ 0: 8, 3: 1 }, seen1);
+    let e = (await J()).bakeLog.slice(-1)[0], by = k => (e.times || []).find(t => t.k === k) || {};
+    if (seen1.some(x => x[1])) fail('Letztes Mal erscheint ohne Vorgeschichte');
+    if (Math.abs(by('peak').h - 8) > 0.05 || Math.abs(by('proof').h - 1) > 0.05 || !(by('proof').def > 4) || !(by('bulk').h < 1)) fail('Zeiten falsch gemerkt: ' + JSON.stringify(e.times));
+    await overflow('Rückmeldung mit Zeiten'); const T = () => page.textContent('#push');
+    if (!(await T()).includes('Trag oben ein') || !/Stückgare.*kürzer/.test(await T())) fail('Zeiten fehlen in der Rückmeldung');
+    await page.click('#push [data-act="resGood"]'); if (!(await T()).includes('kannst du wieder so machen')) fail('Hinweis bei gutem Ergebnis');
+    await page.click('#push [data-act="resBad"][data-arg="Zu dicht"]'); if (!(await T()).includes('mehr Zeit')) fail('Hinweis bei dichtem Brot');
+    await page.click('#push [data-act="resSave"]'); await start(); await bake({}, seen2);
+    if (!seen2.some(x => /Letztes Mal: 1 Std\..*Zu dicht/.test(x[1]))) fail('Letztes Mal fehlt beim Einstellen: ' + JSON.stringify(seen2));
+    console.log('Teil f: echte Zeiten geprüft');
     await page.evaluate(() => localStorage.clear()); await page.reload();
   }
   if (part === 'f') { // Datensicherung: sichern, einspielen, zurückholen, kaputte Dateien

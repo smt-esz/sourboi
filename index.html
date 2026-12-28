@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi v23: Brot und Pizzateige, Brot-Baukasten. Look in Stein und
+  DoughBoi v24: Brot und Pizzateige, Brot-Baukasten. Look in Stein und
   Ziegelrot mit Bleistiftzeichnungen.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -44,7 +44,6 @@
     color-scheme: light;
     accent-color: var(--ink);
     caret-color: var(--ink);
-    scrollbar-color: var(--muted) var(--wheat);
   }
   * { box-sizing: border-box; }
   html { background: var(--wheat); color: var(--ink); font: 400 17px/1.48 var(--body); -webkit-text-size-adjust: 100%; }
@@ -314,7 +313,13 @@
   .ck-prog { height: 4px; background: var(--rye-paper); margin: 12px 0 8px; }
   .ck-prog div { height: 100%; background: var(--d-red); }
   .ck-sub { font-size: .88rem; color: var(--d-soft); }
-  .ck-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 18px 0 20px; }
+  .ck-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 0 34px; scrollbar-width: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+  .ck-body::-webkit-scrollbar { display: none; }
+  /* Was gerade ansteht: bleibt beim Scrollen stehen. Rot = du bist dran, ruhig = die Zeit läuft */
+  .ck-now { margin-top: 6px; padding: 11px 14px 13px; border-left: 5px solid var(--crust); border-radius: 3px; background: #DED7CB; }
+  .ck-now .ck-title { font-size: 1.6rem; } .ck-now .ck-sub { margin-bottom: 5px; }
+  .ck-now .ck-kicker { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 2px; } .ck-now .ck-kicker .num { color: var(--ink); }
+  .ck-now[data-on] { background: var(--crust); color: #FFF8EC; } .ck-now[data-on] .ck-kicker, .ck-now[data-on] .ck-sub { color: inherit; }
   .ck-title { font: 700 1.95rem/1.12 var(--hand); letter-spacing: -.01em; overflow-wrap: anywhere; }
   .ck-kicker { font-weight: 700; color: var(--crust); margin-bottom: 4px; }
   .ck-do { margin-top: 12px; font-size: 1.12rem; line-height: 1.5; }
@@ -350,6 +355,7 @@
   .edit-row { display: block; width: 100%; min-height: 56px; padding: 8px 28px 8px 0; border: 0; border-bottom: 1px dotted var(--muted); background: none; color: inherit; text-align: left; position: relative; font: 1rem/1.4 var(--body); } .edit-row small { display: block; color: var(--muted); font-size: .9rem; }
   .edit-row::after { content: ""; position: absolute; right: 8px; top: 50%; width: .5rem; height: .5rem; border-right: 1.5px solid; border-top: 1.5px solid; transform: translateY(-50%) rotate(45deg); }
   .log-art { flex: 0 0 64px; } .log-art svg { display: block; width: 64px; height: 44px; max-width: none; margin: 0; }
+  .time-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; border-bottom: 1px dotted var(--muted); } .time-row small { display: block; color: var(--muted); font-size: .9rem; } .time-row b { white-space: nowrap; }
   /* Eckzahlen über den Zutaten */
   .keyfig { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--ink); margin-bottom: 14px; text-align: center; }
   .keyfig .metric { padding: 2px 0 12px; } .keyfig .metric + .metric { border-left: 1px solid #C9BFB1; }
@@ -435,7 +441,7 @@
   .jar-legend { font: 1.15rem/1.3 var(--pencil); }
   .now { background: var(--rye-paper); border-color: var(--rye-paper); border-left: 5px solid var(--crust); }
   .now h2 { font-size: 1.8rem; margin-top: 6px; } .now-line { margin-top: 6px; font-size: 1.1rem; }
-  .now-flag { margin-top: 8px; font-weight: 700; color: var(--crust); }
+  .now-flag { margin-top: 8px; font-weight: 700; color: var(--crust); } .now-flag.on { display: inline-block; padding: 3px 10px; border-radius: 3px; background: var(--crust); color: #FFF8EC; }
   .plain { padding: 4px 0 6px; }
   .section-head::after { height: 0; border-radius: 0; border-top: 1px solid var(--line); }
   .push .card + .card { margin-top: 14px; }
@@ -534,7 +540,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3'; // alter Name bleibt: hier liegen die Nutzerdaten
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v23';
+  const VERSION = 'v24';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -1566,6 +1572,52 @@
   // "Zeit starten": ab jetzt zählt die Uhr
   function anchorStep(bk, s, when) { bk.startMs = when - s.at * H; bk.hold = 0; }
   // Beginn der Ruhezeit auf "vor min Minuten" setzen, vor oder nach dem Start der Uhr
+  // ---------- Echte Zeiten ----------
+  const TIME_NAME = { pre: 'Sauerteig', peak: 'Starter', bulk: 'Stockgare', proof: 'Stückgare', poolish: 'Poolish', stock: 'Teigruhe', cold: 'Teiglinge', gehen: 'Gehzeit', zieh: 'Entspannen', bake: 'Backzeit' };
+  // Pause ist vorbei: festhalten, wie lange sie wirklich war und was im Rezept stand (Stunden)
+  function noteTime(bk, onlyBake) {
+    if (bk.phase !== 'pause') return;
+    const plain = { ...bk, hold: 0, shift: null }, data = bakeData(plain), p = pauseInfo(plain, data); if (!p) return;
+    const k = p.next === data.end ? 'bake' : p.next.flex, h = (Date.now() - bakeData(bk).steps[bk.i].t) / H, r2 = v => Math.round(v * 100) / 100;
+    if (!TIME_NAME[k] || h < 0.05 || (onlyBake && k !== 'bake')) return;
+    const sp = p.key && p.key !== 'cold' ? data.spec[p.key] : null, def = sp ? sp.def - (p.dur - p.gap) : k === 'bake' ? p.gap : null;
+    if (!bk.times || typeof bk.times !== 'object') bk.times = {};
+    delete bk.times[bk.i];
+    if (k === 'bake' && h > def * 1.6) return; // erst viel später getippt, das war nicht die Backzeit
+    bk.times[bk.i] = { k, h: r2(h), ...(def ? { def: r2(def) } : {}), ...(sp ? { min: r2(p.min), max: r2(p.max) } : {}) };
+  }
+  const timesOf = x => Array.isArray(x.times) ? x.times.filter(t => t && TIME_NAME[t.k] && t.h > 0) : [];
+  // -1 deutlich kürzer als im Rezept, 1 deutlich länger, 0 im Rahmen
+  function timeOff(t) {
+    if (!(t.def > 0)) return 0;
+    const slack = Math.max(0.1, t.def * 0.1), lo = t.min > 0 ? t.min : t.def * 0.9, hi = t.max > 0 ? t.max : t.def * 1.1;
+    return t.h < lo - slack ? -1 : t.h > hi + slack ? 1 : 0;
+  }
+  const timeDiff = t => `${fmtShortMin(Math.round(Math.abs(t.h - t.def) * 60))} ${t.h < t.def ? 'kürzer' : 'länger'}`;
+  // Was die Zeiten mit dem Ergebnis zu tun haben könnten. Vermutung, keine Messung.
+  function timeHint(x) {
+    const off = timesOf(x).filter(t => timeOff(t) && ['bulk', 'proof', 'stock', 'gehen'].includes(t.k)); if (!off.length) return '';
+    const name = l => l.map(t => TIME_NAME[t.k]).join(' und '), short = off.filter(t => timeOff(t) < 0), long = off.filter(t => timeOff(t) > 0), bad = l => l.some(y => x.bad.includes(y));
+    if (short.length && bad(['Zu dicht', 'Zu fest', 'Reißt beim Ziehen'])) return `Kürzer als im Rezept: ${name(short)}. Das kann der Grund sein. Gib dem Teig nächstes Mal mehr Zeit.`;
+    if (long.length && bad(['Zu flach', 'Zu klebrig'])) return `Länger als im Rezept: ${name(long)}. Vielleicht war der Teig schon zu weit. Mach nächstes Mal früher weiter.`;
+    if (long.length && bad(['Zu sauer'])) return `Länger als im Rezept: ${name(long)}. Das macht das Brot oft saurer.`;
+    if (x.bad.length) return `Anders als im Rezept: ${name(off)}. Ob das damit zu tun hat, lässt sich hier nicht sagen.`;
+    if (x.good.length) return `Anders als im Rezept: ${name(off)}. Geschadet hat es nicht, das kannst du wieder so machen.`;
+    return `Anders als im Rezept: ${name(off)}. Trag oben ein, wie es wurde. Beim nächsten Mal siehst du es dann neben der Zeit.`;
+  }
+  function timesHtml(x) {
+    const l = timesOf(x); if (!l.length) return '';
+    const hint = timeHint(x);
+    return `<h3 class="section-head">Deine Zeiten</h3>${l.map(t => `<div class="time-row"><span>${TIME_NAME[t.k]}${t.def ? `<small>Rezept ${fmtShortMin(Math.round(t.def * 60))}${timeOff(t) ? ', ' + timeDiff(t) : ''}</small>` : ''}</span><b class="num">${fmtShortMin(Math.round(t.h * 60))}</b></div>`).join('')}
+      ${hint ? `<div class="note" style="margin-top:12px">${hint}</div>` : ''}<p class="footnote">Gemessen von Tipp zu Tipp.${hint ? ' Der Hinweis ist eine Vermutung, Temperatur und Starter spielen auch mit.' : ''}</p>`;
+  }
+  // Beim Einstellen einer Pause: wie lange war sie beim letzten Mal, und wie wurde es
+  function lastPause(bk, key) {
+    const same = x => bk.pizza ? x.pizza === bk.pizza.kind + '_' + bk.pizza.flour : !x.pizza && x.base === baseOf(bk.bread);
+    const x = state.bakeLog.slice().reverse().find(y => same(y) && timesOf(y).some(t => t.k === key)); if (!x) return '';
+    const t = timesOf(x).find(y => y.k === key), res = resultText({ good: x.good, bad: x.bad });
+    return `<p class="ck-small ck-last">Letztes Mal: <b>${fmtShortMin(Math.round(t.h * 60))}</b><br>${res || 'Noch keine Rückmeldung dazu'}</p>`;
+  }
   function setSince(bk, min) {
     const t = Date.now() - min * 60000;
     if (bk.phase === 'ready') { bk.from = min < 1 ? 0 : t; return; }
@@ -2111,7 +2163,7 @@
     return `<div class="card card-accent now"><div class="label">${esc(bk.name)} · Schritt ${bk.i + 1} von ${steps.length}</div>
       ${wait ? `<h2>${esc(cur.pause)}</h2><p class="now-line">${esc(ev.label)}: ${fmtDay(ev.t)}, <b data-rel="${ev.t}">${fmtRel(ev.t)}</b></p>`
         : ready ? `<h2>${esc(cur.pause)}</h2><p class="now-line">Die Zeit läuft noch nicht. Du startest sie selbst.</p>`
-        : `<div class="now-flag">${soon ? 'Geplant ' + fmtDay(cur.t - (cur.prep || 0) * 60000) : over ? 'Zeit ist um' : 'Jetzt dran'}</div><h2>${esc(over ? cur.pause : p ? ev.label : cur.label)}</h2>${over ? `<p class="now-line">Dann: ${esc(ev.label)}</p>` : ''}`}
+        : `<div class="now-flag${soon ? '' : ' on'}">${soon ? 'Geplant ' + fmtDay(cur.t - (cur.prep || 0) * 60000) : over ? 'Zeit ist um' : 'Jetzt dran'}</div><h2>${esc(over ? cur.pause : p ? ev.label : cur.label)}</h2>${over ? `<p class="now-line">Dann: ${esc(ev.label)}</p>` : ''}`}
       <button class="btn" style="margin-top:14px" data-act="bakeOpen" data-arg="${bk.id}">${wait || soon ? 'Ansehen' : ready ? 'Zur Pause' : 'Weitermachen'}</button>
       <p class="small muted" style="margin-top:10px">${data.doneWord} ${fmtDay(data.last)}${wait || soon ? '' : ', wenn es jetzt weitergeht'}</p>
       ${canShift(bk) ? `<button class="linkbtn small" style="min-height:44px;margin-right:18px" data-act="shift" data-arg="${bk.id}">Verschieben</button>` : ''}<button class="linkbtn small" style="min-height:44px" data-act="bakeEnd" data-arg="${bk.id}">Beenden</button></div>`;
@@ -2286,6 +2338,7 @@
     if (x.water) p.push(`${x.water} g Wasser extra`);
     if (x.rest === 0) p.push('ohne Restwasser');
     if (x.rest === 0.5) p.push('halbes Restwasser');
+    timesOf(x).filter(t => timeOff(t)).forEach(t => p.push(`${TIME_NAME[t.k]} ${timeDiff(t)}`));
     if (x.rating) p.push(x.rating);
     if (x.note) p.push(esc(x.note));
     return p.join(' · ');
@@ -2416,8 +2469,9 @@
     const c = resultCorr(x), pct = v => Math.round(v * 100) + ' %';
     let html = head('Wie lief es?', esc(x.name));
     if (x.edit) html += `<label class="field" style="margin-top:0"><span>Fertig am</span><input type="datetime-local" data-inp="resWhen" value="${esc(x.when)}"></label>`;
-    html += `<h3 class="section-head" style="margin-top:4px">Was lief gut?</h3>${chips('resGood', GOOD, x.good)}
+    html += `<h3 class="section-head"${x.edit ? '' : ' style="margin-top:4px"'}>Was lief gut?</h3>${chips('resGood', GOOD, x.good)}
       <h3 class="section-head">Was nicht?</h3>${chips('resBad', BAD[x.pizza ? 'pizza' : 'bread'], x.bad)}
+      ${timesHtml(x)}
       <h3 class="section-head">Was hast du geändert?</h3>
       ${stepper('res.flour', 'Mehl dazu')}
       <div class="chips" style="margin:8px 0"><button class="chip" data-act="resHand">+ 1 Handvoll Mehl (ca. 30 g)</button></div>
@@ -2501,7 +2555,9 @@
     const s = steps[bk.i], next = steps[bk.i + 1] || data.end, view = ui.bakeView;
     const ready = bk.phase === 'ready', p = ready || bk.phase === 'pause' ? pauseInfo(bk, data) : null, ev = p && p.ev, due = p && !ready && ev.t <= Date.now(), over = due && ev === p.next && ev !== data.end;
     const finish = bk.pizza ? 'Pizza ist fertig' : 'Brot ist fertig';
-    let body, prim, slot = ''; // slot: fester Platz über den Knöpfen für Timer oder mehr Zeit
+    let body, prim, now = '', slot = '';
+    const lead = (kick, title, on, right) => `<div class="ck-now"${on ? ' data-on' : ''}><div class="ck-sub">${esc(bk.name)}</div><div class="ck-kicker"><span>${kick}</span>${right || ''}</div><h2 class="ck-title">${esc(title)}</h2></div>`;
+    // slot: fester Platz über den Knöpfen für Timer oder mehr Zeit
     if (view === 'uebersicht') {
       body = `<ol class="ck-list">${steps.map((x, i) => `<li><button data-act="bakeJump" data-arg="${i}" class="${i === bk.i ? 'cur' : ''}${bk.done.includes(i) ? ' done' : ''}"><span class="num">${i + 1}</span><span>${esc(x.label)}${steps[i + 1] || data.end ? `<small>dann ${fmtShortMin(Math.round(((steps[i + 1] || data.end).at - x.at) * 12) * 5)} Pause${x.subs.length ? ', dabei ' + subsText(x) : ''}</small>` : ''}</span><span class="num t">${bk.done.includes(i) && i !== bk.i ? 'erledigt' : i === bk.i && p ? (ready ? 'Zeit steht' : 'Pause') : ''}</span></button></li>`).join('')}</ol>
         <p class="ck-small">${data.doneWord} <b data-last="${data.last}">${fmtDay(data.last)}</b>, wenn du alles direkt hintereinander machst. Tipp auf einen Schritt, um dort weiterzumachen.</p>
@@ -2522,25 +2578,22 @@
       const adj = box('pauseAdj', p.key === 'cold' ? 'Im Kühlschrank' : 'Dauer insgesamt', p.key === 'cold' ? (cold ? fmtShortMin(Math.round(bk.d.cold * 12) * 5) : 'Gar nicht') : fmtShortMin(Math.round(p.gap * 60)),
           p.key === 'cold' ? `${cold ? 'dann ' : ''}${fmtShortMin(Math.round(rest * 12) * 5)} bei Raumtemperatur` : p.key ? `Rezept: ${p.text || fmtSpan(p)}` : 'feste Zeit im Rezept')
         + box('pastAdj', 'Davon schon vorbei', past ? fmtShortMin(past) : 'Noch nichts', `<label class="ck-since">begonnen um <input type="time" data-inp="pauseStart" value="${hhmmStr(new Date(s.t))}"></label>`)
-        + `<div class="ck-result"><b>${left > 0 ? 'Noch ' + fmtShortMin(left) : 'Zeit ist um'}</b><span>${left > 0 ? 'fertig' : 'seit'} <span ${moving ? `data-fin="${Math.round(p.gap * H)}"` : ''}>${fmtDay(p.next.t)}</span>, dann: ${esc(p.next.label)}</span></div>`;
+        + (p.key ? lastPause(bk, p.key) : '') + `<div class="ck-result"><b>${left > 0 ? 'Noch ' + fmtShortMin(left) : 'Zeit ist um'}</b><span>${left > 0 ? 'fertig' : 'seit'} <span ${moving ? `data-fin="${Math.round(p.gap * H)}"` : ''}>${fmtDay(p.next.t)}</span>, dann: ${esc(p.next.label)}</span></div>`;
       const adjFold = `<button class="btn ghost ck-adjbtn" data-act="adjToggle" aria-expanded="${!!ui.adjOpen}">${ui.adjOpen ? 'Fertig angepasst' : 'Zeit anpassen'}</button>${ui.adjOpen ? adj : ''}`;
       const timer = due || ready ? '' : timerLink(ev.t);
       const after = t => `nach ${fmtShortMin(Math.round((t - s.t) / 300000) * 5)}`;
       const tasks = s.subs.map(x => `<button class="ck-item ck-task${x.done ? ' on' : ''}" data-act="subTick" data-arg="${x.id}" aria-pressed="${!!x.done}"><span class="ck-box"></span><span class="ck-name">${esc(x.label)}${(x.items || []).map(y => `<small data-g="${y.g}">${esc(y.name)}: ${fmtG(y.g)}</small>`).join('')}</span><span class="t">${x.done ? '' : fmtDay(x.t)}</span></button>`).join('');
       if (ready) slot = ev.t > Date.now() + 30000 ? `<a class="btn ghost" data-act="timeStart" data-timer="${ev.t}" data-fix href="${shortcutUrl(Math.max(1, Math.round((ev.t - Date.now()) / 60000)))}">${bk.from ? 'Übernehmen, mit iPhone-Timer' : 'Starten, mit iPhone-Timer'}</a>` : '';
       else slot = over ? '<button class="btn ghost" data-act="moreTime">Braucht noch 30 Min</button>' : timer;
-      if (ready) body = `<div class="ck-kicker">Schritt ${bk.i + 1} erledigt</div>
-        <h2 class="ck-title">${esc(s.pause)}</h2>
-        <p class="ck-do">Die Zeit läuft noch nicht. Hat sie schon früher angefangen, stell unten ein, wie viel davon vorbei ist.</p>
+      now = ready ? lead(`Schritt ${bk.i + 1} erledigt`, s.pause) : lead(over ? 'Zeit ist um' : due ? 'Jetzt dran' : 'Zeit läuft', due && !over ? ev.label : s.pause, due, due ? '' : `<span class="num" data-to="${ev.t}">${fmtCountdown(ev.t)}</span>`);
+      if (ready) body = `<p class="ck-do" style="margin-top:0">Die Zeit läuft noch nicht. Hat sie schon früher angefangen, stell unten ein, wie viel davon vorbei ist.</p>
         ${bk.eat && p.key === 'cold' ? `<p class="ck-small">${Math.abs(p.next.t - bk.eat) < 40 * 60000 ? `Vorschlag, damit ihr ${fmtDay(bk.eat)} essen könnt.` : `Geplant war Essen ${fmtDay(bk.eat)}. Das geht sich mit den Zeiten aus dem Rezept nicht mehr aus.`}</p>` : ''}
         ${adj}
         ${off ? '<p class="ck-warn">Das liegt außerhalb der Spanne aus dem Rezept. Geh nach dem Teig.</p>' : ''}
         ${s.subs.length ? `<h3 class="ck-group">In dieser Pause</h3><div class="ck-tasks">${s.subs.map(x => `<div class="ck-item flat ck-task"><span class="ck-name">${esc(x.label)}</span><span class="t">${after(x.t)}</span></div>`).join('')}</div>` : ''}
         ${learnHtml(noteFor(data, s, p, false))}`;
-      else body = `<div class="ck-kicker">${over ? 'Zeit ist um' : due ? 'Jetzt dran' : 'Zeit läuft'}</div>
-        <h2 class="ck-title">${esc(due && !over ? ev.label : s.pause)}</h2>
-        ${due ? `<p class="ck-do">${over ? `Schau nach, ob es so weit ist. Wenn ja, geht es weiter mit <b>${esc(ev.label)}</b>.` : ev.do}</p><p class="ck-left" style="margin-top:8px">${over ? 'Fertig' : 'Fällig'} seit ${fmtDay(ev.t)}, <span data-rel="${ev.t}">${fmtRel(ev.t)}</span></p>`
-          : `<div class="ck-until"><span>${ev === p.next ? 'Fertig' : 'Als Nächstes: ' + esc(ev.label)}</span><b class="num">${fmtDay(ev.t)}</b></div><p class="ck-left">Noch <span class="num" data-to="${ev.t}">${fmtCountdown(ev.t)}</span></p>`}
+      else body = `${due ? `<p class="ck-do" style="margin-top:0">${over ? `Schau nach, ob es so weit ist. Wenn ja, geht es weiter mit <b>${esc(ev.label)}</b>.` : ev.do}</p><p class="ck-left" style="margin-top:8px">${over ? 'Fertig' : 'Fällig'} seit ${fmtDay(ev.t)}, <span data-rel="${ev.t}">${fmtRel(ev.t)}</span></p>`
+          : `<div class="ck-until" style="margin-top:0"><span>${ev === p.next ? 'Fertig' : 'Als Nächstes: ' + esc(ev.label)}</span><b class="num">${fmtDay(ev.t)}</b></div>`}
         ${tasks ? `<h3 class="ck-group">In dieser Pause</h3><div class="ck-tasks">${tasks}</div>${p.open && !due ? `<p class="ck-small">Ganze Pause bis ${fmtDay(p.next.t)}</p>` : ''}${adjFold}` : adjFold}
         ${off ? '<p class="ck-warn">Das liegt außerhalb der Spanne aus dem Rezept. Geh nach dem Teig.</p>' : ''}
         ${outside && !due ? `<p class="ck-warn">${esc(p.next.label)} (${fmtDay(p.next.t)}) liegt außerhalb deiner Zeiten. Du kannst die Zeit anpassen oder unten verschieben.</p>` : ''}
@@ -2551,9 +2604,8 @@
     } else {
       const t = s.t - (s.prep || 0) * 60000, early = bk.waiting && t > Date.now() + 10 * 60000, tasks = subsText(s);
       const tip = s.tip ? `<p>${s.tip}</p>` : bk.bread && (s.kind === 'knead' || s.kind === 'mix') ? DOUGH_HELP.map(([q, a]) => `<p><b>${q}</b><br>${a}</p>`).join('') : '';
-      body = `${early ? `<div class="ck-kicker">Geplant ${fmtDay(t)}</div>` : ''}
-        <h2 class="ck-title">${esc(s.label)}</h2>
-        <p class="ck-do">${s.do}</p>
+      now = lead(early ? `Geplant ${fmtDay(t)}` : 'Jetzt dran', s.label, !early);
+      body = `<p class="ck-do" style="margin-top:0">${s.do}</p>
         ${s.items.length ? `<div class="ck-items">${s.items.map((x, k) => cookItem(x, `${s.i}:${k}`, !!bk.checks[`${s.i}:${k}`])).join('')}</div>` : ''}
         ${learnHtml(noteFor(data, s, null))}
         ${tip ? `<details class="more"><summary>Tipp</summary><div class="ck-tip">${tip}</div></details>` : ''}
@@ -2566,7 +2618,7 @@
     return `<div class="ck-top"><button class="x" data-act="bakeClose" aria-label="Schließen"><svg class="sketch" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-x"/></svg></button>
         <button class="pill${view === 'uebersicht' ? ' on' : ''}" data-act="bakeView" data-arg="uebersicht">Schritt ${bk.i + 1} von ${steps.length}</button><button class="pill${view === 'zutaten' ? ' on' : ''}" data-act="bakeView" data-arg="zutaten">Zutaten</button></div>
       <div class="ck-prog"><div style="width:${(bk.i + (p ? 0.5 : 0)) / steps.length * 100}%"></div></div>
-      <div class="ck-sub">${esc(bk.name)}</div>
+      ${now || `<div class="ck-sub">${esc(bk.name)}</div>`}
       <div class="ck-body" id="ck-body" data-phase="${bk.phase}">${body}</div>
       ${slot ? `<div class="ck-slot">${slot}</div>` : ''}
       <div class="ck-nav"><button class="btn ghost" data-act="bakePrev" ${canBack ? '' : 'disabled'}>Zurück</button><button class="btn${p && !due && !ready && view === 'schritt' ? ' ghost' : ''}" data-act="bakeNext">${prim}</button></div>`;
@@ -2583,7 +2635,9 @@
   function finishBake() {
     const bk = state.bake;
     // Gleich eintragen, damit nichts verloren geht. Die Rückmeldung ergänzt den Eintrag nur.
-    const t = Date.now(), entry = { t, name: bk.name, calc: bakeCalc(bk) };
+    noteTime(bk, true);
+    const t = Date.now(), entry = { t, name: bk.name, calc: bakeCalc(bk) }, times = Object.values(bk.times || {});
+    if (times.length) entry.times = times;
     Object.assign(entry, bk.pizza ? { pizza: bk.pizza.kind + '_' + bk.pizza.flour, pz: JSON.parse(JSON.stringify(bk.pizza)) } : { base: baseOf(bk.bread), weight: bk.bread.weight, bread: JSON.parse(JSON.stringify(bk.bread)) });
     state.bakeLog = state.bakeLog.concat(entry).slice(-500);
     state.bake = null; saveState(); ui.bakeOpen = false;
@@ -3178,6 +3232,7 @@
       const bk = state.bake; i = Number(i);
       if (i !== bk.i) {
         bk.i = i; bk.phase = 'do'; delete bk.shift; bk.hold = 0; bk.waiting = false; bk.done = bk.done.filter(x => x < i); bk.ran = (bk.ran || []).filter(x => x < i);
+        Object.keys(bk.times || {}).forEach(k => { if (Number(k) >= i) delete bk.times[k]; });
         Object.keys(bk.subs).forEach(k => { if (parseInt(k, 10) >= i) delete bk.subs[k]; });
       }
       ui.bakeView = 'schritt'; saveState(); render();
@@ -3198,7 +3253,7 @@
         const open = s.subs.find(x => !x.done);
         if (open) { ACT.subTick(open.id); return; }
         if (!data.steps[bk.i + 1]) { finishBake(); return; }
-        bk.i += 1; bk.phase = 'do'; delete bk.shift; saveState(); render(); return;
+        noteTime(bk); bk.i += 1; bk.phase = 'do'; delete bk.shift; saveState(); render(); return;
       }
       if (!data.steps[bk.i + 1] && !data.end) { finishBake(); return; }
       if (!bk.done.includes(bk.i)) {
