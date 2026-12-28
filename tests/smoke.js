@@ -530,6 +530,51 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     await page.click('#push [data-act="back"]');
   }
   await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3); s.starters = s.starters.filter(x => x.id !== 'rog1'); localStorage.sourboi_v3 = JSON.stringify(s); }); await page.reload();
+  // Zeichnungen wachsen mit: Teiglinge auf dem Blech, Brot im Rezept
+  await tab('brot'); await page.click('#main [data-act="openPizza"][data-arg="poolish"]');
+  const nArt = () => page.$$eval('#push .hero-art svg g', e => e.length), n1 = await nArt();
+  await page.click('#push [data-act="step"][data-arg="pz.balls"][data-d="1"]'); if (await nArt() !== n1 + 1) fail(`Teiglinge: ${n1} zu ${await nArt()}`);
+  await page.click('#push [data-act="step"][data-arg="pz.balls"][data-d="-1"]'); await tab('brot');
+  // Glas-Verlauf bearbeiten: Uhrzeit ändern, Kühlschrank, löschen, rückgängig, nachtragen
+  const ST = f => page.evaluate(() => JSON.parse(localStorage.sourboi_v3).starters.find(y => y.id === 'edt1')).then(f);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3), h = n => new Date(Date.now() - n * 3600000).toISOString(); s.keepLog = s.bakeLog; s.keepSt = s.starters; s.starters = [{ ...s.starters[0], id: 'edt1', name: 'Edda', starterActive: true, storageMode: 'kuehlschrank', lastFeed: h(1), fridgeSince: h(0.5), feedHistory: [{ time: h(48) }, { time: h(24) }, { time: h(1) }],
+    log: [{ t: h(48), k: 'feed', where: 'raum' }, { t: h(24), k: 'feed', where: 'raum' }, { t: h(17), k: 'peak' }, { t: h(14), k: 'fridge' }, { t: h(1), k: 'feed', where: 'raus' }, { t: h(0.5), k: 'fridge' }] }]; localStorage.sourboi_v3 = JSON.stringify(s); });
+  await page.reload(); await tab('problem'); await page.click('#main [data-arg="log"]'); await overflow('Logbuch'); await page.click('#push [data-act="logView"][data-arg="glas"]'); await overflow('Logbuch Gläser');
+  const e0 = await ST(s => s);
+  await page.click('#push [data-act="roundOpen"] >> nth=0'); await overflow('Eintrag ändern'); await page.click('#push [data-act="roundDelete"]');
+  if (!(await ST(s => s.log.length === 4 && s.feedHistory.length === 2 && s.storageMode === 'kuehlschrank' && s.lastFeed === e0.log[1].t))) fail('Glas: Löschen stellt den Stand davor nicht her ' + JSON.stringify(await ST(s => s)));
+  await page.click('#toast-undo'); if (await ST(s => JSON.stringify(s.log)) !== JSON.stringify(e0.log)) fail('Glas: Rückgängig nach Löschen');
+  await page.click('#push [data-act="roundOpen"] >> nth=0'); await page.click('#push [data-act="roundClear"][data-arg="fridge"]'); await page.click('#push [data-act="roundSave"]');
+  if (!(await ST(s => s.storageMode === 'raum' && s.log.length === 5 && s.lastFeed === e0.lastFeed))) fail('Glas: Kühlschrank entfernen');
+  await page.click('#push [data-act="roundOpen"] >> nth=1'); const f0 = await page.inputValue('#push [data-k="feed"]');
+  await page.fill('#push [data-k="peak"]', f0.replace(/^\d{4}/, '2020')); await page.dispatchEvent('#push [data-k="peak"]', 'change'); await page.click('#push [data-act="roundSave"]');
+  if (!(await page.textContent('#toast')).includes('nach dem Füttern')) fail('Glas: Höhepunkt vor dem Füttern wird angenommen');
+  await page.click('#push .actionbar [data-act="back"]');
+  const card = async () => { await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3); s.bake = null; s.parked = []; s.bread = { ...s.bread, base: 'weiss', presetId: null, nuts: false, seeds: false }; localStorage.sourboi_v3 = JSON.stringify(s); }); await page.reload(); await tab('brot'); await page.click('#main [data-act="openPreset"] >> nth=0'); await page.click('#push [data-act="bakeNow"]'); await page.click('#push [data-act="startPick"][data-arg="new"]'); await page.click('#push [data-act="toWhen"]'); await page.click('#push [data-act="whenGo"]'); await page.click('#bake [data-act="bakeNext"]'); };
+  // Nur getestet: Fütterung aus dem Kochmodus verschwindet wieder, Rückgängig bringt sie zurück
+  const b4 = await ST(s => s); await card();
+  if (await ST(s => s.log.length) !== b4.log.length + 1) fail('Kochmodus trägt die Fütterung nicht ein');
+  await page.click('#bake [data-act="bakeClose"]'); await page.click('#main [data-act="bakeEnd"]'); await page.click('#dlg button:has-text("nur ein Test")');
+  if (!(await ST(s => s.log.length === b4.log.length && s.lastFeed === b4.lastFeed && s.storageMode === b4.storageMode && s.feedHistory.length === b4.feedHistory.length))) fail('Test-Teig hinterlässt Spuren im Glas');
+  await page.click('#toast-undo'); if (await ST(s => s.log.length) !== b4.log.length + 1) fail('Rückgängig nach Test');
+  // Freie Zeit bis 0:00 oder über Mitternacht: keine falsche Warnung, danach schon
+  await page.click('#main [data-act="bakeOpen"]').catch(() => page.click('#main [data-act="bakeOpen"] >> nth=0'));
+  for (const [von, bis, uhr, ok] of [['08:00', '00:00', 16, true], ['08:00', '00:00', 23, true], ['08:00', '00:00', 0, true], ['08:00', '00:00', 3, false], ['08:00', '01:00', 1, true], ['08:00', '01:00', 2, false], ['08:00', '22:00', 23, false]]) {
+    await page.clock.setFixedTime(new Date('2027-01-16T10:00:00'));
+    await page.evaluate(([von, bis, uhr]) => { const s = JSON.parse(localStorage.sourboi_v3); s.workDays = []; s.dayTypes = {}; s.freeWindows = [{ start: von, end: bis }]; const b = s.bake, now = Date.now(); b.phase = 'pause'; b.i = 0; b.hold = 0; b.subs = {}; b.startMs = now; const goal = new Date('2027-01-' + (uhr < 8 ? 17 : 16) + 'T' + String(uhr).padStart(2, '0') + ':00:00').getTime(); b.hold = goal - now; b.holdFrom = 1; b.d.peak = 0; localStorage.sourboi_v3 = JSON.stringify(s); }, [von, bis, uhr]);
+    await page.reload(); await page.click('#main [data-act="bakeOpen"]');
+    const txt = await page.textContent('#bake'); if (!txt.includes((uhr < 8 ? 'morgen ' : 'heute ') + String(uhr).padStart(2, '0') + ':00')) fail(`Zeiten-Test trifft ${uhr} Uhr nicht`);
+    if (txt.includes('liegt außerhalb deiner Zeiten') === ok) fail(`Frei ${von} bis ${bis}: ${uhr} Uhr wird falsch bewertet`);
+    await page.click('#bake [data-act="bakeClose"]');
+  }
+  await page.clock.setFixedTime(new Date());
+  // Logbuch: nachtragen, Datum ändern, löschen
+  await tab('brot'); await page.click('#main [data-arg="log"]'); const nl = () => page.evaluate(() => JSON.parse(localStorage.sourboi_v3).bakeLog.length), l1 = await nl();
+  await page.click('#push [data-act="logAdd"]'); await page.fill('#dlg-in', 'Omas Hefezopf'); await page.keyboard.press('Enter'); await page.waitForSelector('#push [data-inp="resWhen"]'); await overflow('Logbuch Eintrag');
+  await page.fill('#push [data-inp="resWhen"]', '2025-03-02T10:00'); await page.dispatchEvent('#push [data-inp="resWhen"]', 'change'); await page.click('#push [data-act="resSave"]');
+  if (await nl() !== l1 + 1 || !(await page.textContent('#push')).includes('März 2025')) fail('Logbuch: Nachtragen mit Datum');
+  await page.click('#push [data-act="logOpen"]:has-text("Omas Hefezopf")'); await page.click('#push [data-act="logDelete"]'); if (await nl() !== l1) fail('Logbuch: Löschen');
+  await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3); s.starters = s.keepSt; s.bakeLog = s.keepLog; s.bake = null; s.parked = []; delete s.keepSt; delete s.keepLog; localStorage.sourboi_v3 = JSON.stringify(s); }); await page.reload(); await tab('brot');
   // Hefe: Umrechner in beide Richtungen, Umschalter in der Pizza
   await tab('problem'); await page.click('#main [data-arg="yeast"]');
   const yv = k => page.inputValue(`#push [data-inp="${k}"]`);

@@ -194,6 +194,8 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v19: Baukasten mit freier Mehlmischung (`FLOURS`, `parseMix`, `mixKey`, `baseFor`, `mixBuilder`, `setShare`). Die Mischung steht als Text in `bread.base` ("mix:dh70,rv30|kasten"), deshalb funktionieren Rezepte, Verlauf, laufende Teige und Wasser-Korrektur ohne Zusatzfelder. Ablauf vom Grundteig mit ähnlichem Roggenanteil, Wasser über `abs` je Mehl geschätzt. Eigene Mehle in `state.shelf`. Nach dem Backen als festes Rezept speicherbar (`savePreset` mit "log"). Kochmodus jetzt hell wie der Rest. Überschriften ohne Serifen (Systemschrift), Eckzahlen über den Zutaten (`keyfig`).
 - Hefe: `state.yeast` (trocken/frisch) schaltet die Hefeteige um, Umrechner unter Mehr (`pageYeast`). Faktor 3, übliche Faustregel (7 g Päckchen = 21 g frisch).
+- v20: Logbuch (`pageLog`: Gebacken und Gläser, unter Mehr und Teige), Einträge änderbar und löschbar (`pageRound`, `replaceRound`, `logDelete`), Nachtragen (`logAdd`). `bakeLog` hält 500 Einträge. Ereignisse, die ein Teig ins Glas schreibt, tragen `bk`; "War nur ein Test" nimmt sie über `dropMarks` zurück (`bk.jar` = Glas vorher). Zeichnungen wachsen mit (`trayArt`, `sheetArt`, `breadArt` als `.hero-art`).
+- v20: Zeitfenster dürfen bis 00:00 oder über Mitternacht gehen (`isInWorkWindow`, `pizzaSlot`).
 - Geplant: Hefeteige aus Leonarts Rezepten (Pita, Baguette, Kräuterfaltbrot), die Rezepte liefert er.
 
 ### Entscheidungen von Leonart (28.12.2026)

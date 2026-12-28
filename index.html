@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi (früher SourBoi) v19: Brot und Pizzateige, Brot-Baukasten. Look aus DoughBoi
+  DoughBoi (früher SourBoi) v20: Brot und Pizzateige, Brot-Baukasten. Look aus DoughBoi
   (Stein, Ziegelrot) mit den Bleistiftzeichnungen aus SourBoi.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -346,6 +346,11 @@
   .ck-result b { display: block; font-size: 1.35rem; } .ck-result + .btn, .ck-adjbtn { margin-top: 14px; }
   .mixrow { padding: 10px 0 4px; border-bottom: 1px solid #C9BFB1; } .mixrow > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
   .mixctl { display: flex; align-items: center; gap: 10px; } .mixctl input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--crust); } .mixctl .iconbtn { border-color: transparent; }
+  /* Zeichnung oben auf der Rezeptseite, wächst mit der Auswahl */
+  .hero-art { height: 104px; margin: 0 0 10px; display: grid; place-items: center; } .hero-art svg { height: 104px; width: auto; max-width: 100%; margin: 0; }
+  .edit-row { display: block; width: 100%; min-height: 56px; padding: 8px 28px 8px 0; border: 0; border-bottom: 1px dotted var(--muted); background: none; color: inherit; text-align: left; position: relative; font: 1rem/1.4 var(--body); } .edit-row small { display: block; color: var(--muted); font-size: .9rem; }
+  .edit-row::after { content: ""; position: absolute; right: 8px; top: 50%; width: .5rem; height: .5rem; border-right: 1.5px solid; border-top: 1.5px solid; transform: translateY(-50%) rotate(45deg); }
+  .log-art { flex: 0 0 64px; } .log-art svg { display: block; width: 64px; height: 44px; max-width: none; margin: 0; }
   /* Eckzahlen über den Zutaten */
   .keyfig { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--ink); margin-bottom: 14px; text-align: center; }
   .keyfig .metric { padding: 2px 0 12px; } .keyfig .metric + .metric { border-left: 1px solid #C9BFB1; }
@@ -530,7 +535,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v19.1';
+  const VERSION = 'v20';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -719,8 +724,9 @@
   function dayKey(date) { return toLocalInput(date).slice(0, 10); }
   function isFree(date) { const x = state.dayTypes[dayKey(date)]; return x ? x === 'frei' : !state.workDays.includes(date.getDay()); }
   function isInWorkWindow(date) {
-    const hh = hhmmStr(date);
-    return (isFree(date) ? state.freeWindows : state.workWindows).some(w => w.start && w.end && hh >= w.start && hh <= w.end);
+    // Endet ein Fenster um 00:00 oder später in der Nacht, gehört der Rest zum nächsten Tag
+    const hh = hhmmStr(date), of = d => (isFree(d) ? state.freeWindows : state.workWindows).filter(w => w.start && w.end), y = new Date(date); y.setDate(y.getDate() - 1);
+    return of(date).some(w => hh >= w.start && (w.end <= w.start || hh <= w.end)) || of(y).some(w => w.end <= w.start && hh <= w.end);
   }
   function windowsText(list) { return list.filter(x => x.start && x.end).map(x => `${x.start} bis ${x.end}`).join(', ') || 'keine'; }
 
@@ -865,7 +871,7 @@
     const big = grain => ks.filter(k => !grain || FLOURS[k].grain === grain).sort((a, b) => p.mix[b] - p.mix[a])[0];
     const rec = r >= 0.5 ? 'roggen' : g.dinkel > g.weizen ? 'dinkel' : 'weizen', direct = T.sour.time === 'peak', sourKey = direct ? big(rec) || big() : big('roggen');
     const B = {
-      ...T, mix: p.mix, tpl: T, name: stem + (one ? 'teig' : '-Mischteig'), title: stem + (one ? 'brot' : '-Mischbrot'), nutTitle: stem + '-Walnussbrot',
+      ...T, mix: p.mix, tpl: T, feel: whole >= 0.5 && tplKey === 'weiss' ? 'normal' : BREAD_FEEL[tplKey], name: stem + (one ? 'teig' : '-Mischteig'), title: stem + (one ? 'brot' : '-Mischbrot'), nutTitle: stem + '-Walnussbrot',
       blurb: ks.map(k => `${p.mix[k]} % ${FLOUR[k]}`).join(', ') + '.',
       change: `Das ist deine eigene Mischung. Ablauf und Zeiten kommen vom Teig "${T.name}", weil der Roggenanteil am ähnlichsten ist. Das Wasser ist auf deine Mehle umgerechnet. Diese Umrechnung ist geschätzt und nicht getestet, jedes Mehl nimmt anders Wasser auf.${g.dinkel ? ' Dinkelteig wird schneller weich und reißt, wenn du ihn zu lange knetest.' : ''}`,
       flours: Object.fromEntries(ks.map(k => [k, p.mix[k] / 100])), hyd: Math.round(hyd * 100) / 100, sweet: 0, pan, rye: r >= 0.5,
@@ -1695,8 +1701,25 @@
     sauer: { title: 'Pizza mit Sauerteig', sub: 'Ohne Hefe · Pizzaofen · mit deinem Starter', cold: 72, src: OONI },
     blech: { title: 'Blechpizza', sub: 'Hefeteig · Backofen · am selben Tag', cold: 0, src: 'Mengen und Ablauf aus deiner alten Pizza-App.' }
   };
+  // Blech mit so vielen Teiglingen, wie du wählst (nach der Zeichnung deiner alten Pizza-App)
+  function trayArt(n, w) {
+    n = clamp(Math.round(n) || 1, 1, 12);
+    const rows = Math.ceil(n / 4), per = Math.ceil(n / rows), k = (rows === 1 ? 1 : rows === 2 ? 0.95 : 0.68) * clamp(0.75 + (w || 250) / 1000, 0.9, 1.12), step = rows === 3 ? 14 : 21;
+    let out = '';
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / per), cols = Math.min(per, n - row * per);
+      const x = 48 + row * 2 + (i % per - (cols - 1) / 2) * 22, y = 38 + (row - (rows - 1) / 2) * step;
+      out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(2)})"><path fill="#F4E7CE" d="M-9 3Q-12-3-6-8Q1-12 7-6Q13-1 8 6Q1 10-6 7Z"/><path d="M-5-1q2-5 7-5m-5 9 2-1" opacity=".58"/></g>`;
+    }
+    return `<svg viewBox="-9 0 115 74" data-n="${n}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M-5 10L94 9 103 59 1 63ZM-1 15l91-1 8 41-93 3M1 63l2 5 100-4v-5M9 63l8-1m70-1 9-1"/>${out}</svg>`;
+  }
+  function sheetArt(n) {
+    n = clamp(Math.round(n) || 1, 1, 6);
+    const inner = PIZZA_ART.blech.replace(/^<svg[^>]*>|<\/svg>$/g, ''), cols = Math.min(n, n === 4 ? 2 : 3), rows = Math.ceil(n / cols);
+    return `<svg viewBox="0 0 ${cols * 128} ${rows * 78}" data-n="${n}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${Array.from({ length: n }, (_, i) => `<g transform="translate(${i % cols * 128} ${Math.floor(i / cols) * 78})">${inner}</g>`).join('')}</svg>`;
+  }
+  const pizzaArt = c => c.kind === 'blech' ? sheetArt(c.n) : trayArt(c.balls, c.w);
   const PIZZA_ART = {
-    balls: '<svg viewBox="-9 0 115 74" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M-5 10L94 9 103 59 1 63ZM-1 15l91-1 8 41-93 3M1 63l2 5 100-4v-5M9 63l8-1m70-1 9-1"/>' + [[25, 27], [48, 27], [71, 27], [31, 47], [54, 47]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path fill="#F4E7CE" d="M-9 3Q-12-3-6-8Q1-12 7-6Q13-1 8 6Q1 10-6 7Z"/><path d="M-5-1q2-5 7-5m-5 9 2-1" opacity=".58"/></g>`).join('') + '</svg>',
     blech: '<svg viewBox="0 0 124 75" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M6 15l102-5 13 47L15 66Z"/><path fill="#F4E7CE" d="M20 24l80-5 9 29-86 8Z"/><path d="M11 19l94-5 10 39-96 9ZM12 56l4 6 104-9 1-4M21 32l1-5m78 1 3 4m-80 18 5 1m70-6 6-2"/><path fill="#C96A55" d="M33 32q-4 5 1 7t5-5z m18 11q-3 4 2 6t6-5z m12-18q-6 4-2 8t8-3z m22 12q-4 5 0 7t7-4z"/><path d="M42 42l3-4m28 4 3 3m14-16 4-2"/></svg>'
   };
   const PZ_FLOUR = { '00': 'Pizzamehl 00', 550: 'Weizenmehl 550' };
@@ -1790,18 +1813,18 @@
     bk.d.cold = best.u;
   }
   // Pizza gibt es nur zu den eingestellten Essenszeiten: erster passender Moment ab ms
-  const pizzaWins = () => state.pizzaWin.filter(w => w.start && w.end && w.start <= w.end).sort((a, b) => a.start < b.start ? -1 : 1);
+  const pizzaWins = () => state.pizzaWin.filter(w => w.start && w.end).sort((a, b) => a.start < b.start ? -1 : 1);
   const atClock = (ms, hhmm) => { const d = new Date(ms), [h, m] = hhmm.split(':'); d.setHours(Number(h), Number(m), 0, 0); return d.getTime(); };
   function pizzaSlot(ms) {
     const wins = pizzaWins();
-    for (let k = 0; k < 2 && wins.length; k++) {
+    for (let k = -1; k < 2 && wins.length; k++) {
       const day = new Date(ms); day.setDate(day.getDate() + k);
-      for (const w of wins) { const t = Math.max(ms, atClock(day, w.start)); if (t <= atClock(day, w.end)) return t; }
+      for (const w of wins) { const t = Math.max(ms, atClock(day, w.start)); const e = atClock(day, w.end); if (t <= (w.end < w.start ? atClock(e + 25 * H, w.end) : e)) return t; }
     }
     return ms;
   }
   // Vorschlag für einen Tag: 18:30, wenn das in die Essenszeiten passt, sonst deren Beginn
-  const pizzaClock = () => { const w = pizzaWins(); return !w.length || w.some(x => x.start <= '18:30' && x.end >= '18:30') ? '18:30' : w[w.length - 1].start; };
+  const pizzaClock = () => { const w = pizzaWins(); return !w.length || w.some(x => x.start <= '18:30' && (x.end >= '18:30' || x.end < x.start)) ? '18:30' : w[w.length - 1].start; };
   // Daten für "Wann wollt ihr essen?": Einstieg, frühester Termin, bis zu drei Abläufe
   function pizzaWhen() {
     const c = pizzaConfig(), w = ui.pz, now = Date.now(), spec = pizzaSpec(c), s = getStarter(c.starterId);
@@ -1881,10 +1904,10 @@
   }
   function starterRounds(s) {
     const out = [];
-    (s.log || []).forEach(e => {
+    (s.log || []).forEach((e, n) => {
       const t = new Date(e.t).getTime();
-      if (e.k === 'feed') out.push({ feed: t, where: e.where || 'raum' });
-      else if (out.length) { const r = out[out.length - 1]; if (e.k === 'peak') r.peak = t; if (e.k === 'fridge' && !r.fridge) r.fridge = t; }
+      if (e.k === 'feed') out.push({ feed: t, where: e.where || 'raum', idx: [n] });
+      else if (out.length) { const r = out[out.length - 1]; r.idx.push(n); if (e.k === 'peak') r.peak = t; if (e.k === 'fridge' && !r.fridge) r.fridge = t; }
     });
     out.forEach((r, i) => {
       if (!r.fridge) return;
@@ -1894,13 +1917,54 @@
     });
     return out;
   }
-  function roundHtml(r) {
+  function roundHtml(r, sid, name) {
     const where = r.where === 'raus' ? ', aus dem Kühlschrank geholt' : r.where === 'kalt' ? ', blieb im Kühlschrank' : '';
     const bits = [];
     if (r.peak) bits.push(`Höhepunkt nach ${fmtShort((r.peak - r.feed) / H)}`);
     if (r.fridge) bits.push(`nach ${fmtShort((r.fridge - r.feed) / H)} draußen in den Kühlschrank`);
     if (r.cold != null) bits.push(r.still ? (r.cold < 10 * 60000 ? 'steht jetzt dort' : `steht dort seit ${fmtLong(r.cold / H)}`) : `dort ${fmtLong(r.cold / H)}`);
-    return `<div class="row" style="display:block"><span>${fmtDay(r.feed)} gefüttert${where}</span>${bits.length ? `<br><span class="small muted">${bits.join(', ')}</span>` : ''}</div>`;
+    return `<button class="edit-row" data-act="roundOpen" data-arg="${sid}:${r.idx[0]}">${name ? `<b>${esc(name)}</b><br>` : ''}${fmtDay(r.feed)} gefüttert${where}${bits.length ? `<small>${bits.join(', ')}</small>` : ''}</button>`;
+  }
+  // ---------- Seite: Eintrag im Glas ändern oder nachtragen ----------
+  function openRound(sid, i) {
+    const s = getStarter(sid); if (!s) return;
+    const r = i >= 0 ? starterRounds(s).find(x => x.idx[0] === i) : null, loc = t => t ? toLocalInput(new Date(t)) : '';
+    ui.round = { sid, i: r ? i : -1, feed: loc(r ? r.feed : Date.now()), peak: loc(r && r.peak), fridge: loc(r && r.fridge) };
+    push('round');
+  }
+  function pageRound() {
+    const x = ui.round, s = x && getStarter(x.sid); if (!s) return { html: head('Eintrag') };
+    const f = (k, l, hint) => `<label class="field"><span>${l}</span><input type="datetime-local" data-inp="round" data-k="${k}" value="${x[k]}"></label>${hint && x[k] ? `<button class="linkbtn small" data-act="roundClear" data-arg="${k}">${hint}</button>` : ''}`;
+    return { html: head(x.i < 0 ? 'Fütterung nachtragen' : 'Eintrag ändern', esc(s.name)) + `<div class="card">${f('feed', 'Gefüttert')}${f('peak', 'Am Höhepunkt (falls gesehen)', 'Höhepunkt entfernen')}${f('fridge', 'In den Kühlschrank (falls er dort war)', 'Kühlschrank entfernen')}</div>
+      ${x.i < 0 ? '' : '<button class="btn danger" style="margin-top:14px" data-act="roundDelete">Eintrag löschen</button>'}
+      <p class="footnote">Ist es der neueste Eintrag, richtet sich auch der Status vom Glas danach.</p>`, bar: ['<button class="btn ghost" data-act="back">Abbrechen</button>', '<button class="btn" data-act="roundSave">Speichern</button>'] };
+  }
+  const starterCopy = s => JSON.parse(JSON.stringify({ log: s.log, feedHistory: s.feedHistory, lastFeed: s.lastFeed || null, storageMode: s.storageMode, fridgeSince: s.fridgeSince || null }));
+  // Eintrag i durch neue Ereignisse ersetzen (leer = löschen), danach passen Status und Fütterungsliste wieder
+  function replaceRound(s, i, next) {
+    const all = starterRounds(s), r = all.find(x => x.idx[0] === i), last = all[all.length - 1], before = s.lastFeed;
+    const old = r ? r.idx.map(n => s.log[n]) : [], feed0 = old[0], find = e => old.find(o => o.k === e.k) || {};
+    s.log = s.log.filter(e => !old.includes(e)).concat(next.map(e => ({ ...find(e), ...e }))).sort((a, b) => new Date(a.t) - new Date(b.t));
+    const near = h => feed0 && Math.abs(new Date(h.time) - new Date(feed0.t)) < 2000, nf = next.find(e => e.k === 'feed');
+    if (nf) { const h = s.feedHistory.find(near); if (h) h.time = nf.t; else s.feedHistory.push({ time: nf.t }); s.feedHistory.sort((a, b) => new Date(a.time) - new Date(b.time)); }
+    else s.feedHistory = s.feedHistory.filter(h => !near(h));
+    const now = starterRounds(s), cur = now[now.length - 1];
+    s.lastFeed = cur ? new Date(cur.feed).toISOString() : null;
+    if (r === last || s.lastFeed !== before) { // neueste Fütterung betroffen: Standort neu bestimmen
+      if (cur && cur.fridge) { s.storageMode = 'kuehlschrank'; s.fridgeSince = new Date(cur.fridge).toISOString(); }
+      else if (!nf && r) s.storageMode = r.where === 'raum' ? 'raum' : 'kuehlschrank';
+      else if (cur && (r || nf)) s.storageMode = cur.where === 'kalt' ? 'kuehlschrank' : 'raum';
+    }
+  }
+  // Was ein Teig ins Glas eingetragen hat, wieder herausnehmen ("war nur ein Test")
+  const bakeMarks = bk => state.starters.find(s => (s.log || []).some(e => e.bk === bk.id));
+  function dropMarks(bk) {
+    const s = bakeMarks(bk); if (!s) return;
+    const first = s.log.findIndex(e => e.bk === bk.id), alone = s.log.slice(first).every(e => e.bk === bk.id);
+    s.log = s.log.filter(e => e.bk !== bk.id);
+    if (bk.fed) s.feedHistory = s.feedHistory.filter(h => h.time !== bk.fed);
+    if (alone && bk.jar) Object.assign(s, bk.jar); // seitdem nichts anderes passiert: alles wie vorher
+    else { const r = starterRounds(s), cur = r[r.length - 1]; s.lastFeed = cur ? new Date(cur.feed).toISOString() : null; }
   }
   // Der nächste sinnvolle Schritt für die Liste: raus, Höhepunkt oder Kühlschrank
   function nextStep(s, st) {
@@ -1963,10 +2027,10 @@
     if (!BREAD_SVG) return '';
     const key = baseOf(b), B = baseFor(key), fl = B.flours || {};
     const sum = f => Object.keys(fl).reduce((a, k) => a + (f(FLOURS[k]) ? fl[k] : 0), 0), rye = sum(x => x.grain === 'roggen'), whole = sum(x => x.w);
-    const attrs = `data-form="${B.pan ? 'kasten' : 'topf'}" data-feel="${BREAD_FEEL[key] || 'normal'}" data-seeds="${b.seeds ? 'on' : 'off'}" data-nuts="${b.nuts ? 'on' : 'off'}" style="--rye:${rye};--whole:${whole};--weight:${Number(b.weight) || 750}"`;
+    const attrs = `data-form="${B.pan ? 'kasten' : 'topf'}" data-feel="${B.feel || BREAD_FEEL[key] || 'normal'}" data-seeds="${b.seeds ? 'on' : 'off'}" data-nuts="${b.nuts ? 'on' : 'off'}" style="--rye:${rye};--whole:${whole};--weight:${Number(b.weight) || 750}"`;
     return BREAD_SVG.replace('<svg class="bread-art"', `<svg class="bread-art" ${attrs}`);
   }
-  const ui = { yeastDry: 7, tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pz: { eat: '', entry: '', pick: '' }, add: null, startId: null, startStep: 0, when: { mode: 'jetzt', later: '', target: '', pick: '' }, bakeView: 'schritt', bakeOpen: false };
+  const ui = { logView: 'back', round: null, yeastDry: 7, tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pz: { eat: '', entry: '', pick: '' }, add: null, startId: null, startStep: 0, when: { mode: 'jetzt', later: '', target: '', pick: '' }, bakeView: 'schritt', bakeOpen: false };
   const $ = id => document.getElementById(id);
   const bar = btns => btns && btns.length ? `<div class="actionbar"><div class="actionbar-inner">${btns.join('')}</div></div>` : '';
   const head = (title, sub) => `<div class="pagehead"><button class="iconbtn" data-act="back" aria-label="Zurück"><svg class="sketch" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-back"/></svg></button><div class="grow"><h2>${title}</h2>${sub ? `<div class="meta" style="margin-top:4px">${sub}</div>` : ''}</div></div>`;
@@ -2063,17 +2127,35 @@
   }
   function tabBrot() {
     const user = (state.presets || []).filter(p => p.user);
-    let html = `<h3 class="section-head" style="margin-top:0">Pizza</h3><div class="doughs">${Object.keys(PIZZAS).map(k => `<button class="listbtn" data-act="openPizza" data-arg="${k}"><span class="pz-art">${PIZZA_ART[k === 'blech' ? 'blech' : 'balls']}</span><span>${PIZZAS[k].title}<small>${PIZZAS[k].sub}</small></span></button>`).join('')}</div>
+    let html = `<h3 class="section-head" style="margin-top:0">Pizza</h3><div class="doughs">${Object.keys(PIZZAS).map(k => `<button class="listbtn" data-act="openPizza" data-arg="${k}"><span class="pz-art">${pizzaArt({ kind: k, ...state.pizza[k] })}</span><span>${PIZZAS[k].title}<small>${PIZZAS[k].sub}</small></span></button>`).join('')}</div>
       <h3 class="section-head">Brot</h3><div class="doughs">${BUILTIN_PRESETS.concat(user).map(p => {
       const b = presetBread(p), r = computeRecipe(b), B = r.base;
       return `<button class="listbtn" data-act="openPreset" data-arg="${p.id}">${breadArt({ ...b, weight: 1000 })}<span>${esc(presetName(p))}<small>${B.pan ? 'Kastenform' : 'Topf'} · ${B.proof.fridge ? 'über Nacht im Kühlschrank' : 'ohne Kühlschrank'} · ${typeLabels[B.rec]}starter</small></span></button>`;
     }).join('')}</div>
       <button class="btn ghost" style="margin-top:16px" data-act="push" data-arg="config">Baukasten: Brot selbst zusammenstellen</button>`;
-    const log = (state.bakeLog || []).slice(-5).reverse();
-    if (log.length) {
-      html += `<h3 class="section-head">Zuletzt gebacken</h3><div>${log.map(x => `<button class="listbtn logbtn" data-act="logOpen" data-arg="${x.t}"><span>${esc(x.name)}<small>${fmtDay(x.t)}${x.hyd ? ` · ${x.hyd} % Wasser` : ''}</small><small>${resultText(x) || 'Noch keine Rückmeldung, antippen zum Nachtragen'}</small></span></button>`).join('')}</div>`;
-    }
+    const log = (state.bakeLog || []).slice(-3).reverse();
+    if (log.length) html += `<h3 class="section-head">Zuletzt gebacken</h3><div>${log.map(logRow).join('')}</div>`;
+    html += '<button class="btn ghost" style="margin-top:14px" data-act="push" data-arg="log">Logbuch</button>';
     return { html };
+  }
+  // ---------- Seite: Logbuch ----------
+  const MONTH = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const isPizza = x => !!x.pizza;
+  function logRow(x) {
+    const art = isPizza(x) ? pizzaArt(x.pz || { kind: x.pizza.split('_')[0], ...state.pizza[x.pizza.split('_')[0]] }) : x.bread || x.base ? breadArt(x.bread || { base: x.base, weight: x.weight }) : '<svg class="sketch" viewBox="0 0 48 48" aria-hidden="true"><use href="#sb-loaf"/></svg>';
+    return `<button class="listbtn logbtn" data-act="logOpen" data-arg="${x.t}"><span class="log-art">${art}</span><span>${esc(x.name)}<small>${fmtDay(x.t)}${x.hyd ? ` · ${x.hyd} % Wasser` : ''}</small><small>${resultText(x) || 'Noch keine Rückmeldung'}</small></span></button>`;
+  }
+  function pageLog() {
+    let html = head('Logbuch', 'Alles, was du gebacken und gefüttert hast') + seg('logView', ui.logView, [['back', 'Gebacken'], ['glas', 'Gläser']], true);
+    const groups = (list, t, row) => { let m = ''; return list.map(x => { const d = new Date(t(x)), k = `${MONTH[d.getMonth()]} ${d.getFullYear()}`, h = k === m ? '' : `<h3 class="section-head">${k}</h3>`; m = k; return h + row(x); }).join(''); };
+    if (ui.logView === 'glas') {
+      const all = state.starters.flatMap(s => starterRounds(s).map(r => ({ r, s }))).sort((a, b) => b.r.feed - a.r.feed);
+      return { html: html + (all.length ? groups(all, x => x.r.feed, x => roundHtml(x.r, x.s.id, x.s.name)) : '<p class="muted">Noch keine Fütterung eingetragen.</p>') };
+    }
+    const l = state.bakeLog.slice().reverse(), pz = l.filter(isPizza).length, br = l.length - pz;
+    if (l.length) html += keyfig([[br, br === 1 ? 'Brot' : 'Brote'], [pz, pz === 1 ? 'Pizzateig' : 'Pizzateige']]) + groups(l, x => x.t, logRow);
+    else html += '<p class="muted">Hier steht jedes Brot und jeder Teig, sobald du ihn fertigstellst.</p>';
+    return { html, bar: ['<button class="btn ghost" data-act="logAdd">Früheres nachtragen</button>'] };
   }
   // Regler je Mehl. Zusammen sind es immer 100 %, der Rest kommt vom größten anderen Mehl.
   function setShare(k, v) {
@@ -2102,7 +2184,7 @@
   }
   function pageConfig() {
     const b = state.bread, r = computeRecipe(), B = r.base;
-    return { html: head(esc(breadTitle(b)), `${hydPct(r)} % Wasser · ${B.pan ? 'Kastenform' : 'Topf'} · ${typeLabels[B.rec]}starter`) + mixBuilder(b)
+    return { html: head(esc(breadTitle(b)), `${hydPct(r)} % Wasser · ${B.pan ? 'Kastenform' : 'Topf'} · ${typeLabels[B.rec]}starter`) + `<div class="hero-art">${breadArt(b)}</div>` + mixBuilder(b)
       + `<details class="more"><summary>Mit einem fertigen Teig anfangen</summary>${baseOptions(b)}</details>
       <p class="footnote">${B.mix ? 'Wasser und Zeiten sind für deine Mischung geschätzt. Fang beim ersten Mal vorsichtig an und gib das Restwasser nur dazu, wenn der Teig es nimmt.' : 'Diese Mischung ist ein fertiger Teig nach ' + esc(B.src.name) + '.'}</p>`, bar: ['<button class="btn" data-act="openBread">Zum Rezept</button>'] };
   }
@@ -2200,7 +2282,7 @@
     html += seg('breadView', ui.breadView, [['rezept', 'Rezept'], ['ablauf', 'Ablauf']], true);
     let btns = [];
     if (ui.breadView === 'rezept') {
-      html += `<div class="card">${stepper('weight', 'Gewicht', 'fertig gebacken')}
+      html += `<div class="hero-art">${breadArt(state.bread)}</div><div class="card">${stepper('weight', 'Gewicht', 'fertig gebacken')}
         <div class="chips" style="margin-top:12px">${[500, 750, 1000].map(w => `<button class="chip${r.weight === w ? ' active' : ''}" data-act="weightSet" data-arg="${w}">${w} g</button>`).join('')}</div>
         </div>`;
       const row = (l, v, sub) => `<div class="row"><span>${l}${sub ? `<br><span class="small muted">${sub}</span>` : ''}</span><span class="num">${v}</span></div>`;
@@ -2312,6 +2394,7 @@
     const chips = (act, list, on) => `<div class="chips" style="margin-top:8px">${list.map(l => `<button class="chip${on.includes(l) ? ' active' : ''}" aria-pressed="${on.includes(l)}" data-act="${act}" data-arg="${l}">${l}</button>`).join('')}</div>`;
     const c = resultCorr(x), pct = v => Math.round(v * 100) + ' %';
     let html = head('Wie lief es?', esc(x.name));
+    if (x.edit) html += `<label class="field" style="margin-top:0"><span>Fertig am</span><input type="datetime-local" data-inp="resWhen" value="${esc(x.when)}"></label>`;
     html += `<h3 class="section-head" style="margin-top:4px">Was lief gut?</h3>${chips('resGood', GOOD, x.good)}
       <h3 class="section-head">Was nicht?</h3>${chips('resBad', BAD[x.pizza ? 'pizza' : 'bread'], x.bad)}
       <h3 class="section-head">Was hast du geändert?</h3>
@@ -2322,7 +2405,8 @@
       ${c && resChanged(x) ? `${toggle('resLearn', x.learn, 'Wasser fürs nächste Mal anpassen', `Gerechnet waren ${pct(c.was)} Wasser zu Mehl, mit deinen Änderungen ${pct(c.hyd)}.`)}` : ''}
       <label class="field"><span>Notiz</span><textarea data-inp="resNote" rows="3" maxlength="400" placeholder="z. B. länger im Ofen gelassen">${esc(x.note)}</textarea></label>
       ${x.bread && !x.saved ? '<button class="btn ghost" style="margin-top:6px" data-act="savePreset" data-arg="log">Gut geworden: als festes Rezept speichern</button>' : ''}
-      <p class="footnote">Du kannst das auch später ausfüllen, zum Beispiel nach dem Anschneiden: unter Teige, "Zuletzt gebacken". Eine Handvoll Mehl ist geschätzt.</p>`;
+      ${x.edit ? '<button class="btn danger" style="margin-top:10px" data-act="logDelete">Aus dem Logbuch löschen</button>' : ''}
+      <p class="footnote">Du kannst das auch später ausfüllen, zum Beispiel nach dem Anschneiden: im Logbuch. Eine Handvoll Mehl ist geschätzt.</p>`;
     return { html, bar: [`<button class="btn ghost" data-act="resSkip">${x.edit ? 'Abbrechen' : 'Später'}</button>`, '<button class="btn" data-act="resSave">Speichern</button>'] };
   }
 
@@ -2479,25 +2563,26 @@
     const bk = state.bake;
     // Gleich eintragen, damit nichts verloren geht. Die Rückmeldung ergänzt den Eintrag nur.
     const t = Date.now(), entry = { t, name: bk.name, calc: bakeCalc(bk) };
-    Object.assign(entry, bk.pizza ? { pizza: bk.pizza.kind + '_' + bk.pizza.flour } : { base: baseOf(bk.bread), weight: bk.bread.weight, bread: JSON.parse(JSON.stringify(bk.bread)) });
-    state.bakeLog = state.bakeLog.concat(entry).slice(-30);
+    Object.assign(entry, bk.pizza ? { pizza: bk.pizza.kind + '_' + bk.pizza.flour, pz: JSON.parse(JSON.stringify(bk.pizza)) } : { base: baseOf(bk.bread), weight: bk.bread.weight, bread: JSON.parse(JSON.stringify(bk.bread)) });
+    state.bakeLog = state.bakeLog.concat(entry).slice(-500);
     state.bake = null; saveState(); ui.bakeOpen = false;
     ui.tab = 'brot'; ui.stack = []; openResult(entry, false);
   }
   function openResult(e, edit) {
-    ui.res = { saved: !!(e.bread && (findPreset(e.bread.presetId) || {}).user), flour: 0, water: 0, rest: 1, note: '', learn: true, ...e, good: (e.good || []).slice(), bad: (e.bad || (e.rating && e.rating !== 'Sehr gut' ? [e.rating] : [])).slice(), edit };
+    ui.res = { when: toLocalInput(new Date(e.t)), saved: !!(e.bread && (findPreset(e.bread.presetId) || {}).user), flour: 0, water: 0, rest: 1, note: '', learn: true, ...e, good: (e.good || []).slice(), bad: (e.bad || (e.rating && e.rating !== 'Sehr gut' ? [e.rating] : [])).slice(), edit };
     if (ui.res.rest == null) ui.res.rest = 1;
     push('result');
   }
   // Fertig, abbrechen oder doch weiter. Gilt für jeden laufenden Teig, auch von "Jetzt" aus.
   async function endBake(id) {
     const bk = allBakes().find(x => x.id === id) || state.bake; if (!bk) return;
-    const v = await dialog(`${esc(bk.name)} beenden?`, [{ label: 'Ist fertig, kurz festhalten', value: 'fertig' }, { label: 'Teig abbrechen und verwerfen', value: 'weg', cls: 'danger' }, { label: 'Weitermachen', value: '', cls: 'ghost' }]);
+    const v = await dialog(`${esc(bk.name)} beenden?`, [{ label: 'Ist fertig, kurz festhalten', value: 'fertig' }, { label: 'Teig abbrechen und verwerfen', value: 'weg', cls: 'danger' }].concat(bakeMarks(bk) ? [{ label: `War nur ein Test, auch bei ${esc(bakeMarks(bk).name)} austragen`, value: 'test', cls: 'danger' }] : [], [ { label: 'Weitermachen', value: '', cls: 'ghost' }]));
     if (!v || !allBakes().includes(bk)) return;
     if (state.bake !== bk) { state.parked = state.parked.filter(x => x !== bk); if (state.bake) state.parked.push(state.bake); state.bake = bk; }
     if (v === 'fertig') { finishBake(); return; }
+    const s = v === 'test' ? bakeMarks(bk) : null, keep = s && starterCopy(s); if (s) dropMarks(bk);
     state.bake = null; saveState(); ui.bakeOpen = false; ui.stack = []; ui.tab = 'heute'; render();
-    showToast('Teig abgebrochen.', () => { state.parked.push(bk); saveState(); });
+    showToast(s ? `Teig verworfen, ${esc(s.name)} steht wieder wie vorher.` : 'Teig abgebrochen.', () => { if (s) Object.assign(s, keep); state.parked.push(bk); saveState(); });
   }
 
   // ---------- Seite: iPhone-Timer ----------
@@ -2559,9 +2644,10 @@
         <div class="card">${stepper('st.peakH', 'Backbereit nach', 'bei 22 °C, gemessen oder geschätzt')}
         <p class="small muted" style="margin-top:8px">Am genauesten wird das, wenn du auf der Startseite im richtigen Moment "Ist am Höhepunkt" tippst. Die App rechnet die Zeit dann auf 22 °C um.</p></div>`;
     } else {
-      const rounds = starterRounds(s).slice(-12).reverse();
-      html += `<div class="card"><div class="label">Verlauf</div><div class="rows">${rounds.length ? rounds.map(roundHtml).join('') : '<p class="small muted" style="padding:10px 0">Noch keine Fütterung eingetragen.</p>'}</div>
-        <p class="small muted" style="margin-top:8px">Eine Zeile pro Fütterung: wann er aufging, wann er in den Kühlschrank kam und wie lange er dort stand.</p></div>
+      const rounds = starterRounds(s).slice(-30).reverse();
+      html += `<div class="card"><div class="label">Verlauf</div><div class="rows">${rounds.length ? rounds.map(r => roundHtml(r, s.id)).join('') : '<p class="small muted" style="padding:10px 0">Noch keine Fütterung eingetragen.</p>'}</div>
+        <p class="small muted" style="margin-top:8px">Tipp auf einen Eintrag, um ihn zu ändern oder zu löschen.</p></div>
+        <button class="btn ghost" style="margin-top:12px" data-act="roundOpen" data-arg="${s.id}:-1">Fütterung nachtragen</button>
         <div class="btn-row" style="margin-top:12px"><button class="btn ghost small" data-act="renameStarter">Umbenennen</button><button class="btn danger small" data-act="deleteStarter">Löschen</button></div>`;
     }
     return { html };
@@ -2603,6 +2689,7 @@
   // ---------- Rezepte: weitere Seiten (früher Mehr) ----------
   function moreList() {
     const items = [
+      ['log', 'Logbuch', 'Was du gebacken und gefüttert hast', 'sb-loaf'],
       ['yeast', 'Hefe umrechnen', 'Trockenhefe in frische Hefe und zurück', 'sb-pancake'],
       ['timer', 'iPhone-Timer', `Kurzbefehl "${esc(state.shortcut || 'Timer')}", einmal einrichten`, 'sb-clock'],
       ['discard', 'Reste verwerten', 'Pfannkuchen und Cracker aus Anstellgut', 'sb-pancake'],
@@ -2666,7 +2753,7 @@
     const k = state.pizza.kind, c = pizzaConfig(), g = pizzaFlow(c, pizzaD(c)), P = PIZZAS[k];
     const chip = (act, arg, on, label) => `<button class="chip${on ? ' active' : ''}" data-act="${act}" data-arg="${arg}">${label}</button>`;
     let html = head(P.title, k === 'blech' ? `${c.n} × ${c.wd} × ${c.ln} cm` : `${c.balls} × ${c.w} g`);
-    html += `<div class="card">${k === 'blech' ? stepper('pz.n', 'Bleche') + `<div class="chips" style="margin-top:12px">${[['thin', 'Dünn'], ['classic', 'Klassisch'], ['thick', 'Dicker']].map(([v, l]) => chip('pzBase', v, c.base === v, l)).join('')}</div>` : stepper('pz.balls', 'Teiglinge') + stepper('pz.w', 'Gewicht je Teigling')}</div>`;
+    html += `<div class="hero-art">${pizzaArt(c)}</div><div class="card">${k === 'blech' ? stepper('pz.n', 'Bleche') + `<div class="chips" style="margin-top:12px">${[['thin', 'Dünn'], ['classic', 'Klassisch'], ['thick', 'Dicker']].map(([v, l]) => chip('pzBase', v, c.base === v, l)).join('')}</div>` : stepper('pz.balls', 'Teiglinge') + stepper('pz.w', 'Gewicht je Teigling')}</div>`;
     const q = bakeCalc({ pizza: c, d: pizzaD(c) }), doughG = g.steps.flatMap(x => x.items).filter(x => x.g != null && !x.jar).reduce((a, x) => a + x.g, 0);
     html += `<div style="margin-top:18px">${keyfig([[fmtG(Math.round(doughG)), 'Teig'], [fmtG(Math.round(q.F)), k === 'sauer' ? 'Mehl, ohne Starter' : 'Mehl gesamt']])}</div>`;
     html += g.steps.filter(x => x.items.some(y => y.g != null)).map(x => `<h3 class="section-head">${esc(x.group || x.label)}</h3><div class="rows">${x.items.filter(y => y.g != null).map(y => `<div class="row"><span>${esc(y.name)}</span><span class="num">${fmtG(y.g)}</span></div>`).join('')}</div>`).join('');
@@ -2723,7 +2810,7 @@
   }
 
   const TABS = { starter: tabStarter, heute: tabHeute, brot: tabBrot, problem: tabProblem };
-  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, shift: pageShift, yeast: pageYeast, about: pageAbout };
+  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, shift: pageShift, yeast: pageYeast, log: pageLog, round: pageRound, about: pageAbout };
   function pageOr() { const top = ui.stack[ui.stack.length - 1]; return top ? PAGES[top.page](top) : { html: '' }; }
 
   let lastPushKey = '', lastCookKey = '';
@@ -2784,7 +2871,7 @@
       el.innerHTML = `<div class="dlg-box" role="dialog" aria-modal="true"><p>${text}</p>${input !== undefined ? `<label class="field"><input type="text" id="dlg-in" value="${esc(input)}"></label>` : ''}<div class="btns">${buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${b.label}</button>`).join('')}</div></div>`;
       el.classList.remove('hidden');
       const inp = $('dlg-in');
-      if (inp) { inp.focus(); inp.select(); }
+      if (inp) { inp.focus(); inp.select(); inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-i="0"]').click(); } }; }
       el.onclick = e => {
         const b = e.target.closest('[data-i]');
         if (!b && e.target !== el) return;
@@ -2821,29 +2908,33 @@
     if (save && e) {
       Object.assign(e, { good: x.good, bad: x.bad, flour: x.flour, water: x.water, rest: x.calc && x.calc.rest ? x.rest : null, note: x.note.trim(), learn: x.learn });
       delete e.rating;
+      const w = new Date(x.when).getTime();
+      if (x.edit && isFinite(w) && x.when !== toLocalInput(new Date(e.t))) { let t = Math.min(w, Date.now()); while (state.bakeLog.some(y => y !== e && y.t === t)) t++; e.t = t; state.bakeLog.sort((a, b) => a.t - b.t); }
       if (c) e.hyd = Math.round(c.hyd * 100);
       // Auch beim späteren Ändern: war schon gelernt, wird neu gerechnet
       if (c && x.learn && (resChanged(x) || e.learned)) { if (x.pizza) state.pizza.adj[x.pizza] = c.pts; else state.corr[x.base] = c.pts; e.learned = true; }
     }
-    saveState(); ui.res = null; ui.stack = []; ui.tab = 'brot'; render();
+    saveState(); ui.res = null; if (x.edit) ui.stack.pop(); else { ui.stack = []; ui.tab = 'brot'; } render();
     if (save) showToast(e && e.learned ? 'Gespeichert. Das nächste Rezept rechnet damit.' : 'Gespeichert.');
-    else if (!x.edit) showToast('Steht unter "Zuletzt gebacken". Dort kannst du es nachtragen.');
+    else if (!x.edit) showToast('Steht im Logbuch. Dort kannst du es nachtragen.');
   }
   // Das Glas zieht mit: Füttern und Kaltstellen im Kochmodus gelten auch für den Starter
   function starterFollows(st, s, bk) {
     if (!st) return;
+    const jar = () => { if (!bk.jar) bk.jar = { lastFeed: st.lastFeed || null, storageMode: st.storageMode, fridgeSince: st.fridgeSince || null }; };
     if (s.kind === 'feed') {
+      jar();
       const items = s.items, where = st.storageMode === 'kuehlschrank' ? 'raus' : 'raum';
       st.storageMode = 'raum'; st.lastFeed = bk.fed = new Date().toISOString();
       st.feedHistory.push({ time: st.lastFeed, ratio: `${items[0].g} g Rest + ${items[1].g} g Mehl + ${items[2].g} g Wasser` });
       if (st.feedHistory.length > 50) st.feedHistory = st.feedHistory.slice(-50);
-      logEvent(st, { k: 'feed', where });
+      logEvent(st, { k: 'feed', where, bk: bk.id });
       showToast(`${esc(st.name)} ist als gefüttert eingetragen.`);
     }
     const k = s.items.findIndex(x => x.act === 'fridge');
     if (k >= 0 && bk.checks[`${s.i}:${k}`] && st.storageMode === 'raum') {
-      st.storageMode = 'kuehlschrank'; st.fridgeSince = new Date().toISOString();
-      logEvent(st, { k: 'fridge' });
+      jar(); st.storageMode = 'kuehlschrank'; st.fridgeSince = new Date().toISOString();
+      logEvent(st, { k: 'fridge', bk: bk.id });
       showToast(`${esc(st.name)} steht jetzt im Kühlschrank.`);
     }
   }
@@ -2872,6 +2963,36 @@
     resHand: () => { ui.res.flour = Math.min(300, ui.res.flour + 30); render(); },
     resLearn: () => { ui.res.learn = !ui.res.learn; render(); },
     logOpen: t => { const e = state.bakeLog.find(x => String(x.t) === t); if (e) openResult(e, true); },
+    logView: v => { ui.logView = v; render(); },
+    logAdd: async () => {
+      const name = ((await askText('Was hast du gebacken?', '')) || '').trim(); if (!name) return;
+      let t = Date.now(); while (state.bakeLog.some(y => y.t === t)) t++;
+      const e = { t, name: name.slice(0, 80) }; state.bakeLog = state.bakeLog.concat(e).slice(-500); saveState(); openResult(e, true);
+    },
+    logDelete: () => {
+      const i = state.bakeLog.findIndex(y => y.t === ui.res.t); if (i < 0) return;
+      const e = state.bakeLog.splice(i, 1)[0]; saveState(); ui.res = null; ui.stack.pop(); render();
+      showToast('Eintrag gelöscht.', () => { state.bakeLog.push(e); state.bakeLog.sort((a, b) => a.t - b.t); saveState(); });
+    },
+    roundOpen: a => { const k = a.lastIndexOf(':'); openRound(a.slice(0, k), Number(a.slice(k + 1))); },
+    roundClear: k => { ui.round[k] = ''; render(); },
+    roundSave: () => {
+      const x = ui.round, s = getStarter(x.sid), T = k => x[k] ? new Date(x[k]).getTime() : 0, feed = T('feed'), peak = T('peak'), fridge = T('fridge'), soon = Date.now() + 60000;
+      if (!feed) { showToast('Es fehlt, wann du gefüttert hast.'); return; }
+      if (Math.max(feed, peak, fridge) > soon) { showToast('Das liegt in der Zukunft.'); return; }
+      const next = starterRounds(s).find(r => r.idx[0] !== x.i && r.feed > feed), late = Math.max(peak, fridge);
+      if ((peak && peak < feed) || (fridge && fridge < feed)) { showToast('Höhepunkt und Kühlschrank müssen nach dem Füttern liegen.'); return; }
+      if (next && late >= next.feed) { showToast(`Danach kam schon die nächste Fütterung (${fmtDay(next.feed)}). Höhepunkt und Kühlschrank müssen davor liegen.`); return; }
+      const iso = t => new Date(t).toISOString(), keep = starterCopy(s), raw = x.i >= 0 ? s.log[x.i] : null;
+      // Unveränderte Minute behält die genaue Sekunde
+      const t0 = raw && toLocalInput(new Date(raw.t)) === x.feed ? raw.t : iso(feed), where = raw ? raw.where : 'raum';
+      replaceRound(s, x.i, [{ k: 'feed', t: t0, where }].concat(peak ? { k: 'peak', t: iso(Math.max(peak, new Date(t0).getTime() + 1)) } : [], fridge ? { k: 'fridge', t: iso(Math.max(fridge, new Date(t0).getTime() + 2)) } : []));
+      saveState(); ui.stack.pop(); render(); showToast('Gespeichert.', () => { Object.assign(s, keep); saveState(); });
+    },
+    roundDelete: () => {
+      const x = ui.round, s = getStarter(x.sid), keep = starterCopy(s); replaceRound(s, x.i, []);
+      saveState(); ui.stack.pop(); render(); showToast('Eintrag gelöscht.', () => { Object.assign(s, keep); saveState(); });
+    },
     resSkip: () => { logBake(false); },
     resSave: () => { logBake(true); },
     seeds: () => { state.bread.seeds = !state.bread.seeds; onBreadChange(); },
@@ -3177,6 +3298,8 @@
       setSince(bk, (Date.now() - d.getTime()) / 60000); saveState(); render();
     }
     else if (k === 'whenLater') { ui.when.later = el.value; ui.when.pick = ''; render(); }
+    else if (k === 'round') { ui.round[el.dataset.k] = el.value; render(); }
+    else if (k === 'resWhen') ui.res.when = el.value;
     else if (k === 'shiftAt') { const t = new Date(el.value).getTime(); if (isFinite(t)) ACT.shiftAt(t); }
     else if (k === 'pzEat') ACT.pzEat(el.value);
     else if (k === 'whenTarget') { ui.when.target = el.value; ui.when.pick = ''; render(); }
