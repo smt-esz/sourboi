@@ -389,6 +389,35 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   for (let k = 0; k < 3; k++) await page.click('#bake [data-act="bakeNext"]');
   await page.click('#bake [data-act="bakeView"][data-arg="uebersicht"]');
   if (!/18:[1-4]\d$/.test(await page.textContent('#bake [data-last]'))) fail('Essenszeit verschiebt sich: ' + await page.textContent('#bake [data-last]'));
+  // Verschieben: in jeder Phase auf morgen legen, Uhrzeit stimmt, danach normal zu Ende
+  const st8 = f => page.evaluate(f);
+  for (const kind of ['weiss', 'vollkorn', 'poolish', 'sauer', 'blech']) for (let stop = 0; stop < 9; stop++) {
+    await page.clock.setFixedTime(new Date('2027-01-13T17:00:00')); await setBread(kind === 'vollkorn' ? kind : 'weiss');
+    if (['weiss', 'vollkorn'].includes(kind)) { await toWhen('new'); await page.click('#push [data-act="whenGo"]'); }
+    else { await pzOpen(kind); await page.click('#push [data-act="pzWhen"]'); await page.click('#push [data-act="pzEntry"][data-arg="new"]'); await page.click('#push .chip[data-act="pzEat"]'); await page.click('#push [data-act="pzGo"]'); }
+    // stop: 0 Handgriff 1, 1 Zeit steht, 2 läuft, dann Schritt 2 und 3
+    for (let k = 0; k < 40; k++) {
+      const [i, ph] = await st8(() => { const b = JSON.parse(localStorage.sourboi_v3).bake; return [b.i, b.phase]; });
+      if (i * 3 + ['do', 'ready', 'pause'].indexOf(ph) >= stop) break;
+      await page.click('#bake [data-act="bakeNext"]');
+    }
+    const label = `Verschieben ${kind} ${stop}`, btn = await page.$('#bake [data-act="shift"]');
+    if (!btn) { if (!(kind === 'blech' && stop > 6)) fail(label + ': kein Knopf'); continue; }
+    await btn.click(); await overflow(label);
+    const want = Number(await page.getAttribute('#push .chip.active[data-act="shiftAt"]', 'data-arg'));
+    if (/undefined|NaN/.test(await page.textContent('#push'))) fail(label + ': undefined auf der Seite');
+    await page.click('#push [data-act="shiftGo"]');
+    if (stop === 0) { if (!(await page.textContent('#bake .ck-kicker')).includes('Geplant')) fail(label + ': nicht als geplant markiert'); continue; }
+    if (!(await page.$('#bake .ck-adj'))) await page.click('#bake [data-act="adjToggle"]');
+    const res = await page.textContent('#bake .ck-result'), hm = new Date(want), pad = n => String(n).padStart(2, '0');
+    if (!res.includes(`morgen ${pad(hm.getHours())}:${pad(hm.getMinutes())}`)) fail(`${label}: gewählt ${hm}, Kochmodus sagt ${res}`);
+    if (/undefined|NaN/.test(await page.textContent('#bake'))) fail(label + ': undefined im Kochmodus');
+    await overflow(label + ' danach');
+    for (let k = 0; k < 40 && await page.isVisible('#bake'); k++) await page.click('#bake [data-act="bakeNext"]');
+    if (await page.isVisible('#bake')) fail(label + ': endet nicht');
+  }
+  // Poolish-Teig wieder herstellen, damit gleich zwei verschiedene laufen
+  await page.clock.setFixedTime(new Date('2027-01-14T18:00:00')); await setBread('weiss'); await pzOpen('poolish'); await page.click('#push [data-act="pzWhen"]'); await page.click('#push [data-act="pzGo"]');
   // Zweiter Teig daneben: beide auf "Jetzt", beide öffnen
   await page.click('#bake [data-act="bakeClose"]');
   await tab('brot'); await page.click('#main [data-act="openPreset"] >> nth=0'); await page.click('#push [data-act="bakeNow"]');
@@ -398,7 +427,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   if (cards.length !== 2) fail(`Zwei Teige laufen, "Jetzt" zeigt ${cards.length}`);
   const names = [];
   for (const id of cards) { await page.click(`#main [data-act="bakeOpen"][data-arg="${id}"]`); names.push(await page.textContent('#bake .ck-sub')); await overflow('zwei Teige'); await page.click('#bake [data-act="bakeClose"]'); }
-  if (names[0] === names[1]) fail('Beide Karten öffnen denselben Teig');
+  if (names[0] === names[1]) fail('Beide Karten öffnen denselben Teig: ' + names);
   }
   if (part === 'd') {
   await setBread('weiss'); await toWhen('new'); await page.click('#push [data-act="whenGo"]');
@@ -463,6 +492,16 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   await setBread('weiss'); await page.reload(); await tab('brot'); await page.click('#main [data-act="openPreset"]');
   if ((await page.evaluate(() => { const p = document.querySelector('#push'); p.scrollTop = 400; const h = p.querySelector('.pagehead').getBoundingClientRect(), s = p.querySelector('.seg-sticky').getBoundingClientRect(); return p.scrollTop > 50 && Math.round(h.top) === 0 && Math.abs(s.top - h.bottom) < 2; })) !== true) fail('Kopfzeile bleibt beim Scrollen nicht stehen');
   await page.click('#push [data-act="back"]');
+  // Starter richtet sich nach dem Rezept, auch wenn zuletzt ein anderer gewählt war
+  await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3), x = s.starters.find(y => y.starterActive); s.starters.push({ ...x, id: 'rog1', name: 'Rogger', type: 'roggen' }); x.type = 'weizen'; s.activeStarterId = 'rog1'; s.bread.starterId = 'rog1'; s.pizza.starterId = 'rog1'; localStorage.sourboi_v3 = JSON.stringify(s); });
+  await page.reload(); await tab('brot');
+  for (const [act, arg, rye] of [['openPreset', 'weiss', 0], ['openPreset', 'vollkorn', 1], ['openPreset', 'roggen', 1], ['openPreset', 'misch-hell', 0], ['openPizza', 'sauer', 0]]) {
+    await page.click(`#main [data-act="${act}"][data-arg="${arg}"]`);
+    const on = await page.textContent(`#push .chip.active[data-act="${act === 'openPizza' ? 'pzStarter' : 'starterPick'}"]`);
+    if (on.includes('Rogger') !== !!rye) fail(`${arg} wählt den Starter ${on}`);
+    await page.click('#push [data-act="back"]');
+  }
+  await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3); s.starters = s.starters.filter(x => x.id !== 'rog1'); localStorage.sourboi_v3 = JSON.stringify(s); }); await page.reload();
   // Anpassen
   await tab('brot');
   await page.click('#main [data-act="openPreset"] >> nth=0');

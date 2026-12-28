@@ -190,8 +190,11 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v18 außerdem: `endBake` (von "Jetzt" und aus der Übersicht) fragt fertig, abbrechen oder weitermachen. Abbrechen verwirft ohne Verlaufseintrag, mit Rückgängig. Die Rückmeldung (`pageResult`) gilt für Brot und Pizza, lässt sich unter "Zuletzt gebacken" nachtragen und passt auf Wunsch das Wasser an (`resultCorr`, `corr` bzw. `pizza.adj`). Handvoll Mehl = 30 g ist geschätzt.
 
+- v18 außerdem: Verschieben im laufenden Teig (`shiftStage` Texte und Grenzen, `shiftPlan` rechnet auf einer Kopie, `pageShift`, `bk.shift`). Liegt das Ziel in der Rezeptspanne, bleibt der Teig stehen, sonst Kühlschrank mit eigenem Handgriff "Aus dem Kühlschrank nehmen". Grenzen stammen aus Suchauszügen (King Arthur Baking 12 Std. Vorteig, The Perfect Loaf 4 bis 24 Std. Teigruhe, Cook's Illustrated 12 bis 24 Std. geformt), die Seiten selbst wurden nicht gelesen. Roggen, Poolish, Blech: Einschätzung.
+
 ### Entscheidungen von Leonart (28.12.2026)
 - Der Rahmen steht fest: Kopfzeile, Reiter und Knöpfe bleiben an ihrer Stelle, gescrollt wird nur der Inhalt. Im Kochmodus liegt der iPhone-Timer immer direkt über den Knöpfen (`slot`). Der Test misst die Positionen.
+- Der Starter wird passend zum Rezept gewählt (`autoStarter`), eine Wahl von Hand gilt nur für dieses Mal.
 - Kein Pizza-Frühstück: automatische Vorschläge nur zur Pizzazeit.
 - Ruhezeiten müssen auch rückwirkend beginnen können ("davon schon 1 Std. vorbei, bleiben 8,5").
 - Keine Ruhezeit startet automatisch. Dauer und Endzeit immer zusammen zeigen, beides anpassbar.

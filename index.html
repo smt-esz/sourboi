@@ -127,7 +127,7 @@
   .seg button { position: relative; flex: 1; min-height: 46px; border: 0; background: none; color: var(--muted); font: 1.2rem/1 var(--hand); }
   .seg button.active { color: var(--ink); }
   .seg button.active::after { content: ""; position: absolute; inset: auto 10% 2px; height: 5px; border-bottom: 2px solid var(--ink); border-radius: 40% 60% 52% 48%; }
-  .seg-sticky { position: sticky; top: var(--ph, 0px); z-index: 5; background: var(--wheat); padding: 6px 0; margin: -6px 0 10px; }
+  .seg-sticky { position: sticky; top: 0; z-index: 5; background: var(--wheat); padding: 6px 0; margin: -6px 0 10px; }
 
   /* Chips: eingekreiste Wörter */
   .chips { display: flex; gap: 4px 6px; flex-wrap: wrap; }
@@ -141,7 +141,9 @@
 
   /* Seiten auf ganzem Bildschirm */
   .push { position: fixed; inset: 0; z-index: 40; background: var(--wheat); overflow-y: auto; -webkit-overflow-scrolling: touch; }
-  /* Fester Rahmen: Kopfzeile mit Zurück bleibt oben stehen, Reiter kleben darunter (--ph = ihre Höhe) */
+  /* Fester Rahmen: Kopfzeile mit Zurück bleibt oben stehen, Reiter gehören dazu (.pagetop, siehe render) */
+  .pagetop { position: sticky; top: 0; z-index: 6; background: var(--wheat); margin-bottom: 10px; }
+  .push .pagetop .pagehead, .pagetop .seg-sticky { position: static; margin: 0; }
   .push .app { padding-top: 0; }
   .pagehead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
   .push .pagehead { position: sticky; top: 0; z-index: 6; background: var(--wheat); padding: max(12px, env(safe-area-inset-top)) 0 8px; }
@@ -342,6 +344,7 @@
   .ck-adj + .ck-adj { margin-top: 10px; } .ck-adj .ck-since { margin: 4px 0 0; justify-content: center; flex-wrap: wrap; gap: 4px 8px; } .ck-adj > div { min-width: 0; }
   .ck-result { margin-top: 12px; padding: 12px 14px; background: #2E2623; border-radius: 3px; text-align: center; }
   .ck-result b { display: block; font-size: 1.35rem; } .ck-result + .btn, .ck-adjbtn { margin-top: 14px; }
+  .ck-shift { margin-top: 18px; }
   .ck-until span { display: block; } .ck-left + .btn { margin-top: 14px; } .ck-tasks { border-top: 1px solid #4A413A; margin-top: 8px; }
   .ck-task .t { color: var(--d-soft); font-size: .95rem; white-space: nowrap; }
   .ck-list small { display: block; font: .85rem/1.35 var(--body); color: var(--d-soft); }
@@ -367,6 +370,7 @@
   .dlg-box p { font-size: 1.1rem; line-height: 1.5; white-space: pre-line; }
   .dlg-box .btns { display: grid; gap: 10px; margin-top: 16px; }
   .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; background: var(--ink); color: var(--wheat); border-radius: var(--r1); padding: 12px 14px; display: flex; gap: 14px; align-items: center; font-size: 1rem; width: min(92vw, 420px); }
+  .toast { pointer-events: none; } .toast button { pointer-events: auto; } .bake:not(.hidden) ~ .toast { bottom: calc(146px + env(safe-area-inset-bottom)); }
   .toast button { border: 0; background: none; color: #E3C79B; font: 1.15rem var(--hand); text-decoration: underline; min-height: 44px; }
   .empty { text-align: center; padding: 22px 10px; color: var(--muted); }
   .empty .sketch { display: block; width: 64px; height: 64px; margin: 0 auto 8px; }
@@ -879,9 +883,12 @@
     const id = (b || state.bread).starterId;
     const picked = id ? getStarter(id) : null;
     if (picked && picked.starterActive) return picked;
-    const act = getActiveStarter();
-    if (act && act.starterActive) return act;
-    return activeStarters()[0] || null;
+    return autoStarter(BASES[baseOf(b || state.bread)].rec);
+  }
+  // Starter passend zum Rezept: gleiches Mehl zuerst, darunter der gerade reife, dann der Hauptstarter
+  function autoStarter(type) {
+    const score = s => (s.type === type ? 8 : 0) + (s.id === ui.withStarter ? 4 : 0) + (s.lastFeed && starterStatus(s).stage === 'peak' ? 2 : 0) + (s.id === state.activeStarterId ? 1 : 0);
+    return activeStarters().reduce((a, s) => !a || score(s) > score(a) ? s : a, null);
   }
   function starterFlourName(s) {
     if (!s) return 'Mehl';
@@ -1320,6 +1327,7 @@
     b.nuts = !!p.nuts; b.nutPct = p.nutPct || NUT_PCT;
     if (p.weight) b.weight = p.weight;
     if (p.loss !== undefined) b.loss = p.loss;
+    b.starterId = null; // jedes Rezept wählt seinen Starter selbst
     b.presetId = p.id;
     return b;
   }
@@ -1371,7 +1379,7 @@
   // Kleine Handgriffe, die in eine Pause fallen (Falten, Ofen an, Deckel ab), sind subs
   // dieses Schritts und keine eigenen Schritte. subs[`i:id`] merkt, wann sie erledigt wurden.
   // hold: verlängerte oder verkürzte feste Pause in ms. eat: Essenszeit bei Pizza.
-  const SUB_BTN = { fold: 'Gefaltet', preheat: 'Ofen ist an', lid: 'Erledigt', out: 'Draußen, Ruhe starten' };
+  const SUB_BTN = { warm: 'Ist draußen', fold: 'Gefaltet', preheat: 'Ofen ist an', lid: 'Erledigt', out: 'Draußen, Ruhe starten' };
   const subBtn = (s, x) => {
     const after = s.subs[s.subs.indexOf(x) + 1];
     return x.kind === 'fold' && after && after.kind === 'fold' ? `Gefaltet, ${Math.round((after.at - x.at) * 60)} Min starten` : SUB_BTN[x.kind];
@@ -1420,6 +1428,10 @@
     }
     if (!Array.isArray(bk.done)) bk.done = [];
     if (!Array.isArray(bk.ran)) bk.ran = bk.phase === 'pause' ? bk.done.slice() : bk.done.filter(x => x < bk.i);
+    if (bk.shift && steps[bk.shift.i]) {
+      const s = steps[bk.shift.i], w = bk.shift; s.pause = w.wait; s.shifted = { why: 'Kälte bremst den Teig, er arbeitet nur langsam weiter. Deshalb geht das Warten.', see: w.then };
+      if (w.warm) s.subs.splice(s.subs.filter(x => x.kind === 'fold').length, 0, { id: 'warm', kind: 'warm', label: 'Aus dem Kühlschrank nehmen', short: 'aus dem Kühlschrank', lead: w.warm, at: s.at, do: `Stell ihn abgedeckt ungefähr ${fmtShortMin(w.warm * 60)} bei Raumtemperatur hin. ${w.then}` });
+    }
     const time = (at, i) => bk.startMs + at * H + (bk.hold && i >= bk.holdFrom ? bk.hold : 0);
     steps.forEach((x, i) => { x.i = i; x.t = time(x.at, i); });
     if (end) end.t = time(end.at, n);
@@ -1468,8 +1480,90 @@
     st.log.forEach(x => { if (x.k === 'feed' && Math.abs(new Date(x.t) - new Date(bk.fed)) < 2000) x.t = t; });
     st.lastFeed = bk.fed = t;
   }
+  // ---------- Verschieben im laufenden Teig ----------
+  // Was wartet, wohin damit, wie lange höchstens (max in Std.) und wie lange vorher wieder raus (warm).
+  // Richtwerte: Vorteig 12 Std. (King Arthur Baking), Teigruhe bis 24 Std. (The Perfect Loaf), geformt
+  // 12 bis 24 Std. (Cook's Illustrated), alles Weizen. Roggen, Poolish und Blechpizza: keine Quelle.
+  function shiftStage(bk, data, i) {
+    const s = data.steps[i], next = data.steps[i + 1], rye = bk.bread && data.r.type.rye;
+    if (!next) return null; // im Ofen: lässt sich nicht verschieben
+    if (s.kind === 'feed' || s.kind === 'sour' || s.kind === 'poolish') {
+      const n = s.kind === 'feed' ? 'Starter' : s.kind === 'sour' ? 'Sauerteig' : 'Poolish';
+      return { max: 12, warm: 2, wait: `${n} wartet im Kühlschrank`, now: `Lass den ${n} fertig aufgehen. Dann abgedeckt in den Kühlschrank. Musst du vorher weg oder ins Bett, stell ihn gleich kalt.`,
+        then: `Ist er aufgegangen und voller Blasen, geht es weiter. Ist er kaum gewachsen, braucht er draußen noch Zeit.`, long: s.kind === 'poolish' ? 'Setz den Poolish lieber neu an.' : s.kind === 'feed' ? 'Füttere den Starter lieber kurz vorher noch einmal.' : 'Setz den Sauerteig lieber neu an, wenn er stark sauer riecht oder eingefallen ist.', unsure: s.kind === 'poolish' || rye };
+    }
+    if (next.kind === 'knead') return { max: 12, warm: 1, wait: 'Teig wartet im Kühlschrank', now: 'Deck den Teig gut ab und stell ihn in den Kühlschrank. Salz und Restwasser kommen erst danach dazu.', then: 'Dann Salz und Restwasser einkneten wie geplant.', long: 'Ohne Salz geht der Teig schneller. Knete das Salz besser heute noch ein und verschieb erst danach.', unsure: true };
+    if (s.kind === 'shape' || s.kind === 'form' || s.kind === 'zieh') {
+      const cold = s.kind === 'form' || (s.kind === 'shape' && data.r.type.proof.fridge);
+      return { max: s.kind === 'form' ? PIZZAS[bk.pizza.kind].cold : s.kind === 'zieh' ? 12 : 24, warm: cold ? 0 : 1, always: cold, wait: s.kind === 'form' ? 'Teiglinge warten im Kühlschrank' : s.kind === 'zieh' ? 'Blech wartet im Kühlschrank' : 'Teigling wartet im Kühlschrank',
+        now: s.kind === 'zieh' ? 'Ofen ausschalten. Das Blech abdecken und in den Kühlschrank stellen.' : s.kind === 'form' ? 'Stell die Teiglinge abgedeckt in den Kühlschrank oder lass sie dort.' : cold ? 'Lass den Teigling abgedeckt im Kühlschrank. Ist der Ofen schon an, schalt ihn aus.' : 'Deck die Form ab und stell sie in den Kühlschrank. Ist der Ofen schon an, schalt ihn aus.',
+        then: cold && s.kind === 'shape' ? 'Ofen vorheizen und direkt aus dem Kühlschrank backen.' : 'Ist er luftig, geht es weiter.', long: 'Er wird saurer und kann die Spannung verlieren. Dann lieber in eine Form geben oder flach backen.', unsure: s.kind === 'zieh' || rye };
+    }
+    return { max: 24, warm: 1, wait: 'Teig wartet im Kühlschrank', now: 'Deck den Teig gut ab und stell ihn in den Kühlschrank. Offene Faltrunden lässt du weg.',
+      then: 'Schau, wie weit er ist. Hat er kaum zugelegt, lass ihn draußen weitergehen, bevor du weitermachst.', long: 'Er kann zu weit gehen und klebrig werden. Backen kannst du ihn trotzdem, am sichersten in einer Form.', unsure: rye || (bk.pizza && bk.pizza.kind !== 'sauer') };
+  }
+  // Rechnet eine Verschiebung aus, ohne etwas zu ändern: neuer Stand, Kühlschrank ja oder nein, Zeiten
+  function shiftPlan(orig, target) {
+    const bk = JSON.parse(JSON.stringify(orig)), now = Date.now();
+    let data = viewData(bk);
+    if (bk.phase === 'do' && bk.i === 0) { // noch nichts passiert
+      const s = data.steps[0]; bk.startMs = target + (s.prep || 0) * 60000 - s.at * H; bk.hold = 0; bk.waiting = true;
+      if (bk.pizza) bk.eat = bakeData(bk).last;
+      return { bk, first: true, label: s.label, was: now };
+    }
+    const w = bk.phase === 'do' ? bk.i - 1 : bk.i, st = shiftStage(bk, data, w);
+    if (!st) return null;
+    if (bk.phase === 'do') { bk.i = w; bk.done = bk.done.filter(x => x <= w); }
+    if (bk.phase === 'ready') { bk.startMs += (bk.from || now) - bakeData(bk).steps[w].t; bk.from = 0; }
+    if (!bk.ran.includes(w)) bk.ran.push(w);
+    bk.phase = 'pause'; delete bk.shift;
+    data = bakeData(bk);
+    const s = data.steps[w], next = data.steps[w + 1], p = pauseInfo(bk, data), was = Math.max(next.t, now), out = s.subs.find(x => x.kind === 'out');
+    // Passt es noch in die Spanne aus dem Rezept, braucht der Teig keinen Kühlschrank
+    const gap = (target - s.t) / H, fridge = st.always || gap > (p.key && p.key !== 'cold' ? p.max + 0.02 : p.gap + 1);
+    if (fridge) s.subs.forEach(x => { if (x.kind === 'fold' && !x.done) bk.subs[`${w}:${x.id}`] = now; });
+    s.subs.forEach(x => { if (x.kind === 'preheat' || x.kind === 'out') delete bk.subs[`${w}:${x.id}`]; });
+    if (s.kind === 'form') { // Pizza: die Kühlschrankzeit wächst mit
+      let best = null;
+      for (let u = out && out.done ? Math.ceil(bk.d.cold * 4) / 4 : 0; u <= 168; u += 0.25) { const e = Math.abs(s.t + (u + pizzaRest(bk.pizza.kind, u)) * H - target); if (!best || e < best.e) best = { u, e }; }
+      bk.d.cold = best.u; bk.hold = 0;
+    }
+    bk.hold = (bk.hold || 0) + target - bakeData(bk).steps[w + 1].t; bk.holdFrom = w + 1;
+    if (fridge) bk.shift = { i: w, wait: st.wait, warm: st.warm, then: st.then };
+    if (bk.pizza && bk.eat) { if (s.kind !== 'form') keepEat(bk); const l = bakeData(bk).last; if (Math.abs(l - bk.eat) > 40 * 60000) bk.eat = l; }
+    return { bk, st, fridge, label: next.label, was, long: fridge && (target - Math.max(s.t, s.kind === 'shape' || s.kind === 'form' ? 0 : now)) / H > st.max + 0.5 };
+  }
+  const canShift = bk => (bk.phase === 'do' && bk.i === 0) || !!shiftStage(bk, bakeData(bk), bk.phase === 'do' ? bk.i - 1 : bk.i);
+  function pageShift() {
+    const bk = state.bake, now = Date.now(), base = bk && canShift(bk) && shiftPlan(bk, now + 2 * H);
+    if (!base) return { html: head('Verschieben', bk ? esc(bk.name) : '') + '<p>Was im Ofen ist, muss fertig backen. Das lässt sich nicht mehr verschieben.</p>' };
+    const warm = base.first ? 0 : base.st.warm, opts = [], add = t => { if (t > base.was + 15 * 60000 && opts.length < 5 && !opts.includes(t)) opts.push(t); };
+    { const t = Math.ceil((base.was + 2 * H) / (15 * 60000)) * 15 * 60000; if (!atNight(t)) add(t); }
+    for (let k = 0; k < 3; k++) { const d = new Date(now); d.setDate(d.getDate() + k); (isFree(d) ? state.freeWindows : state.workWindows).filter(x => x.start && x.end).forEach(x => add(atClock(d, x.start) + warm * H)); }
+    if (!ui.shiftAt) ui.shiftAt = opts.find(t => dayKey(new Date(t)) !== dayKey(new Date(now))) || opts[0];
+    const t = ui.shiftAt, ok = t > now && (base.first || t >= base.was - 60000);
+    let html = head('Verschieben', esc(bk.name)) + `<h3 class="section-head" style="margin-top:4px">Wann geht es weiter?</h3><p class="muted">Als Nächstes kommt: ${esc(base.label)}</p>
+      <div class="chips" style="margin-top:10px">${opts.map(x => `<button class="chip${x === t ? ' active' : ''}" data-act="shiftAt" data-arg="${x}">${fmtDay(x)}</button>`).join('')}</div>
+      <label class="field"><span>Oder genau</span><input type="datetime-local" data-inp="shiftAt" value="${toLocalInput(new Date(t))}"></label>`;
+    if (!ok) return { html: html + `<div class="note warn" style="margin-top:14px">Das ist früher als geplant. Kürzer stellst du die Pause über "Zeit anpassen".</div>` };
+    const v = shiftPlan(bk, t), data = bakeData(v.bk), list = [];
+    if (v.first) list.push(['Jetzt', 'Nichts. Du hast noch nicht angefangen.'], [fmtDay(t), esc(v.label)]);
+    else if (!v.fridge) list.push(['Jetzt', 'Lass alles stehen wie bisher. So lange darf es laut Rezept dauern.'], [fmtDay(t), esc(v.label)]);
+    else {
+      list.push(['Jetzt', v.st.now]);
+      const s = data.steps[v.bk.i];
+      s.subs.filter(x => !x.done && x.kind !== 'fold').forEach(x => list.push([fmtDay(x.t), esc(x.label)]));
+      list.push([fmtDay(t), `${esc(v.label)}. ${v.st.then}`]);
+    }
+    html += `<h3 class="section-head">Das ist zu tun</h3><div class="when">${list.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('')}</div>`;
+    if (v.long) html += `<div class="note warn" style="margin-top:14px"><b>Das ist lang.</b> Mehr als ungefähr ${v.st.max} Std. sind dafür nicht vorgesehen. ${v.st.long}</div>`;
+    html += `<p style="margin-top:14px">${data.doneWord} <b>${fmtDay(data.last)}</b>.</p>`;
+    if (v.fridge) html += `<p class="footnote">${v.st.unsure ? 'Dafür habe ich keine Quelle gefunden, das ist eine Einschätzung. Geh nach dem Teig.' : 'Richtwerte für den Kühlschrank bei ungefähr 4 °C. Der Teig arbeitet dort langsam weiter, geh nach ihm.'} Die Zeit im Kühlschrank macht das Aroma meist etwas saurer oder kräftiger.</p>`;
+    return { html, bar: ['<button class="btn" data-act="shiftGo">So verschieben</button>'] };
+  }
   const allBakes = () => [state.bake].concat(state.parked).filter(Boolean);
   function openBake(id) {
+    ui.stack = [];
     if (id && !(state.bake && state.bake.id === id)) {
       const hit = state.parked.find(x => x.id === id); if (!hit) return;
       state.parked = state.parked.filter(x => x !== hit);
@@ -1481,7 +1575,7 @@
   function launch(x, at) {
     const i = (at && at.i) || 0, pause = !!(at && at.pause);
     if (state.bake) state.parked.push(state.bake);
-    state.bake = { v: 2, id: Date.now().toString(36), ...x, i, phase: pause ? 'pause' : 'do', hold: 0, holdFrom: 0, checks: {}, subs: {}, done: Array.from({ length: i + (pause ? 1 : 0) }, (_, k) => k) };
+    state.bake = { v: 2, id: uid(), ...x, i, phase: pause ? 'pause' : 'do', hold: 0, holdFrom: 0, checks: {}, subs: {}, done: Array.from({ length: i + (pause ? 1 : 0) }, (_, k) => k) };
     state.bake.ran = state.bake.done.slice(); state.bake.waiting = !pause; // waiting: noch gar nicht begonnen
     saveState();
     ui.stack = []; ui.tab = 'heute'; ui.bakeView = 'schritt'; ui.bakeOpen = true;
@@ -1534,7 +1628,7 @@
   const BLECH_FLOUR = { thin: 320, classic: 400, thick: 480 }; // g je 1200 cm²
   const PZ_FOLD = 20 / 60;
   function pizzaConfig() {
-    const z = state.pizza, act = activeStarters(), st = act.find(x => x.id === z.starterId) || act.find(x => x.id === state.activeStarterId) || act[0];
+    const z = state.pizza, st = activeStarters().find(x => x.id === z.starterId) || autoStarter('weizen');
     return JSON.parse(JSON.stringify({ kind: z.kind, flour: z.flour, adj: z.adj[z.kind + '_' + z.flour] || 0, ...z[z.kind], starterId: z.kind === 'sauer' && st ? st.id : null }));
   }
   const pizzaName = c => c.kind === 'blech' ? `Blechpizza, ${c.n} × ${c.wd} × ${c.ln} cm` : `${PIZZAS[c.kind].title}, ${c.balls} × ${c.w} g`;
@@ -1858,7 +1952,7 @@
         : `<div class="now-flag">${soon ? 'Geplant ' + fmtDay(cur.t - (cur.prep || 0) * 60000) : over ? 'Zeit ist um' : 'Jetzt dran'}</div><h2>${esc(over ? cur.pause : p ? ev.label : cur.label)}</h2>${over ? `<p class="now-line">Dann: ${esc(ev.label)}</p>` : ''}`}
       <button class="btn" style="margin-top:14px" data-act="bakeOpen" data-arg="${bk.id}">${wait || soon ? 'Ansehen' : ready ? 'Zur Pause' : 'Weitermachen'}</button>
       <p class="small muted" style="margin-top:10px">${data.doneWord} ${fmtDay(data.last)}${wait || soon ? '' : ', wenn es jetzt weitergeht'}</p>
-      <button class="linkbtn small" style="min-height:44px" data-act="bakeEnd" data-arg="${bk.id}">Beenden oder abbrechen</button></div>`;
+      ${canShift(bk) ? `<button class="linkbtn small" style="min-height:44px;margin-right:18px" data-act="shift" data-arg="${bk.id}">Verschieben</button>` : ''}<button class="linkbtn small" style="min-height:44px" data-act="bakeEnd" data-arg="${bk.id}">Beenden</button></div>`;
   }
 
   // ---------- Reiter: Brot (Konfigurator) ----------
@@ -2185,6 +2279,7 @@
   // Passende Notiz: beim Handgriff zum Schritt, in der Pause zu dem, was gerade läuft
   function noteFor(data, s, p, due) {
     if (!p) return data.notes ? data.notes(s.kind, false) : s.learn;
+    if (s.shifted) return s.shifted;
     if (due) return data.notes ? data.notes(p.ev.kind, false) : p.ev.learn;
     const done = s.subs.filter(x => x.done), last = done[done.length - 1];
     if (last) return data.notes ? data.notes(last.kind, true, !s.subs.some(x => x.kind === 'fold' && !x.done)) : last.after || s.wait;
@@ -2216,6 +2311,7 @@
       body = `<ol class="ck-list">${steps.map((x, i) => `<li><button data-act="bakeJump" data-arg="${i}" class="${i === bk.i ? 'cur' : ''}${bk.done.includes(i) ? ' done' : ''}"><span class="num">${i + 1}</span><span>${esc(x.label)}${steps[i + 1] || data.end ? `<small>dann ${fmtShortMin(Math.round(((steps[i + 1] || data.end).at - x.at) * 12) * 5)} Pause${x.subs.length ? ', dabei ' + subsText(x) : ''}</small>` : ''}</span><span class="num t">${bk.done.includes(i) && i !== bk.i ? 'erledigt' : i === bk.i && p ? (ready ? 'Zeit steht' : 'Pause') : ''}</span></button></li>`).join('')}</ol>
         <p class="ck-small">${data.doneWord} <b data-last="${data.last}">${fmtDay(data.last)}</b>, wenn du alles direkt hintereinander machst. Tipp auf einen Schritt, um dort weiterzumachen.</p>
         <button class="btn ghost" style="margin-top:16px" data-act="copyPlan">Zeitplan kopieren</button>
+        ${canShift(bk) ? '<button class="btn ghost" style="margin-top:10px" data-act="shift">Nächsten Schritt verschieben</button>' : ''}
         <button class="btn ghost" style="margin-top:10px" data-act="bakeEnd">Teig beenden oder abbrechen</button>`;
       prim = 'Zurück zum Schritt';
     } else if (view === 'zutaten') {
@@ -2224,7 +2320,7 @@
       prim = 'Zurück zum Schritt';
     } else if (p) {
       const outside = p.key && p.gap >= 2 && !isInWorkWindow(new Date(p.next.t));
-      const off = p.key && p.key !== 'cold' && (p.gap < p.min - 0.01 || p.gap > p.max + 0.01);
+      const off = !s.shifted && p.key && p.key !== 'cold' && (p.gap < p.min - 0.01 || p.gap > p.max + 0.01);
       const rest = p.key === 'cold' ? pizzaRest(bk.pizza.kind, bk.d.cold) : 0, cold = p.key === 'cold' && bk.d.cold > 0;
       const past = Math.max(0, Math.round((Date.now() - s.t) / 60000)), left = Math.round((p.next.t - Date.now()) / 60000), moving = ready && !bk.from;
       const box = (act, label, val, sub) => `<div class="ck-adj" data-box="${act}"><button data-act="${act}" data-arg="-1" aria-label="${label}: weniger">−</button><div><small>${label}</small><b class="num">${val}</b><small>${sub}</small></div><button data-act="${act}" data-arg="1" aria-label="${label}: mehr">+</button></div>`;
@@ -2252,7 +2348,7 @@
           : `<div class="ck-until"><span>${ev === p.next ? 'Fertig' : 'Als Nächstes: ' + esc(ev.label)}</span><b class="num">${fmtDay(ev.t)}</b></div><p class="ck-left">Noch <span class="num" data-to="${ev.t}">${fmtCountdown(ev.t)}</span></p>`}
         ${tasks ? `<h3 class="ck-group">In dieser Pause</h3><div class="ck-tasks">${tasks}</div>${p.open && !due ? `<p class="ck-small">Ganze Pause bis ${fmtDay(p.next.t)}</p>` : ''}${adjFold}` : adjFold}
         ${off ? '<p class="ck-warn">Das liegt außerhalb der Spanne aus dem Rezept. Geh nach dem Teig.</p>' : ''}
-        ${outside && !due ? `<p class="ck-warn">${esc(p.next.label)} (${fmtDay(p.next.t)}) liegt außerhalb deiner Zeiten. Verschieben geht über "Zeit anpassen".</p>` : ''}
+        ${outside && !due ? `<p class="ck-warn">${esc(p.next.label)} (${fmtDay(p.next.t)}) liegt außerhalb deiner Zeiten. Du kannst die Zeit anpassen oder unten verschieben.</p>` : ''}
         ${learnHtml(noteFor(data, s, p, due && !over))}
         ${ev === p.next && ev === data.end ? '' : `<div class="ck-next"><small>Danach</small>${esc(p.next.label)}</div>`}
         <p class="ck-small">${data.doneWord} ${fmtDay(data.last)}. <button class="ck-link" data-act="push" data-arg="timer">Timer geht nicht?</button></p>`;
@@ -2270,6 +2366,7 @@
       prim = next ? 'Erledigt' : finish;
       if (early && t < Date.now() + 23.9 * H) slot = timerLink(t);
     }
+    if (view === 'schritt' && canShift(bk)) body += '<button class="btn ghost ck-shift" data-act="shift">Schaffst du es nicht? Verschieben</button>';
     const canBack = view !== 'schritt' || bk.i > 0 || bk.phase !== 'do';
     return `<div class="ck-top"><button class="x" data-act="bakeClose" aria-label="Schließen"><svg class="sketch" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-x"/></svg></button>
         <button class="pill${view === 'uebersicht' ? ' on' : ''}" data-act="bakeView" data-arg="uebersicht">Schritt ${bk.i + 1} von ${steps.length}</button><button class="pill${view === 'zutaten' ? ' on' : ''}" data-act="bakeView" data-arg="zutaten">Zutaten</button></div>
@@ -2512,12 +2609,12 @@
       html: head('Über die Werte') + `<div class="card"><div class="label">Grundteige</div><p class="small" style="margin-top:6px">Jeder Teig beruht auf einem veröffentlichten Rezept. Die Zahl rechts ist Wasser zu Mehl, Sauerteig mitgerechnet.</p>
         <div class="rows" style="margin-top:8px">${BASE_ORDER.map(row).join('')}</div>
         <p class="small muted" style="margin-top:10px">Wo die App von der Quelle abweicht, steht es beim Rezept unter Grundlage. Beim Vollkornteig habe ich das Weizenschrot durch Vollkornmehl ersetzt und das Wasser gesenkt, das ist nicht getestet.</p></div>
-        <div class="card"><div class="label">Geschätzt, nicht aus einer Quelle</div><p class="small" style="margin-top:6px">Umrechnung auf dein Gewicht, Backzeit bei anderem Gewicht, Zeiten bei anderer Raumtemperatur, Walnuss- und Saatenanteil, Backverlust (12 %) und die Handarbeitsminuten. Bei den Pizzateigen kommen Mengen und Zeiten aus deiner alten Pizza-App. Die handschriftlichen Notizen im Kochmodus sind allgemeines Bäckerwissen, ich habe sie nicht einzeln an einer Quelle geprüft. Die Quellen backen oft bei anderen Temperaturen, und jedes Mehl nimmt anders Wasser auf. Deshalb hält die App bei Weizenteigen etwas Restwasser zurück und lernt aus deinen Rückmeldungen nach dem Backen.</p></div>`
+        <div class="card"><div class="label">Geschätzt, nicht aus einer Quelle</div><p class="small" style="margin-top:6px">Umrechnung auf dein Gewicht, Backzeit bei anderem Gewicht, Zeiten bei anderer Raumtemperatur, Walnuss- und Saatenanteil, Backverlust (12 %) und die Handarbeitsminuten. Bei den Pizzateigen kommen Mengen und Zeiten aus deiner alten Pizza-App. Die handschriftlichen Notizen im Kochmodus sind allgemeines Bäckerwissen, ich habe sie nicht einzeln an einer Quelle geprüft. Die Quellen backen oft bei anderen Temperaturen, und jedes Mehl nimmt anders Wasser auf. Die Hinweise beim Verschieben beruhen für Weizenteige auf Angaben von King Arthur Baking, The Perfect Loaf und Cook’s Illustrated, bei Roggen, Poolish und Blechpizza sind sie geschätzt. Deshalb hält die App bei Weizenteigen etwas Restwasser zurück und lernt aus deinen Rückmeldungen nach dem Backen.</p></div>`
     };
   }
 
   const TABS = { starter: tabStarter, heute: tabHeute, brot: tabBrot, problem: tabProblem };
-  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, about: pageAbout };
+  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, shift: pageShift, about: pageAbout };
   function pageOr() { const top = ui.stack[ui.stack.length - 1]; return top ? PAGES[top.page](top) : { html: '' }; }
 
   let lastPushKey = '', lastCookKey = '';
@@ -2536,7 +2633,9 @@
       const p = pageOr();
       push.innerHTML = `<div class="app">${p.html}</div>${bar(p.bar)}`;
       push.classList.remove('hidden');
-      const ph = push.querySelector('.pagehead'); push.style.setProperty('--ph', (ph ? ph.offsetHeight : 0) + 'px');
+      // Reiter fest an die Kopfzeile hängen: ein gemeinsamer Block, der oben stehen bleibt
+      const ph = push.querySelector('.pagehead'), sg = ph && ph.nextElementSibling;
+      if (sg && sg.classList.contains('seg-sticky')) { const w = document.createElement('div'); w.className = 'pagetop'; ph.before(w); w.append(ph, sg); }
       push.scrollTop = keep;
       lastPushKey = key;
     } else {
@@ -2656,7 +2755,7 @@
       c.set(clamp(v, c.min, c.max));
       if (c.bread) onBreadChange(c.keep); else { saveState(); render(); }
     },
-    cfgBase: k => { if (BASES[k]) { state.bread.base = k; onBreadChange(); } },
+    cfgBase: k => { if (BASES[k]) { state.bread.base = k; state.bread.starterId = null; onBreadChange(); } },
     cfgPur: () => { state.bread.nuts = false; state.bread.seeds = false; onBreadChange(); },
     cfgNuts: () => { state.bread.nuts = !state.bread.nuts; onBreadChange(); },
     cfgSeeds: () => { state.bread.seeds = !state.bread.seeds; if (state.bread.seeds && !state.bread.seedKinds.length) state.bread.seedKinds = ['leinsamen', 'sonnenblumenkerne']; onBreadChange(); },
@@ -2698,7 +2797,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
       else fallbackCopy(text, done);
     },
-    openPizza: k => { state.pizza.kind = k; saveState(); push('pizza'); },
+    openPizza: k => { state.pizza.kind = k; state.pizza.starterId = null; saveState(); push('pizza'); },
     pzFlour: f => { state.pizza.flour = f; saveState(); render(); },
     pzBase: v => { state.pizza.blech.base = v; saveState(); render(); },
     pzStarter: id => { state.pizza.starterId = id; saveState(); render(); },
@@ -2724,7 +2823,7 @@
     dayType: (k, el) => { state.dayTypes[k] = el.dataset.v; const t = dayKey(new Date()); Object.keys(state.dayTypes).forEach(x => { if (x < t) delete state.dayTypes[x]; }); ui.when.pick = ''; if (ui.pz) ui.pz.pick = ''; saveState(); render(); },
     workDay: d => { d = Number(d); state.workDays = state.workDays.includes(d) ? state.workDays.filter(x => x !== d) : state.workDays.concat(d); saveState(); render(); },
     whenGo: () => { const { x, sel } = whenData(); if (sel) startBake(sel.startMs, sel.d, x); },
-    bakeWith: id => { state.bread.starterId = id; state.pizza.starterId = id; state.activeStarterId = id; saveState(); ACT.tab('brot'); },
+    bakeWith: id => { ui.withStarter = id; state.bread.starterId = null; saveState(); ACT.tab('brot'); },
     bakeOpen: id => openBake(typeof id === 'string' ? id : ''),
     bakeClose: () => { ui.bakeOpen = false; ui.stack = []; ui.tab = 'heute'; render(); },
     bakeView: v => { ui.bakeView = ui.bakeView === v ? 'schritt' : v; render(); },
@@ -2732,7 +2831,7 @@
     bakeJump: i => {
       const bk = state.bake; i = Number(i);
       if (i !== bk.i) {
-        bk.i = i; bk.phase = 'do'; bk.hold = 0; bk.waiting = false; bk.done = bk.done.filter(x => x < i); bk.ran = (bk.ran || []).filter(x => x < i);
+        bk.i = i; bk.phase = 'do'; delete bk.shift; bk.hold = 0; bk.waiting = false; bk.done = bk.done.filter(x => x < i); bk.ran = (bk.ran || []).filter(x => x < i);
         Object.keys(bk.subs).forEach(k => { if (parseInt(k, 10) >= i) delete bk.subs[k]; });
       }
       ui.bakeView = 'schritt'; saveState(); render();
@@ -2753,7 +2852,7 @@
         const open = s.subs.find(x => !x.done);
         if (open) { ACT.subTick(open.id); return; }
         if (!data.steps[bk.i + 1]) { finishBake(); return; }
-        bk.i += 1; bk.phase = 'do'; saveState(); render(); return;
+        bk.i += 1; bk.phase = 'do'; delete bk.shift; saveState(); render(); return;
       }
       if (!data.steps[bk.i + 1] && !data.end) { finishBake(); return; }
       if (!bk.done.includes(bk.i)) {
@@ -2826,6 +2925,13 @@
     },
     shortcutSet: n => { state.shortcut = n; saveState(); render(); },
     shortcutOther: async () => { const n = await askText('Name deines Kurzbefehls', state.shortcut || 'Timer'); if (n) { state.shortcut = n; saveState(); render(); } },
+    shift: id => { if (typeof id === 'string' && id) openBake(id); ui.shiftAt = 0; push('shift'); },
+    shiftAt: t => { ui.shiftAt = Number(t); render(); },
+    shiftGo: () => {
+      const v = state.bake && shiftPlan(state.bake, ui.shiftAt); if (!v) return;
+      const old = state.bake; state.bake = v.bk; ui.stack = []; ui.bakeView = 'schritt'; saveState(); render();
+      showToast(`Verschoben. Weiter geht es ${fmtDay(ui.shiftAt)}.`, () => { if (state.bake === v.bk) { state.bake = old; saveState(); } });
+    },
     bakeEnd: id => endBake(typeof id === 'string' ? id : ''),
     feed: (id, out) => {
       out = out === true; // der Klick-Verteiler reicht das Element als zweites Argument durch
@@ -2957,6 +3063,7 @@
       setSince(bk, (Date.now() - d.getTime()) / 60000); saveState(); render();
     }
     else if (k === 'whenLater') { ui.when.later = el.value; ui.when.pick = ''; render(); }
+    else if (k === 'shiftAt') { const t = new Date(el.value).getTime(); if (isFinite(t)) ACT.shiftAt(t); }
     else if (k === 'pzEat') ACT.pzEat(el.value);
     else if (k === 'whenTarget') { ui.when.target = el.value; ui.when.pick = ''; render(); }
     else if (k === 'win') { state[el.dataset.list][Number(el.dataset.arg)][el.dataset.k] = el.value; saveState(); }
