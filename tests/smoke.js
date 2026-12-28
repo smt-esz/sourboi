@@ -12,7 +12,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
 const part = process.argv[2];
 if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   const { spawn } = require('child_process');
-  Promise.all(['a', 'b', 'c', 'd'].map(p => new Promise(ok => spawn(process.execPath, [__filename, p], { stdio: 'inherit' }).on('exit', ok)))).then(c => process.exit(c.some(Boolean) ? 1 : 0));
+  Promise.all(['a', 'b', 'c', 'd', 'e'].map(p => new Promise(ok => spawn(process.execPath, [__filename, p], { stdio: 'inherit' }).on('exit', ok)))).then(c => process.exit(c.some(Boolean) ? 1 : 0));
 } else (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 360, height: 780 } });
@@ -162,12 +162,17 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     });
     if (Math.abs(res.sum - res.dough) > 5) fail(`Summenprobe ${label}: Zutaten ${res.sum} g, Teig ${res.dough} g`);
   };
+  const cfg = async (extra, base) => {
+    for (const [act, on] of [['nuts', extra === 'cfgNuts'], ['seeds', extra === 'cfgSeeds']])
+      if ((await page.$(`#push .toggle.on[data-act="${act}"]`) !== null) !== on) await page.click(`#push .toggle[data-act="${act}"]`);
+    await page.evaluate(() => document.querySelectorAll('#push details.more').forEach(d => { d.open = true; }));
+    await page.click(`#push [data-act="cfgBase"][data-arg="${base}"]`);
+  };
   for (const base of ['weiss', 'misch-hell', 'vollkorn', 'roggen']) {
     for (const extra of ['cfgPur', 'cfgNuts', 'cfgSeeds']) {
       await tab('brot');
       await page.click('#main [data-arg="config"]');
-      await page.click(`#push [data-act="${extra}"]`);
-      await page.click(`#push [data-act="cfgBase"][data-arg="${base}"]`);
+      await cfg(extra, base);
       await overflow(`Konfigurator ${base} ${extra}`);
       await page.click('#push [data-act="openBread"]');
       await sumCheck(`${base} ${extra}`);
@@ -176,8 +181,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   }
   await tab('brot');
   await page.click('#main [data-arg="config"]');
-  await page.click('#push [data-act="cfgPur"]');
-  await page.click('#push [data-act="cfgBase"][data-arg="weiss"]');
+  await cfg('cfgPur', 'weiss');
   await page.click('#push [data-act="openBread"]');
 
   // Starter-Auswahl: zweiter Starter (Roggen) ändert das Rezept
@@ -190,8 +194,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   await page.click('[data-act="addFinish"]');
   await tab('brot');
   await page.click('#main [data-arg="config"]');
-  await page.click('#push [data-act="cfgPur"]');
-  await page.click('#push [data-act="cfgBase"][data-arg="vollkorn"]');
+  await cfg('cfgPur', 'vollkorn');
   await page.click('#push [data-act="openBread"]');
   const pick = async (name) => {
     await page.evaluate(() => document.querySelectorAll('#push details.more').forEach(d => { d.open = true; }));
@@ -218,6 +221,31 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     await page.click('#push [data-act="toWhen"]');
   };
   const doneText = () => page.textContent('#push .opt.active .opt-top b');
+  if (part === 'e') {
+  // Baukasten: Mischungen, Zusätze und Form frei kombiniert, Zutaten ergeben den Teig
+  const mixes = ['dh100', 'dh70,rv30', 'dv100', 'wh40,dm40,rh20', 'dh50,rh50', 'rh100', 'rv90,dh10', 'wh50,dh50', 'dm40,rv30,rh30'];
+  for (const m of mixes) for (const form of ['', '|kasten', '|topf']) for (const [nuts, seeds] of [[false, false], [true, false], [false, true], [true, true]]) {
+    await page.evaluate(([b, nuts, seeds]) => { const s = JSON.parse(localStorage.sourboi_v3); s.bread = { ...s.bread, base: b, nuts, seeds, seedKinds: ['leinsamen', 'sesam'], presetId: null }; localStorage.sourboi_v3 = JSON.stringify(s); }, ['mix:' + m + form, nuts, seeds]);
+    await page.reload(); await tab('brot'); await page.click('#main [data-arg="config"]'); await page.click('#push [data-act="openBread"]');
+    const name = `Baukasten ${m}${form} ${nuts ? 'Nuss ' : ''}${seeds ? 'Saat' : ''}`, t = await page.textContent('#push');
+    if (/undefined|NaN|-\d+ g/.test(t)) fail(name + ': undefined, NaN oder negative Menge');
+    const [sum, dough] = await page.evaluate(() => { const num = x => [...x.matchAll(/([\d.,]+) g/g)].reduce((a, y) => a + parseFloat(y[1].replace(',', '.')), 0); return [[...document.querySelectorAll('#push .rows .num')].reduce((a, e) => a + num(e.textContent), 0), num(document.querySelector('#push .metric .num').textContent)]; });
+    if (Math.abs(sum - dough) > 4) fail(`${name}: Zutaten ${sum} g, Teig ${dough} g`);
+    checked++;
+    if (!form && nuts === seeds) { await page.click('#push [data-arg="ablauf"]'); if (/undefined|NaN/.test(await page.textContent('#push'))) fail(name + ': Ablauf mit undefined'); await overflow(name); }
+  }
+  // Bedienen: Mehl dazunehmen, Regler, entfernen, speichern
+  await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3); s.bread = { ...s.bread, base: 'weiss', nuts: false, seeds: false, presetId: null }; localStorage.sourboi_v3 = JSON.stringify(s); }); await page.reload(); await tab('brot'); await page.click('#main [data-arg="config"]');
+  await page.click('#push details.more summary'); await page.click('#push [data-act="mixAdd"][data-arg="dh"]');
+  const total = () => page.$$eval('#push [data-mix]', e => e.reduce((a, x) => a + parseInt(x.textContent), 0));
+  if (await total() !== 100) fail('Baukasten: Mehle ergeben nicht 100 %');
+  await page.$eval('#push input[data-k="dh"]', e => { e.value = 85; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  if (await total() !== 100) fail('Baukasten: nach dem Regler nicht 100 %');
+  await overflow('Baukasten');
+  while (await page.$('#push [data-act="mixDel"]:not([data-arg="dh"])')) await page.click('#push [data-act="mixDel"]:not([data-arg="dh"])');
+  await page.click('#push [data-act="nuts"]');
+  if (!(await page.textContent('#push .pagehead')).includes('Dinkel-Walnussbrot')) fail('Baukasten heißt ' + await page.textContent('#push .pagehead'));
+  }
   if (part === 'b') {
   for (const [wann, iso] of [['Mittwoch 17 Uhr', '2027-01-13T17:00:00'], ['Samstag 9 Uhr', '2027-01-16T09:00:00'], ['Mittwoch 23 Uhr', '2027-01-13T23:00:00']]) {
     await page.clock.setFixedTime(new Date(iso));
@@ -287,8 +315,8 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   if (fridge !== 'kuehlschrank') fail('Rest im Glas wurde nicht in den Kühlschrank gestellt');
   await page.click('#bake [data-act="bakeClose"]');
   // Alle Teige komplett durchspielen: Mengen je Schritt, Lage des Titels, Pause anpassen, Timer
-  for (const base of ['weiss', 'misch-hell', 'vollkorn', 'roggen']) {
-    for (const extra of [{}, { nuts: true }, { seeds: true }]) {
+  for (const base of ['weiss', 'misch-hell', 'vollkorn', 'roggen', 'mix:dh100', 'mix:dh70,rv30|kasten', 'mix:dh50,rh50|topf']) {
+    for (const extra of base.startsWith('mix') ? [{ nuts: true, seeds: true }] : [{}, { nuts: true }, { seeds: true }]) {
       const label = `Kochmodus ${base} ${Object.keys(extra)}`;
       const dough = await page.evaluate(([base, extra]) => {
         const st = JSON.parse(localStorage.getItem('sourboi_v3'));
@@ -506,7 +534,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   await tab('brot');
   await page.click('#main [data-act="openPreset"] >> nth=0');
   await page.click('#push [data-act="adjust"]');
-  for (const v of ['teig', 'extras', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
+  for (const v of ['teig', 'fein']) { await page.click(`#push [data-act="adjustView"][data-arg="${v}"]`); await overflow('Anpassen ' + v); }
 
   // Ruhezeit lief schon vorher: 9,5 Std., eine davon vorbei, bleiben 8,5 (Fall aus Leonarts Video)
   await setBread('vollkorn'); await toWhen('ripe'); await page.click('#push [data-act="whenGo"]');

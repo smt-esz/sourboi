@@ -192,6 +192,9 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v18 außerdem: Verschieben im laufenden Teig (`shiftStage` Texte und Grenzen, `shiftPlan` rechnet auf einer Kopie, `pageShift`, `bk.shift`). Liegt das Ziel in der Rezeptspanne, bleibt der Teig stehen, sonst Kühlschrank mit eigenem Handgriff "Aus dem Kühlschrank nehmen". Grenzen stammen aus Suchauszügen (King Arthur Baking 12 Std. Vorteig, The Perfect Loaf 4 bis 24 Std. Teigruhe, Cook's Illustrated 12 bis 24 Std. geformt), die Seiten selbst wurden nicht gelesen. Roggen, Poolish, Blech: Einschätzung.
 
+- v19: Baukasten mit freier Mehlmischung (`FLOURS`, `parseMix`, `mixKey`, `baseFor`, `mixBuilder`, `setShare`). Die Mischung steht als Text in `bread.base` ("mix:dh70,rv30|kasten"), deshalb funktionieren Rezepte, Verlauf, laufende Teige und Wasser-Korrektur ohne Zusatzfelder. Ablauf vom Grundteig mit ähnlichem Roggenanteil, Wasser über `abs` je Mehl geschätzt. Eigene Mehle in `state.shelf`. Nach dem Backen als festes Rezept speicherbar (`savePreset` mit "log"). Kochmodus jetzt hell wie der Rest.
+- Geplant: Hefeteige aus Leonarts Rezepten (Pita, Baguette, Kräuterfaltbrot), die Rezepte liefert er.
+
 ### Entscheidungen von Leonart (28.12.2026)
 - Der Rahmen steht fest: Kopfzeile, Reiter und Knöpfe bleiben an ihrer Stelle, gescrollt wird nur der Inhalt. Im Kochmodus liegt der iPhone-Timer immer direkt über den Knöpfen (`slot`). Der Test misst die Positionen.
 - Der Starter wird passend zum Rezept gewählt (`autoStarter`), eine Wahl von Hand gilt nur für dieses Mal.

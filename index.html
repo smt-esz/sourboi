@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi (früher SourBoi) v18: Brot, bald auch Pizzateige. Look aus DoughBoi
+  DoughBoi (früher SourBoi) v19: Brot und Pizzateige, Brot-Baukasten. Look aus DoughBoi
   (Stein, Ziegelrot, Serifen) mit den Bleistiftzeichnungen aus SourBoi.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -304,66 +304,68 @@
   .when .num { font-size: 1.5rem; }
 
   /* Kochmodus: dunkel, ein Handgriff pro Bildschirm */
-  .bake { --d-line: #6F645B; --d-soft: #CFC5B8; --d-red: #B4483D; position: fixed; inset: 0; z-index: 60; background: #211C19; color: #F3EEE6; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 18px max(16px, env(safe-area-inset-bottom)); }
+  .bake { --d-line: var(--ink); --d-soft: var(--muted); --d-red: var(--crust); position: fixed; inset: 0; z-index: 60; background: var(--wheat); color: var(--ink); display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 18px max(16px, env(safe-area-inset-bottom)); }
   .push.over { z-index: 70; }
   .ck-top { display: flex; align-items: center; gap: 8px; }
   .ck-top button { min-height: 44px; border: 1px solid var(--d-line); background: none; color: inherit; border-radius: 3px; padding: 0 14px; font: 600 .95rem var(--body); }
   .ck-top .x { width: 44px; padding: 0; display: grid; place-items: center; margin-right: auto; border-color: transparent; }
   .ck-top .x .sketch { width: 22px; height: 22px; }
   .ck-top [data-arg=uebersicht] { width: 134px; padding: 0 4px; }
-  .ck-top .on { background: #F3EEE6; color: #211C19; }
-  .ck-prog { height: 4px; background: #3D352F; margin: 12px 0 8px; }
+  .ck-top .on { background: var(--ink); color: var(--wheat); }
+  .ck-prog { height: 4px; background: var(--rye-paper); margin: 12px 0 8px; }
   .ck-prog div { height: 100%; background: var(--d-red); }
   .ck-sub { font-size: .88rem; color: var(--d-soft); }
   .ck-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 18px 0 20px; }
   .ck-title { font: 700 1.95rem/1.12 var(--hand); letter-spacing: -.01em; overflow-wrap: anywhere; }
-  .ck-kicker { font-weight: 700; color: #E9A79B; margin-bottom: 4px; }
+  .ck-kicker { font-weight: 700; color: var(--crust); margin-bottom: 4px; }
   .ck-do { margin-top: 12px; font-size: 1.12rem; line-height: 1.5; }
-  .ck-items { margin-top: 18px; border-top: 1px solid #4A413A; }
-  .ck-item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 54px; padding: 8px 0; border: 0; border-bottom: 1px solid #4A413A; background: none; color: inherit; text-align: left; font: 1.08rem/1.3 var(--body); }
+  .ck-items { margin-top: 18px; border-top: 1px solid #C9BFB1; }
+  .ck-item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 54px; padding: 8px 0; border: 0; border-bottom: 1px solid #C9BFB1; background: none; color: inherit; text-align: left; font: 1.08rem/1.3 var(--body); }
   .ck-item.flat { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }
   .ck-item small { display: block; font-size: .85rem; color: var(--d-soft); }
   .ck-item .num { font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
-  .ck-box { position: relative; width: 26px; height: 26px; border: 1.5px solid #A2968A; border-radius: 4px 7px 3px 6px; }
+  .ck-box { position: relative; width: 26px; height: 26px; border: 1.5px solid var(--muted); border-radius: 4px 7px 3px 6px; }
   .ck-item.on .ck-box::after { content: ""; position: absolute; left: 8px; top: 2px; width: 6px; height: 13px; border-right: 2.5px solid; border-bottom: 2.5px solid; transform: rotate(40deg); }
   .ck-item.on .ck-name, .ck-item.on .num { opacity: .5; }
   .ck-item.on .ck-name { text-decoration: line-through; }
-  .ck-next { margin-top: 20px; padding: 12px 14px; background: #2F2824; border-radius: 3px; line-height: 1.4; }
+  .ck-next { margin-top: 20px; padding: 12px 14px; background: #DED7CB; border-radius: 3px; line-height: 1.4; }
   .ck-next small { display: block; font-size: .85rem; color: var(--d-soft); }
   .ck-tip { font-size: 1rem; color: var(--d-soft); } .ck-tip p + p { margin-top: 10px; }
   .ck-until { margin-top: 12px; font-size: 1.2rem; } .ck-until b { font-size: 1.9rem; }
-  .ck-left { color: var(--d-soft); } .ck-left .num { color: #F3EEE6; font-weight: 700; }
+  .ck-left { color: var(--d-soft); } .ck-left .num { color: var(--ink); font-weight: 700; }
   .ck-adj { display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; margin: 16px 0 12px; border: 1px solid var(--d-line); border-radius: 3px; text-align: center; }
   .ck-adj button { height: 66px; border: 0; background: none; color: inherit; font: 1.9rem/1 var(--body); }
-  .ck-adj button:active { background: #3D352F; }
+  .ck-adj button:active { background: var(--rye-paper); }
   .ck-adj b { display: block; font-size: 1.4rem; line-height: 1.2; } .ck-adj small { color: var(--d-soft); font-size: .85rem; }
-  .ck-learn { margin-top: 20px; padding-left: 14px; border-left: 2px solid #8F7F6C; font: 1.28rem/1.32 var(--pencil); color: #EBDCC3; }
+  .ck-learn { margin-top: 20px; padding-left: 14px; border-left: 2px solid var(--line); font: 1.28rem/1.32 var(--pencil); color: var(--ink); }
   .ck-learn p + p { margin-top: 12px; } .ck-learn p { line-height: inherit; }
   .ck-learn small { display: block; font: 600 .85rem/1.5 var(--body); color: var(--d-soft); }
   .ck-adj em { display: block; font-style: normal; font-weight: 600; font-size: 1.02rem; } .ck-adj { padding: 8px 0; }
   .ck-adj + .ck-adj { margin-top: 10px; } .ck-adj .ck-since { margin: 4px 0 0; justify-content: center; flex-wrap: wrap; gap: 4px 8px; } .ck-adj > div { min-width: 0; }
-  .ck-result { margin-top: 12px; padding: 12px 14px; background: #2E2623; border-radius: 3px; text-align: center; }
+  .ck-result { margin-top: 12px; padding: 12px 14px; background: #DED7CB; border-radius: 3px; text-align: center; }
   .ck-result b { display: block; font-size: 1.35rem; } .ck-result + .btn, .ck-adjbtn { margin-top: 14px; }
+  .mixrow { padding: 10px 0 4px; border-bottom: 1px solid #C9BFB1; } .mixrow > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
+  .mixctl { display: flex; align-items: center; gap: 10px; } .mixctl input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--crust); } .mixctl .iconbtn { border-color: transparent; }
   .ck-shift { margin-top: 18px; }
-  .ck-until span { display: block; } .ck-left + .btn { margin-top: 14px; } .ck-tasks { border-top: 1px solid #4A413A; margin-top: 8px; }
+  .ck-until span { display: block; } .ck-left + .btn { margin-top: 14px; } .ck-tasks { border-top: 1px solid #C9BFB1; margin-top: 8px; }
   .ck-task .t { color: var(--d-soft); font-size: .95rem; white-space: nowrap; }
   .ck-list small { display: block; font: .85rem/1.35 var(--body); color: var(--d-soft); }
   .pz-art { flex: 0 0 76px; } .pz-art svg { display: block; width: 76px; height: 52px; }
-  .ck-warn { margin: 10px 0 0; color: #F0B9AE; font-size: .98rem; }
+  .ck-warn { margin: 10px 0 0; color: var(--crust); font-size: .98rem; }
   .ck-since { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--d-soft); }
-  .ck-since input { min-height: 44px; min-width: 104px; font: 1.05rem var(--body); padding: 0 10px; border: 1px solid var(--d-line); border-radius: 3px; background: none; color: #F3EEE6; color-scheme: dark; }
+  .ck-since input { min-height: 44px; min-width: 104px; font: 1.05rem var(--body); padding: 0 10px; border: 1px solid var(--d-line); border-radius: 3px; background: none; color: var(--ink); color-scheme: light; }
   .ck-small { margin-top: 12px; font-size: .92rem; color: var(--d-soft); }
   .ck-link { border: 0; background: none; padding: 10px 0; color: inherit; text-decoration: underline; }
   .ck-list { list-style: none; margin: 0; padding: 0; }
-  .ck-list button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; width: 100%; min-height: 52px; align-items: center; padding: 8px; border: 0; border-bottom: 1px solid #4A413A; background: none; color: inherit; text-align: left; font: 1.02rem/1.3 var(--body); }
-  .ck-list .num { color: #E9A79B; font-weight: 700; } .ck-list .t { color: var(--d-soft); font-weight: 400; font-size: .9rem; }
-  .ck-list .cur { background: #3D352F; font-weight: 700; } .ck-list .done:not(.cur) { opacity: .6; }
+  .ck-list button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; width: 100%; min-height: 52px; align-items: center; padding: 8px; border: 0; border-bottom: 1px solid #C9BFB1; background: none; color: inherit; text-align: left; font: 1.02rem/1.3 var(--body); }
+  .ck-list .num { color: var(--crust); font-weight: 700; } .ck-list .t { color: var(--d-soft); font-weight: 400; font-size: .9rem; }
+  .ck-list .cur { background: var(--rye-paper); font-weight: 700; } .ck-list .done:not(.cur) { opacity: .6; }
   .ck-group { margin-top: 18px; font-size: 1.15rem; } .ck-group:first-child { margin-top: 0; }
   .ck-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 10px; padding-top: 10px; }
   .ck-nav .btn { padding-left: 8px; padding-right: 8px; height: 54px; line-height: 1.15; }
   .ck-slot { padding-top: 10px; } .ck-slot .btn { margin: 0; height: 50px; line-height: 1.15; }
   .bake .btn, .bake .btn:not([disabled]):hover { background: var(--d-red); border-color: var(--d-red); color: #FFF9F1; }
-  .bake .btn.ghost, .bake .btn.ghost:not([disabled]):hover { background: none; color: #F3EEE6; border-color: var(--d-line); }
+  .bake .btn.ghost, .bake .btn.ghost:not([disabled]):hover { background: none; color: var(--ink); border-color: var(--d-line); }
 
   .dlg { position: fixed; inset: 0; z-index: 90; background: rgba(46, 42, 37, .45); display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
   .dlg-box { width: min(100%, 460px); background: var(--wheat); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--r2); padding: 20px; }
@@ -523,7 +525,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v18';
+  const VERSION = 'v19';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -748,7 +750,16 @@
   // Ehrlich bleiben: die Quelle ist geprüft gelesen, die Umrechnung auf
   // andere Gewichte, Mehle und Temperaturen ist geschätzt.
   // ===================================================================
-  const FLOUR = { wh: 'Weizenmehl 550', wv: 'Weizenvollkornmehl', rv: 'Roggenvollkornmehl' };
+  // Mehle: grain = Getreide, w = Vollkorn, abs = Wasser mehr oder weniger als Weizen 550 (Anteil vom Mehl).
+  // abs ist geschätzt, so abgestimmt, dass die vier Grundteige unten herauskommen. Gegenprobe mit
+  // Brotdoc "Würziger Dinkellaib" (halb Roggen 1150, halb Dinkel: ca. 68 %, laut Suchauszug) passt ungefähr.
+  // Plötzblog "Dinkelvollkornmischbrot" liegt mit Kochstück und Quark höher, die App bleibt darunter.
+  const FLOURS = {
+    wh: { name: 'Weizenmehl 550', grain: 'weizen', abs: 0 }, wm: { name: 'Weizenmehl 1050', grain: 'weizen', abs: 0.03 }, wv: { name: 'Weizenvollkornmehl', grain: 'weizen', w: 1, abs: 0.14 },
+    dh: { name: 'Dinkelmehl 630', grain: 'dinkel', abs: -0.04 }, dm: { name: 'Dinkelmehl 1050', grain: 'dinkel', abs: -0.01 }, dv: { name: 'Dinkelvollkornmehl', grain: 'dinkel', w: 1, abs: 0.12 },
+    rh: { name: 'Roggenmehl 1150', grain: 'roggen', abs: 0.05 }, rv: { name: 'Roggenvollkornmehl', grain: 'roggen', w: 1, abs: 0.30 }
+  };
+  const FLOUR = Object.fromEntries(Object.keys(FLOURS).map(k => [k, FLOURS[k].name]));
   const BASES = {
     weiss: {
       name: 'Weißer Teig', title: 'Weißbrot', nutTitle: 'Weißes Walnussbrot',
@@ -812,6 +823,60 @@
       rec: 'roggen', recWhy: 'Roggenstarter. Jo Semola nennt keinen Typ, bei 100 % Roggen ist Roggensauerteig aber der übliche Weg, weil die Säure die Krume stabil macht. Das ist gängiges Bäckerwissen, eine Quelle dafür habe ich hier nicht geprüft.'
     }
   };
+  // ---------- Baukasten: freie Mehlmischung ----------
+  // Eine Mischung steckt als Text im Feld base, z. B. "mix:dh70,rv30" oder "mix:wh100|kasten".
+  // Damit tragen Rezepte, laufende Teige, Verlauf und Wasser-Korrektur sie ohne Zusatzfelder mit.
+  function parseMix(key) {
+    const m = /^mix:([a-z0-9,]+)(?:\|(topf|kasten))?$/.exec(key || ''); if (!m) return null;
+    const mix = {}; let sum = 0;
+    m[1].split(',').forEach(x => { const k = x.slice(0, 2), v = Number(x.slice(2)); if (FLOURS[k] && v > 0) { mix[k] = v; sum += v; } });
+    return sum === 100 ? { mix, form: m[2] || '' } : null;
+  }
+  function mixKey(mix, form) {
+    const l = Object.keys(FLOURS).filter(k => mix[k] > 0);
+    // Genau ein Grundteig: dann auch das geprüfte Rezept nehmen
+    const same = !form && Object.keys(BASES).find(b => { const f = BASES[b].flours; return Object.keys(f).length === l.length && l.every(k => Math.round((f[k] || 0) * 100) === mix[k]); });
+    return same || 'mix:' + l.map(k => k + mix[k]).join(',') + (form ? '|' + form : '');
+  }
+  const mixOf = key => { const p = parseMix(key); if (p) return p; const f = baseFor(key).flours; return { mix: Object.fromEntries(Object.keys(f).map(k => [k, Math.round(f[k] * 100)])), form: '' }; };
+  const isBase = k => !!(BASES[k] || parseMix(k));
+  const GRAIN = { weizen: 'Weizen', dinkel: 'Dinkel', roggen: 'Roggen' };
+  const mixCache = {};
+  function baseFor(key) {
+    if (BASES[key]) return BASES[key];
+    if (mixCache[key]) return mixCache[key];
+    const p = parseMix(key); if (!p) return BASES.weiss;
+    const ks = Object.keys(p.mix), of = g => ks.filter(k => FLOURS[k].grain === g).reduce((a, k) => a + p.mix[k], 0) / 100;
+    const g = { weizen: of('weizen'), dinkel: of('dinkel'), roggen: of('roggen') }, r = g.roggen, whole = ks.reduce((a, k) => a + (FLOURS[k].w ? p.mix[k] : 0), 0) / 100;
+    // Ablauf, Zeiten und Backen kommen vom Grundteig mit dem ähnlichsten Roggenanteil
+    const tplKey = r < 0.1 ? 'weiss' : r < 0.5 ? 'misch-hell' : r < 0.8 ? 'vollkorn' : 'roggen', T = BASES[tplKey];
+    const abs = ks.reduce((a, k) => a + p.mix[k] / 100 * FLOURS[k].abs, 0);
+    let hyd = [[0, 0.679], [0.2, 0.68], [0.6, 0.664], [1, 0.664]].reduce((a, x, i, l) => { const n = l[i + 1]; return n && r >= x[0] ? x[1] + (n[1] - x[1]) * (r - x[0]) / (n[0] - x[0]) : a; }, 0.679) + abs;
+    if (r > 0.6) { const f = (r - 0.6) / 0.4, rv = (p.mix.rv || 0) / 100; hyd = hyd * (1 - f) + f * (0.725 + 0.062 * rv / r); }
+    const pan = tplKey === 'roggen' || (p.form ? p.form === 'kasten' : T.pan), spelt = g.dinkel >= 0.4;
+    const main = Object.keys(g).filter(x => g[x] >= 0.1).sort((a, b) => g[b] - g[a]), one = main.length === 1;
+    const stem = main.map(x => GRAIN[x]).join('-') + (one && whole >= 0.75 ? 'vollkorn' : '');
+    const big = grain => ks.filter(k => !grain || FLOURS[k].grain === grain).sort((a, b) => p.mix[b] - p.mix[a])[0];
+    const rec = r >= 0.5 ? 'roggen' : g.dinkel > g.weizen ? 'dinkel' : 'weizen', direct = T.sour.time === 'peak', sourKey = direct ? big(rec) || big() : big('roggen');
+    const B = {
+      ...T, mix: p.mix, tpl: T, name: stem + (one ? 'teig' : '-Mischteig'), title: stem + (one ? 'brot' : '-Mischbrot'), nutTitle: stem + '-Walnussbrot',
+      blurb: ks.map(k => `${p.mix[k]} % ${FLOUR[k]}`).join(', ') + '.',
+      change: `Das ist deine eigene Mischung. Ablauf und Zeiten kommen vom Teig "${T.name}", weil der Roggenanteil am ähnlichsten ist. Das Wasser ist auf deine Mehle umgerechnet. Diese Umrechnung ist geschätzt und nicht getestet, jedes Mehl nimmt anders Wasser auf.${g.dinkel ? ' Dinkelteig wird schneller weich und reißt, wenn du ihn zu lange knetest.' : ''}`,
+      flours: Object.fromEntries(ks.map(k => [k, p.mix[k] / 100])), hyd: Math.round(hyd * 100) / 100, sweet: 0, pan, rye: r >= 0.5,
+      // Der Sauerteig darf nicht mehr Roggenmehl brauchen, als in der Mischung steckt
+      sour: { ...T.sour, flour: sourKey, pct: direct ? T.sour.pct : Math.min(T.sour.pct, 2 * p.mix[sourKey] / 100) },
+      fits: { nuts: true, seeds: true }, rec,
+      recWhy: rec === 'roggen' ? 'Roggenstarter. Bei viel Roggen macht seine Säure die Krume stabil, das ist gängiges Bäckerwissen.' : rec === 'dinkel' ? 'Dinkelstarter, dann bleibt es beim Dinkel.' : 'Weizenstarter, der bleibt mild und passt zu Weizenteig.',
+      otherOk: rec === 'dinkel' ? { weizen: 'Mit Weizenstarter geht es auch, er bringt nur etwas Weizenmehl mit.', roggen: 'Mit Roggenstarter wird es vermutlich kräftiger, er bringt etwas Roggenmehl mit.' } : rec === 'weizen' ? { roggen: 'Mit Roggenstarter wird es vermutlich etwas kräftiger.', dinkel: 'Mit Dinkelstarter geht es vermutlich genauso.' } : null
+    };
+    if (spelt && !B.rye) { B.knead = 'kurz und sanft kneten, bis der Teig gerade glatt ist, dann aufhören'; B.folds = Math.min(3, T.folds); }
+    if (pan !== T.pan) {
+      B.proof = pan ? { fridge: false, range: [1.25, 1.75, 2.5] } : { fridge: true, range: [8, 10, 12] };
+      B.proofText = 'Fertig, wenn der Teig deutlich gewachsen ist und eine Delle vom Finger langsam zurückkommt.';
+      const S = BASES[pan ? 'vollkorn' : 'misch-hell'].bake; B.bake = { ...S, min: T.bake.min, ref: T.bake.ref };
+    }
+    return (mixCache[key] = B);
+  }
   // Was der gewählte Starter für diesen Teig bedeutet
   // Welcher Starter passt zu diesem Teig, und hast du einen davon?
   function starterAdvice(B, s) {
@@ -847,16 +912,18 @@
   ];
 
   // v8 -> v9: Brote, Vorlagen und laufendes Brot auf Grundteige umstellen
+  // v19: Mehle, die du zu Hause hast
+  state.shelf = Array.isArray(state.shelf) ? state.shelf.filter(k => FLOURS[k]) : ['wh', 'wv', 'rv'];
   migrateBread(state.bread);
   state.presets = (state.presets || []).filter(p => p.user).map(p => migrateBread(p));
   if (state.bake && state.bake.bread) { migrateBread(state.bake.bread); delete state.bake.flours; }
   saveState();
 
   function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
-  function baseOf(b) { return BASES[b && b.base] ? b.base : 'weiss'; }
+  function baseOf(b) { return b && isBase(b.base) ? b.base : 'weiss'; }
   // Alte Brote (v8: Roggen- und Vollkornanteil) auf einen Grundteig abbilden
   function migrateBread(b) {
-    if (!b || (BASES[b.base] && b.rye === undefined && b.whole === undefined)) return b;
+    if (!b || (isBase(b.base) && b.rye === undefined && b.whole === undefined)) return b;
     const map = { weizen: 'weiss', luftig: 'weiss', 'misch-hell': 'misch-hell', 'misch-dunkel': 'vollkorn', vollkorn: 'vollkorn', 'vk-saaten': 'vollkorn', roggen: 'roggen', walnuss: 'weiss' };
     const r = Number(b.rye) || 0, w = Number(b.whole) || 0;
     b.base = map[b.presetId] || (r >= 0.7 ? 'roggen' : (r >= 0.35 || w >= 0.5 ? 'vollkorn' : (r >= 0.1 ? 'misch-hell' : 'weiss')));
@@ -868,13 +935,13 @@
 
   // Backparameter des gewählten Teigs, inklusive deiner Korrektur
   function deriveBread(b) {
-    const key = baseOf(b), B = BASES[key];
+    const key = baseOf(b), B = baseFor(key);
     const corr = clamp(Number((state.corr || {})[key]) || 0, -10, 10) / 100;
     return {
       key, base: B, label: B.title, src: B.src,
       flours: Object.keys(B.flours).map(k => ({ key: k, name: FLOUR[k], share: B.flours[k] })),
       hydration: clamp(B.hyd + corr, 0.55, 1.05), corr, rest: B.rest, salt: B.salt,
-      pan: B.pan, folds: B.folds, ferm: B.ferm, rye: !!B.rye,
+      pan: B.pan, folds: B.folds, ferm: B.ferm, rye: !!B.rye, mix: B.mix || null,
       bulk: B.bulk, proof: B.proof
     };
   }
@@ -883,11 +950,11 @@
     const id = (b || state.bread).starterId;
     const picked = id ? getStarter(id) : null;
     if (picked && picked.starterActive) return picked;
-    return autoStarter(BASES[baseOf(b || state.bread)].rec);
+    return autoStarter(baseFor(baseOf(b || state.bread)).rec);
   }
   // Starter passend zum Rezept: gleiches Mehl zuerst, darunter der gerade reife, dann der Hauptstarter
   function autoStarter(type) {
-    const score = s => (s.type === type ? 8 : 0) + (s.id === ui.withStarter ? 4 : 0) + (s.lastFeed && starterStatus(s).stage === 'peak' ? 2 : 0) + (s.id === state.activeStarterId ? 1 : 0);
+    const score = s => (s.type === type ? 8 : type === 'dinkel' && s.type === 'weizen' ? 6 : 0) + (s.id === ui.withStarter ? 4 : 0) + (s.lastFeed && starterStatus(s).stage === 'peak' ? 2 : 0) + (s.id === state.activeStarterId ? 1 : 0);
     return activeStarters().reduce((a, s) => !a || score(s) > score(a) ? s : a, null);
   }
   function starterFlourName(s) {
@@ -938,7 +1005,9 @@
       const x = buckets.find(y => y.key === key) || buckets[0];
       const take = Math.min(x.g, amt); x.g -= take; return amt - take;
     };
-    const starterKey = starter && starter.type === 'roggen' && buckets.some(x => x.key === 'rv') ? 'rv' : B.sour.flour;
+    // Baukasten: Das Mehl aus dem Starter geht vom gleichen Getreide ab, sonst kommt es dazu
+    const own = B.mix && starter && Object.keys(B.mix).filter(k => FLOURS[k].grain === starter.type).sort((x, y) => B.mix[y] - B.mix[x])[0];
+    const starterKey = own ? own : starter && starter.type === 'roggen' && buckets.some(x => x.key === 'rv') ? 'rv' : B.sour.flour;
     let left = sub(B.sour.flour, sourFlour) + sub(starterKey, seedFlour);
     if (left > 0.01) { const tot = buckets.reduce((a, x) => a + x.g, 0); buckets.forEach(x => { x.g -= left * x.g / tot; }); }
     const totalWater = t.hydration * F;
@@ -950,7 +1019,7 @@
       type: t, base: B, key: t.key, starter, weight: b.weight, loss, dough, F, starterHyd: sh,
       sour: { direct, seedG, flour: sourFlour, flourName: FLOUR[B.sour.flour], water: sourWater, salt: sourSalt, total: sourTotal + sourSalt },
       starterG: seedG, starterFlour: seedFlour, starterWater: seedWater,
-      feed: feedAmounts(starter, seedG), fridge: !!(starter && starter.storageMode === 'kuehlschrank'),
+      foreign: !!(B.mix && starter && !own), feed: feedAmounts(starter, seedG), fridge: !!(starter && starter.storageMode === 'kuehlschrank'),
       pre: direct ? 0 : (starter ? starter.peakH : 6) * tempFactor(starter),
       flours: buckets.filter(x => x.g > 0.5).map(x => ({ name: x.name, g: x.g })),
       mainWater: mainWater - restWater, restWater, totalWater,
@@ -1048,7 +1117,7 @@
     }
     if (t.pan) {
       steps.push({ id: 'shape', label: 'In die Kastenform', desc: 'Teig auf der bemehlten Arbeitsfläche lang formen oder mit nassen Händen direkt in die gefettete Kastenform geben, Oberfläche glatt streichen.' });
-      steps.push({ id: 'proof', label: 'Stückgare bei Raumtemperatur', desc: B.proofText || 'Fertig, wenn der Teig sichtbar gewachsen ist.', tip: 'Zu lange Gare lässt Roggenbrot beim Backen einfallen. Im Zweifel lieber etwas früher backen.' });
+      steps.push({ id: 'proof', label: 'Stückgare bei Raumtemperatur', desc: B.proofText || 'Fertig, wenn der Teig sichtbar gewachsen ist.', tip: 'Zu lange Gare lässt das Brot beim Backen einfallen. Im Zweifel lieber etwas früher backen.' });
     } else {
       steps.push({ id: 'shape', label: 'Formen', desc: `${B.bulkText} Teig sanft auf die leicht bemehlte Arbeitsfläche lösen, rund oder länglich straff formen und mit Naht nach oben in den bemehlten Gärkorb setzen.` });
       steps.push({ id: 'proof', label: 'Stückgare im Kühlschrank', desc: 'Gärkorb abdecken und kalt stellen. Das Brot reift langsam und bekommt Aroma.', tip: 'Länger im Kühlschrank macht das Brot saurer, kürzer milder.' });
@@ -1060,7 +1129,7 @@
     steps.push({ id: 'bake', label: t.pan ? 'Backen' : 'Einschneiden und backen', desc: `${B.bake.text} Insgesamt ungefähr ${r.bakeMin} Minuten.` });
     steps.push({
       id: 'done', label: 'Fertig gebacken',
-      desc: t.rye || t.pan
+      desc: t.rye
         ? 'Beim Klopfen auf den Boden klingt es hohl. Auf dem Gitter auskühlen lassen. Roggenbrot schmeckt und schneidet sich am besten nach 12 bis 24 Stunden Ruhe.'
         : 'Kruste kräftig braun, beim Klopfen auf den Boden klingt es hohl. Mindestens eine Stunde auf dem Gitter auskühlen lassen.'
     });
@@ -1304,7 +1373,7 @@
     add({ kind: 'bake', at: o.bake, dur: r.bakeMin / 60, hand: HAND.bake, label: plan.bake.label, note: `ca. ${r.bakeMin} Min`, desc: plan.bake.desc, flex: 'proof',
       do: B.bake.first, pause: 'Im Ofen' });
     if (open) add({ kind: 'lid', at: o.bake + open.min / 60, dur: 2 / 60, hand: 2, sub: true, label: open.label, note: `nach ${open.min} Min`, desc: open.text, do: open.text, pause: 'Im Ofen, zweiter Teil' });
-    const ryeRest = t.pan || t.rye;
+    const ryeRest = t.rye;
     add({
       kind: 'cool', at: o.done, dur: ryeRest ? 12 : 1, wait: true, label: 'Herausnehmen und auskühlen',
       note: ryeRest ? 'besser 12 bis 24 Std. vor dem Anschneiden' : 'mindestens 1 Std. auf dem Gitter',
@@ -1321,7 +1390,7 @@
   function findPreset(id) { return allPresets().find(p => p.id === id) || null; }
   function presetBread(p) {
     const b = JSON.parse(JSON.stringify(state.bread));
-    b.base = BASES[p.base] ? p.base : 'weiss';
+    b.base = isBase(p.base) ? p.base : 'weiss';
     b.seeds = !!p.seeds;
     b.seedKinds = Array.isArray(p.seedKinds) ? p.seedKinds.slice() : ['leinsamen', 'sonnenblumenkerne'];
     b.nuts = !!p.nuts; b.nutPct = p.nutPct || NUT_PCT;
@@ -1333,7 +1402,7 @@
   }
   function presetName(p) { return p.user ? p.name : breadTitle(presetBread(p)); }
   function breadTitle(b) {
-    const B = BASES[baseOf(b)];
+    const B = baseFor(baseOf(b));
     const p = b.presetId ? findPreset(b.presetId) : null;
     if (p && p.user) return p.name;
     const seeds = b.seeds && (b.seedKinds || []).length;
@@ -1884,8 +1953,8 @@
   const BREAD_FEEL = { weiss: 'luftig', 'misch-hell': 'normal', vollkorn: 'kraeftig', roggen: 'kraeftig' };
   function breadArt(b) {
     if (!BREAD_SVG) return '';
-    const key = baseOf(b), B = BASES[key], fl = B.flours || {};
-    const rye = (fl.rv || 0) + (fl.rh || 0), whole = (fl.wv || 0) + (fl.rv || 0);
+    const key = baseOf(b), B = baseFor(key), fl = B.flours || {};
+    const sum = f => Object.keys(fl).reduce((a, k) => a + (f(FLOURS[k]) ? fl[k] : 0), 0), rye = sum(x => x.grain === 'roggen'), whole = sum(x => x.w);
     const attrs = `data-form="${B.pan ? 'kasten' : 'topf'}" data-feel="${BREAD_FEEL[key] || 'normal'}" data-seeds="${b.seeds ? 'on' : 'off'}" data-nuts="${b.nuts ? 'on' : 'off'}" style="--rye:${rye};--whole:${whole};--weight:${Number(b.weight) || 750}"`;
     return BREAD_SVG.replace('<svg class="bread-art"', `<svg class="bread-art" ${attrs}`);
   }
@@ -1957,7 +2026,7 @@
 
   // ---------- Reiter: Brot (Konfigurator) ----------
   function fitsBase(key, b) {
-    const f = BASES[key].fits;
+    const f = baseFor(key).fits;
     return (!b.nuts || f.nuts) && (!b.seeds || f.seeds);
   }
   function baseOptions(b) {
@@ -1980,7 +2049,7 @@
   function starterPicker(b, where) {
     const act = activeStarters(), cur = breadStarter(b);
     if (!act.length) return `<div class="note warn" style="margin-top:10px">Kein aktiver Starter angelegt. Gerechnet wird mit Standardwerten (Weizen, 100 % Hydration, 6 Std. bis zum Höhepunkt). <button class="linkbtn" data-act="addStarter">Starter anlegen</button></div>`;
-    const rec = BASES[baseOf(b)].rec;
+    const rec = baseFor(baseOf(b)).rec;
     return `<div class="chips" style="margin-top:10px">${act.map(x => `<button class="chip${cur && cur.id === x.id ? ' active' : ''}" data-act="starterPick" data-arg="${x.id}">${esc(x.name)}${x.type === rec ? '<svg class="sketch ck" viewBox="0 0 20 20" aria-label="passt" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><use href="#sb-check"/></svg>' : ''}</button>`).join('')}</div>
       ${cur ? `<p class="small muted" style="margin-top:8px">${starterBrief(cur)}. Füttern ${cur.restG} + ${cur.feedFlour} + ${cur.feedWater} g, Höhepunkt nach ca. ${fmtShort(cur.peakH * tempFactor(cur))}${where === 'tab' ? '' : ', das Rezept rechnet damit'}.</p>` : ''}`;
   }
@@ -1991,22 +2060,43 @@
       const b = presetBread(p), r = computeRecipe(b), B = r.base;
       return `<button class="listbtn" data-act="openPreset" data-arg="${p.id}">${breadArt({ ...b, weight: 1000 })}<span>${esc(presetName(p))}<small>${B.pan ? 'Kastenform' : 'Topf'} · ${B.proof.fridge ? 'über Nacht im Kühlschrank' : 'ohne Kühlschrank'} · ${typeLabels[B.rec]}starter</small></span></button>`;
     }).join('')}</div>
-      <button class="btn ghost" style="margin-top:16px" data-act="push" data-arg="config">Brot selbst zusammenstellen</button>`;
+      <button class="btn ghost" style="margin-top:16px" data-act="push" data-arg="config">Baukasten: Brot selbst zusammenstellen</button>`;
     const log = (state.bakeLog || []).slice(-5).reverse();
     if (log.length) {
       html += `<h3 class="section-head">Zuletzt gebacken</h3><div>${log.map(x => `<button class="listbtn logbtn" data-act="logOpen" data-arg="${x.t}"><span>${esc(x.name)}<small>${fmtDay(x.t)}${x.hyd ? ` · ${x.hyd} % Wasser` : ''}</small><small>${resultText(x) || 'Noch keine Rückmeldung, antippen zum Nachtragen'}</small></span></button>`).join('')}</div>`;
     }
     return { html };
   }
+  // Regler je Mehl. Zusammen sind es immer 100 %, der Rest kommt vom größten anderen Mehl.
+  function setShare(k, v) {
+    const { mix, form } = mixOf(baseOf(state.bread)); let d = v - (mix[k] || 0); mix[k] = v;
+    const rest = Object.keys(mix).filter(x => x !== k).sort((a, b) => mix[b] - mix[a]);
+    if (!rest.length) return;
+    rest.forEach(x => { const n = clamp(mix[x] - d, 0, 100); d -= mix[x] - n; mix[x] = n; });
+    setMix(mix, form);
+  }
+  function setMix(mix, form) { state.bread.base = mixKey(mix, form); state.bread.starterId = null; onBreadChange(); }
+  function mixBuilder(b) {
+    const key = baseOf(b), B = baseFor(key), { mix, form } = mixOf(key), used = Object.keys(FLOURS).filter(k => mix[k]), rest = Object.keys(FLOURS).filter(k => !mix[k]);
+    const have = rest.filter(k => state.shelf.includes(k)), other = rest.filter(k => !state.shelf.includes(k)), plus = l => `<div class="chips">${l.map(k => `<button class="chip" data-act="mixAdd" data-arg="${k}">+ ${FLOUR[k]}</button>`).join('')}</div>`;
+    const ryeOnly = B.rye && (mix.rv || 0) + (mix.rh || 0) >= 80;
+    return `<h3 class="section-head" style="margin-top:4px">Mehl</h3>
+      ${used.map(k => `<div class="mixrow"><div><span>${FLOUR[k]}</span><b class="num" data-mix="${k}">${mix[k]} %</b></div>${used.length > 1 ? `<div class="mixctl"><input type="range" min="0" max="100" step="5" value="${mix[k]}" data-inp="mix" data-k="${k}" aria-label="${FLOUR[k]}"><button class="iconbtn" data-act="mixDel" data-arg="${k}" aria-label="${FLOUR[k]} entfernen"><svg class="sketch" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : ''}</div>`).join('')}
+      ${have.length ? `<div style="margin-top:12px">${plus(have)}</div>` : ''}
+      ${other.length ? `<details class="more"${ui.moreFlour ? ' open' : ''}><summary>Weiteres Mehl</summary><p class="small muted" style="margin:4px 0 10px">Antippen nimmt es in den Teig. Die App merkt sich, dass du es hast.</p>${plus(other)}</details>` : ''}
+      <h3 class="section-head">Dazu</h3>
+      ${toggle('nuts', b.nuts, 'Walnüsse', 'geröstet und grob gehackt')}
+      ${b.nuts ? stepper('nutPct', 'Walnussanteil', 'vom Mehl, Schätzwert') : ''}
+      ${toggle('seeds', b.seeds, 'Saaten', '12 % vom Mehl, vorher eingeweicht')}
+      ${b.seeds ? `<div class="chips" style="margin:12px 0 4px">${Object.keys(seedInfo).map(k => `<button class="chip${b.seedKinds.includes(k) ? ' active' : ''}" data-act="seedKind" data-arg="${k}">${seedInfo[k].name}</button>`).join('')}</div>` : ''}
+      <h3 class="section-head">Form</h3>
+      ${ryeOnly ? '<p class="muted">Kastenform. Mit so viel Roggen läuft der Teig ohne Form auseinander.</p>' : `<div class="chips">${[['topf', 'Topf'], ['kasten', 'Kastenform']].map(([k, l]) => `<button class="chip${(k === 'kasten') === B.pan ? ' active' : ''}" data-act="mixForm" data-arg="${k}">${l}</button>`).join('')}</div>`}`;
+  }
   function pageConfig() {
-    const b = state.bread;
-    return { html: head('Selbst zusammenstellen') + `<div class="stack"><div class="card">
-      <div class="label">Was soll rein?</div>
-      <div class="chips" style="margin-top:10px">
-        <button class="chip${!b.nuts && !b.seeds ? ' active' : ''}" data-act="cfgPur">Pur</button>
-        <button class="chip${b.nuts ? ' active' : ''}" data-act="cfgNuts">Walnüsse</button>
-        <button class="chip${b.seeds ? ' active' : ''}" data-act="cfgSeeds">Saaten</button></div>
-      <div class="label" style="margin-top:18px">Welcher Teig?</div>${baseOptions(b)}</div></div>`, bar: ['<button class="btn" data-act="openBread">Weiter zum Rezept</button>'] };
+    const b = state.bread, r = computeRecipe(), B = r.base;
+    return { html: head(esc(breadTitle(b)), `${hydPct(r)} % Wasser · ${B.pan ? 'Kastenform' : 'Topf'} · ${typeLabels[B.rec]}starter`) + mixBuilder(b)
+      + `<details class="more"><summary>Mit einem fertigen Teig anfangen</summary>${baseOptions(b)}</details>
+      <p class="footnote">${B.mix ? 'Wasser und Zeiten sind für deine Mischung geschätzt. Fang beim ersten Mal vorsichtig an und gib das Restwasser nur dazu, wenn der Teig es nimmt.' : 'Diese Mischung ist ein fertiger Teig nach ' + esc(B.src.name) + '.'}</p>`, bar: ['<button class="btn" data-act="openBread">Zum Rezept</button>'] };
   }
 
   // ---------- Seite: Wo steigst du ein? ----------
@@ -2113,6 +2203,7 @@
       if (sr.salt) sour.push(row('Salz', sr.salt.toFixed(1) + ' g'));
       const main = r.flours.map(f => row(f.name, g(f.g) + ' g'));
       main.push(row('Wasser', g(r.mainWater) + ' g'));
+      if (r.foreign) main.push(`<p class="small muted" style="padding:8px 0">Dazu kommen ca. ${g(r.starterFlour)} g ${starterFlourName(s)} aus dem Starter.</p>`);
       if (r.restWater > 1) main.push(row('Restwasser', g(r.restWater) + ' g', 'nach Gefühl, nur so viel, wie der Teig nimmt'));
       main.push(row('Salz', r.salt.toFixed(1) + ' g'));
       if (r.sweetG > 0) main.push(row('Goldsaft oder Zuckerrübensirup', g(r.sweetG) + ' g'));
@@ -2179,23 +2270,18 @@
   function pageAdjust() {
     const b = state.bread, r = computeRecipe(), key = r.key;
     let html = head('Brot anpassen', `${esc(breadTitle(b))} · ${hydPct(r)} % Wasser · ${Math.round(r.dough)} g Teig`);
-    html += seg('adjustView', ui.adjustView, [['teig', 'Teig'], ['extras', 'Zusätze'], ['fein', 'Feinheiten']], true);
+    html += seg('adjustView', ui.adjustView, [['teig', 'Teig'], ['fein', 'Feinheiten']], true);
     if (ui.adjustView === 'teig') {
-      html += `<div class="card">${baseOptions(b)}</div>`;
-    } else if (ui.adjustView === 'extras') {
-      html += `<div class="card">${toggle('nuts', b.nuts, 'Walnüsse', 'geröstet und grob gehackt')}
-        ${b.nuts ? stepper('nutPct', 'Walnussanteil', 'vom Mehl, Schätzwert, keine Quelle') : ''}
-        ${toggle('seeds', b.seeds, 'Saaten', '12 % vom Mehl, als Quellstück eingeweicht')}
-        ${b.seeds ? `<div class="chips" style="margin:12px 0 4px">${Object.keys(seedInfo).map(k => `<button class="chip${b.seedKinds.includes(k) ? ' active' : ''}" data-act="seedKind" data-arg="${k}">${seedInfo[k].name}</button>`).join('')}</div>` : ''}</div>`;
+      html += mixBuilder(b);
     } else {
       const corr = Math.round(((state.corr || {})[key] || 0));
       html += `<div class="card">${stepper('loss', 'Backverlust', 'Gewicht, das beim Backen verdampft')}
-        <div class="row" style="margin-top:10px"><span>Deine Wasser-Korrektur<br><span class="small muted">für ${esc(BASES[key].name)}, aus deinen Rückmeldungen</span></span><span class="num">${corr > 0 ? '+' : ''}${corr} Pkt</span></div>
+        <div class="row" style="margin-top:10px"><span>Deine Wasser-Korrektur<br><span class="small muted">für ${esc(baseFor(key).name)}, aus deinen Rückmeldungen</span></span><span class="num">${corr > 0 ? '+' : ''}${corr} Pkt</span></div>
         ${corr ? '<button class="btn ghost small" style="margin-top:10px" data-act="corrReset">Korrektur zurücksetzen</button>' : ''}</div>`;
       const p = b.presetId ? findPreset(b.presetId) : null;
-      if (p && p.user) html += `<button class="btn danger" data-act="deletePreset">Vorlage "${esc(p.name)}" löschen</button>`;
+      if (p && p.user) html += `<button class="btn danger" data-act="deletePreset">Rezept "${esc(p.name)}" löschen</button>`;
     }
-    return { html, bar: ['<button class="btn ghost" data-act="savePreset">Als Vorlage</button>', '<button class="btn" data-act="back">Fertig</button>'] };
+    return { html, bar: ['<button class="btn ghost" data-act="savePreset">Als Rezept speichern</button>', '<button class="btn" data-act="back">Fertig</button>'] };
   }
 
   // ---------- Seite: Rückmeldung nach dem Backen ----------
@@ -2232,6 +2318,7 @@
       ${x.calc && x.calc.rest ? `<p style="margin-top:12px">Restwasser (${Math.round(x.calc.rest)} g) genommen?</p><div class="chips" style="margin-top:8px">${[[1, 'Alles'], [0.5, 'Die Hälfte'], [0, 'Nichts']].map(([v, l]) => `<button class="chip${x.rest === v ? ' active' : ''}" data-act="resRest" data-arg="${v}">${l}</button>`).join('')}</div>` : ''}
       ${c && resChanged(x) ? `${toggle('resLearn', x.learn, 'Wasser fürs nächste Mal anpassen', `Gerechnet waren ${pct(c.was)} Wasser zu Mehl, mit deinen Änderungen ${pct(c.hyd)}.`)}` : ''}
       <label class="field"><span>Notiz</span><textarea data-inp="resNote" rows="3" maxlength="400" placeholder="z. B. länger im Ofen gelassen">${esc(x.note)}</textarea></label>
+      ${x.bread && !x.saved ? '<button class="btn ghost" style="margin-top:6px" data-act="savePreset" data-arg="log">Gut geworden: als festes Rezept speichern</button>' : ''}
       <p class="footnote">Du kannst das auch später ausfüllen, zum Beispiel nach dem Anschneiden: unter Teige, "Zuletzt gebacken". Eine Handvoll Mehl ist geschätzt.</p>`;
     return { html, bar: [`<button class="btn ghost" data-act="resSkip">${x.edit ? 'Abbrechen' : 'Später'}</button>`, '<button class="btn" data-act="resSave">Speichern</button>'] };
   }
@@ -2253,7 +2340,7 @@
         : rye ? { see: 'Klebrig und schwer, überall gleich feucht.', why: 'Roggen bildet kaum ein Klebernetz wie Weizen. Langes Kneten bringt deshalb wenig, gleichmäßig vermischen reicht.' } : net,
       knead: net,
       fold: { see: 'Nach jeder Runde steht der Teig höher und läuft langsamer breit.', why: 'Falten gibt dem Teig Spannung, ohne das Gas herauszudrücken. So kann er später nach oben wachsen.' },
-      shape: t.pan ? { see: 'Die Oberfläche ist glatt, am Rand sind keine großen Löcher.', why: 'Die Form gibt dem Brot den Halt, den ein Roggenteig allein nicht hat.' }
+      shape: t.pan ? { see: 'Die Oberfläche ist glatt, am Rand sind keine großen Löcher.', why: 'Die Form gibt dem Brot den Halt, den ein weicher Teig allein nicht hat.' }
         : { see: 'Der Teigling bleibt rund stehen. Drückst du leicht hinein, kommt die Delle langsam zurück.', why: 'Die gespannte Haut hält das Brot hoch. Ohne sie läuft es im Ofen in die Breite.' },
       preheat: { see: t.pan ? 'Die Ofenlampe geht oft früh aus. Nimm dir trotzdem die ganze Zeit.' : 'Die Ofenlampe geht oft früh aus, der Topf braucht länger. Nimm dir die ganze Zeit.', why: 'Gespeicherte Hitze gibt dem Brot gleich am Anfang den Schub nach oben.' },
       bake: B.pan ? { why: B.bake.open ? 'Dampf hält die Oberfläche weich, damit das Brot noch wachsen kann, bevor die Kruste fest wird.' : 'Die Hitze am Anfang lässt das Gas im Teig wachsen, bevor die Kruste fest wird.' }
@@ -2389,13 +2476,13 @@
     const bk = state.bake;
     // Gleich eintragen, damit nichts verloren geht. Die Rückmeldung ergänzt den Eintrag nur.
     const t = Date.now(), entry = { t, name: bk.name, calc: bakeCalc(bk) };
-    Object.assign(entry, bk.pizza ? { pizza: bk.pizza.kind + '_' + bk.pizza.flour } : { base: baseOf(bk.bread), weight: bk.bread.weight });
+    Object.assign(entry, bk.pizza ? { pizza: bk.pizza.kind + '_' + bk.pizza.flour } : { base: baseOf(bk.bread), weight: bk.bread.weight, bread: JSON.parse(JSON.stringify(bk.bread)) });
     state.bakeLog = state.bakeLog.concat(entry).slice(-30);
     state.bake = null; saveState(); ui.bakeOpen = false;
     ui.tab = 'brot'; ui.stack = []; openResult(entry, false);
   }
   function openResult(e, edit) {
-    ui.res = { flour: 0, water: 0, rest: 1, note: '', learn: true, ...e, good: (e.good || []).slice(), bad: (e.bad || (e.rating && e.rating !== 'Sehr gut' ? [e.rating] : [])).slice(), edit };
+    ui.res = { saved: !!(e.bread && (findPreset(e.bread.presetId) || {}).user), flour: 0, water: 0, rest: 1, note: '', learn: true, ...e, good: (e.good || []).slice(), bad: (e.bad || (e.rating && e.rating !== 'Sehr gut' ? [e.rating] : [])).slice(), edit };
     if (ui.res.rest == null) ui.res.rest = 1;
     push('result');
   }
@@ -2609,7 +2696,7 @@
       html: head('Über die Werte') + `<div class="card"><div class="label">Grundteige</div><p class="small" style="margin-top:6px">Jeder Teig beruht auf einem veröffentlichten Rezept. Die Zahl rechts ist Wasser zu Mehl, Sauerteig mitgerechnet.</p>
         <div class="rows" style="margin-top:8px">${BASE_ORDER.map(row).join('')}</div>
         <p class="small muted" style="margin-top:10px">Wo die App von der Quelle abweicht, steht es beim Rezept unter Grundlage. Beim Vollkornteig habe ich das Weizenschrot durch Vollkornmehl ersetzt und das Wasser gesenkt, das ist nicht getestet.</p></div>
-        <div class="card"><div class="label">Geschätzt, nicht aus einer Quelle</div><p class="small" style="margin-top:6px">Umrechnung auf dein Gewicht, Backzeit bei anderem Gewicht, Zeiten bei anderer Raumtemperatur, Walnuss- und Saatenanteil, Backverlust (12 %) und die Handarbeitsminuten. Bei den Pizzateigen kommen Mengen und Zeiten aus deiner alten Pizza-App. Die handschriftlichen Notizen im Kochmodus sind allgemeines Bäckerwissen, ich habe sie nicht einzeln an einer Quelle geprüft. Die Quellen backen oft bei anderen Temperaturen, und jedes Mehl nimmt anders Wasser auf. Die Hinweise beim Verschieben beruhen für Weizenteige auf Angaben von King Arthur Baking, The Perfect Loaf und Cook’s Illustrated, bei Roggen, Poolish und Blechpizza sind sie geschätzt. Deshalb hält die App bei Weizenteigen etwas Restwasser zurück und lernt aus deinen Rückmeldungen nach dem Backen.</p></div>`
+        <div class="card"><div class="label">Geschätzt, nicht aus einer Quelle</div><p class="small" style="margin-top:6px">Im Baukasten Wasser und Ablauf für eigene Mehlmischungen, vor allem mit Dinkel. Umrechnung auf dein Gewicht, Backzeit bei anderem Gewicht, Zeiten bei anderer Raumtemperatur, Walnuss- und Saatenanteil, Backverlust (12 %) und die Handarbeitsminuten. Bei den Pizzateigen kommen Mengen und Zeiten aus deiner alten Pizza-App. Die handschriftlichen Notizen im Kochmodus sind allgemeines Bäckerwissen, ich habe sie nicht einzeln an einer Quelle geprüft. Die Quellen backen oft bei anderen Temperaturen, und jedes Mehl nimmt anders Wasser auf. Die Hinweise beim Verschieben beruhen für Weizenteige auf Angaben von King Arthur Baking, The Perfect Loaf und Cook’s Illustrated, bei Roggen, Poolish und Blechpizza sind sie geschätzt. Deshalb hält die App bei Weizenteigen etwas Restwasser zurück und lernt aus deinen Rückmeldungen nach dem Backen.</p></div>`
     };
   }
 
@@ -2755,10 +2842,7 @@
       c.set(clamp(v, c.min, c.max));
       if (c.bread) onBreadChange(c.keep); else { saveState(); render(); }
     },
-    cfgBase: k => { if (BASES[k]) { state.bread.base = k; state.bread.starterId = null; onBreadChange(); } },
-    cfgPur: () => { state.bread.nuts = false; state.bread.seeds = false; onBreadChange(); },
-    cfgNuts: () => { state.bread.nuts = !state.bread.nuts; onBreadChange(); },
-    cfgSeeds: () => { state.bread.seeds = !state.bread.seeds; if (state.bread.seeds && !state.bread.seedKinds.length) state.bread.seedKinds = ['leinsamen', 'sonnenblumenkerne']; onBreadChange(); },
+    cfgBase: k => { if (isBase(k)) { state.bread.base = k; state.bread.starterId = null; onBreadChange(); } },
     corrReset: () => { const k = baseOf(state.bread); const old = state.corr[k]; delete state.corr[k]; saveState(); render(); showToast('Korrektur zurückgesetzt.', () => { state.corr[k] = old; saveState(); }); },
     resRest: v => { ui.res.rest = Number(v); render(); },
     resGood: v => { const l = ui.res.good; ui.res.good = l.includes(v) ? l.filter(x => x !== v) : l.concat(v); render(); },
@@ -2772,21 +2856,23 @@
     seedKind: k => { const l = state.bread.seedKinds; state.bread.seedKinds = l.includes(k) ? l.filter(x => x !== k) : l.concat(k); onBreadChange(); },
     nuts: () => { state.bread.nuts = !state.bread.nuts; onBreadChange(); },
     starterPick: id => { state.bread.starterId = id; onBreadChange(true); },
-    savePreset: async () => {
-      const r = computeRecipe();
-      const name = (await askText('Name der Vorlage', breadTitle(state.bread))) || '';
+    mixAdd: k => { const { mix } = mixOf(baseOf(state.bread)); if (!FLOURS[k] || mix[k]) return; if (!state.shelf.includes(k)) state.shelf.push(k); ui.moreFlour = false; setShare(k, 30); },
+    mixDel: k => { setShare(k, 0); },
+    mixForm: f => { const { mix } = mixOf(baseOf(state.bread)), auto = baseFor(mixKey(mix, '')).pan; setMix(mix, (f === 'kasten') === auto ? '' : f); },
+    savePreset: async v => {
+      const fromLog = v === 'log', b = fromLog ? ui.res.bread : state.bread; if (!b) return;
+      const name = ((await askText('Name des Rezepts', breadTitle(b))) || '').trim();
       if (!name) return;
-      const b = state.bread;
       const existing = state.presets.find(p => p.name.toLowerCase() === name.toLowerCase());
       const preset = { id: existing ? existing.id : 'u' + Date.now().toString(36), user: true, name, base: baseOf(b), seeds: !!b.seeds, seedKinds: b.seedKinds.slice(), nuts: !!b.nuts, nutPct: b.nutPct, weight: b.weight, loss: b.loss };
       if (existing) state.presets[state.presets.indexOf(existing)] = preset; else state.presets.push(preset);
-      b.presetId = preset.id;
+      b.presetId = preset.id; if (fromLog) { ui.res.saved = true; const e = state.bakeLog.find(y => y.t === ui.res.t); if (e && e.bread) e.bread.presetId = preset.id; }
       saveState(); render();
-      showToast(`Vorlage "${esc(name)}" gespeichert.`);
+      showToast(`"${esc(name)}" steht jetzt unter Teige.`);
     },
     deletePreset: async () => {
       const p = findPreset(state.bread.presetId);
-      if (!p || !p.user || !(await askYes(`Vorlage "${esc(p.name)}" löschen?`, 'Löschen', true))) return;
+      if (!p || !p.user || !(await askYes(`Rezept "${esc(p.name)}" löschen?`, 'Löschen', true))) return;
       state.presets = state.presets.filter(x => x.id !== p.id);
       state.bread.presetId = null; saveState(); render();
     },
@@ -3046,7 +3132,7 @@
   });
   document.addEventListener('input', e => {
     const el = e.target, k = el.dataset && el.dataset.inp;
-    if (k === 'rye' || k === 'whole') { const v = document.querySelector(`[data-val="${k}"]`); if (v) v.textContent = el.value + ' %'; }
+    if (k === 'mix') { const v = document.querySelector(`[data-mix="${el.dataset.k}"]`); if (v) v.textContent = el.value + ' %'; }
     if (k === 'addName') ui.add.name = el.value;
     if (k === 'resNote' && ui.res) ui.res.note = el.value;
     if (k === 'addTypeLabel') ui.add.typeLabel = el.value;
@@ -3055,7 +3141,7 @@
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.inp;
     if (!k) return;
-    if (k === 'rye' || k === 'whole') { state.bread[k] = Number(el.value) / 100; onBreadChange(); }
+    if (k === 'mix') setShare(el.dataset.k, Number(el.value));
     else if (k === 'pauseStart') {
       const bk = state.bake, m = /^(\d\d):(\d\d)/.exec(el.value); if (!bk || !m) return;
       const d = new Date(); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
