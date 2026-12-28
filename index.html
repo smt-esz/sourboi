@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi (früher SourBoi) v13: Brot, bald auch Pizzateige. Look aus DoughBoi
+  DoughBoi (früher SourBoi) v14: Brot, bald auch Pizzateige. Look aus DoughBoi
   (Stein, Ziegelrot, Serifen) mit den Bleistiftzeichnungen aus SourBoi.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -325,7 +325,9 @@
   .ck-adj button { height: 66px; border: 0; background: none; color: inherit; font: 1.9rem/1 var(--body); }
   .ck-adj button:active { background: #3D352F; }
   .ck-adj b { display: block; font-size: 1.4rem; line-height: 1.2; } .ck-adj small { color: var(--d-soft); font-size: .85rem; }
-  .ck-look { margin-top: 14px; font: 1.25rem/1.35 var(--pencil); color: #EBDCC3; }
+  .ck-learn { margin-top: 20px; padding-left: 14px; border-left: 2px solid #8F7F6C; font: 1.28rem/1.32 var(--pencil); color: #EBDCC3; }
+  .ck-learn p + p { margin-top: 12px; } .ck-learn p { line-height: inherit; }
+  .ck-learn small { display: block; font: 600 .85rem/1.5 var(--body); color: var(--d-soft); }
   .ck-warn { margin: 10px 0 0; color: #F0B9AE; font-size: .98rem; }
   .ck-since { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--d-soft); }
   .ck-since input { min-height: 44px; padding: 0 10px; border: 1px solid var(--d-line); border-radius: 3px; background: none; color: #F3EEE6; color-scheme: dark; }
@@ -402,6 +404,17 @@
   .plain { padding: 4px 0 6px; }
   .section-head::after { height: 0; border-radius: 0; border-top: 1px solid var(--line); }
   .push .card + .card { margin-top: 14px; }
+  .days { margin-top: 14px; border-top: 1px solid var(--line); }
+  .dayrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .dayrow small { display: block; font-weight: 400; font-size: .85rem; color: var(--muted); }
+  .two { display: flex; flex: 0 0 auto; } .two button { min-height: 44px; padding: 0 13px; border: 1px solid var(--muted); background: none; font-size: .95rem; }
+  .two button:first-child { border-radius: 3px 0 0 3px; border-right: 0; } .two button:last-child { border-radius: 0 3px 3px 0; }
+  .two .on { background: var(--crust); border-color: var(--crust); color: #FFF9F1; font-weight: 600; }
+  .opt-top b { font-weight: 700; } .opt-top .best { color: var(--crust); font-weight: 600; white-space: nowrap; }
+  .bad { color: var(--warning); font-weight: 600; }
+  .blocks { display: block; margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+  .block { display: grid; grid-template-columns: 1fr; padding: 6px 0; line-height: 1.35; } .block > span { color: var(--muted); }
+  .block.miss b { color: var(--warning); } .block.miss b::after { content: " (außerhalb)"; font-weight: 400; }
   .howto { padding-left: 22px; } .howto li { margin-bottom: 8px; }
   /* Navigation unten wie in der Pizza-App */
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; margin: 0; background: var(--wheat); border: 0; border-top: 1px solid var(--ink); padding: 0 max(8px, calc((100vw - 608px) / 2)) env(safe-area-inset-bottom); }
@@ -486,7 +499,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v13';
+  const VERSION = 'v14';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -561,12 +574,13 @@
     starters: [],
     activeStarterId: null,
     workWindows: [{ start: '06:00', end: '07:00' }, { start: '16:00', end: '21:00' }],
-    finishWin: { start: '17:00', end: '19:00' },
+    freeWindows: [{ start: '08:00', end: '22:00' }],
+    workDays: [1, 2, 3, 4, 5],
+    dayTypes: {},
     presets: [],
     bread: { weight: 750, base: 'weiss', starterId: null, seeds: false, seedKinds: ['leinsamen', 'sonnenblumenkerne'], nuts: false, nutPct: 15, loss: 12, presetId: 'weiss' },
     corr: {},
     bakeLog: [],
-    plan: { mode: 'rueckwaerts', target: '', adapt: true, startMs: null, d: null, note: '', key: '' },
     bake: null,
     shortcut: 'Timer'
   };
@@ -595,9 +609,11 @@
   delete state.flours;
   if (!state.corr || typeof state.corr !== 'object') state.corr = {};
   if (!Array.isArray(state.bakeLog)) state.bakeLog = [];
-  if (!state.finishWin) state.finishWin = { start: '17:00', end: '19:00' };
-  state.plan = { ...defaultState.plan, ...(state.plan || {}) };
-  if (state.scheduleMode && !state.plan.target) state.plan.mode = state.scheduleMode;
+  // v14: Zeiten für Arbeitstage (workWindows, wie bisher) und freie Tage, einzelne Tage umschaltbar.
+  // Alte Felder plan und finishWin bleiben unbenutzt im Speicher liegen.
+  if (!Array.isArray(state.freeWindows) || !state.freeWindows.length) state.freeWindows = [{ start: '08:00', end: '22:00' }];
+  if (!Array.isArray(state.workDays)) state.workDays = [1, 2, 3, 4, 5];
+  if (!state.dayTypes || typeof state.dayTypes !== 'object') state.dayTypes = {};
   delete state.scheduleMode; delete state.foldCount; delete state.foldTimerEnd;
   state.starters.forEach(ensureStarter);
 
@@ -656,17 +672,13 @@
   }
 
   // ---------- Arbeitszeitfenster ----------
+  function dayKey(date) { return toLocalInput(date).slice(0, 10); }
+  function isFree(date) { const x = state.dayTypes[dayKey(date)]; return x ? x === 'frei' : !state.workDays.includes(date.getDay()); }
   function isInWorkWindow(date) {
     const hh = hhmmStr(date);
-    return state.workWindows.some(w => w.start && w.end && hh >= w.start && hh <= w.end);
+    return (isFree(date) ? state.freeWindows : state.workWindows).some(w => w.start && w.end && hh >= w.start && hh <= w.end);
   }
-  function hasWindows() { return state.workWindows.some(w => w.start && w.end && w.start < w.end); }
-  function hasFinishWin() { const f = state.finishWin; return !!(f && f.start && f.end && f.start < f.end); }
-  function inFinishWin(date) {
-    if (!hasFinishWin()) return true;
-    const hh = hhmmStr(date);
-    return hh >= state.finishWin.start && hh <= state.finishWin.end;
-  }
+  function windowsText(list) { return list.filter(x => x.start && x.end).map(x => `${x.start} bis ${x.end}`).join(', ') || 'keine'; }
 
 
   // ===================================================================
@@ -1020,122 +1032,106 @@
 
   // ---------- Zeitplan: Anzeige, Berechnung, Suche ----------
   // Handgriffe, bei denen du dabei sein musst
-  function criticalMoments(r, startMs, d) {
-    const H = 3600000, o = planOffsets(r, d);
-    const at = h => round5(new Date(startMs + h * H));
-    const list = [
-      { label: 'Starter füttern', t: at(0) },
-      { label: 'Teig mischen', t: at(o.mix) }
-    ];
-    if (o.sour > 0) list.splice(1, 0, { label: 'Sauerteig ansetzen', t: at(o.sour) });
-    if (o.knead > o.mix) list.push({ label: 'Salz einkneten', t: at(o.knead) });
-    for (let k = 1; k <= r.type.folds; k++) list.push({ label: `Falten ${k}`, t: at(o.knead + 0.5 * k) });
-    list.push(
-      { label: r.type.pan ? 'In die Form füllen' : 'Formen', t: at(o.shape) },
-      { label: 'Ofen anheizen', t: at(o.preheat) },
-      { label: 'Einschieben', t: at(o.bake) },
-      { label: 'Herausnehmen', t: at(o.done) }
-    );
-    return list;
+  // Brot wird vorwärts geplant: Du sagst, wo du stehst und wann du anfängst.
+  // Die App verändert nur die Phasen mit Spielraum und zeigt, wann das Brot
+  // dann fertig wäre und zu welchen Zeiten du da sein musst.
+  function specFor(r) {
+    const spec = durationSpec(r.type, r.starter);
+    if (r.pre) spec.pre = { min: r.pre * 0.8, def: r.pre, max: r.pre * 1.3 };
+    return spec;
   }
-  function missesFor(r, startMs, d) {
-    return criticalMoments(r, startMs, d).filter(m => !isInWorkWindow(m.t));
+  // Stunden ab Start je Handgriff, gleiche Reihenfolge wie die Schritte im Kochmodus
+  function stepAt(kinds, r, d) {
+    const o = planOffsets(r, d); let fold = 0;
+    const map = { feed: 0, quell: 0, sour: o.sour, mix: o.mix, knead: o.knead, shape: o.shape, preheat: o.preheat, bake: o.bake, lid: o.bake + ((r.base.bake.open || {}).min || 0) / 60, cool: o.done };
+    return kinds.map(k => k === 'fold' ? o.knead + 0.5 * (++fold) : map[k]);
   }
-  // Raster in Viertelstunden, damit alle Schritte glatt auf 5 Minuten fallen
-  function gridValues(spec) {
-    const q = x => Math.round(x * 4) / 4;
-    const vals = [];
-    for (let v = Math.ceil(spec.min * 4) / 4; v <= spec.max + 1e-9; v += 0.25) vals.push(q(v));
-    vals.push(q(spec.def));
-    return [...new Set(vals)].sort((a, b) => Math.abs(a - spec.def) - Math.abs(b - spec.def));
+  function phaseGrid(sp) {
+    const out = [sp.def];
+    for (let v = Math.ceil(sp.min * 2) / 2; v <= sp.max + 1e-9; v += 0.5) if (Math.abs(v - sp.def) > 0.01) out.push(v);
+    return out;
   }
-  function devCost(spec, d) {
-    return Math.abs(d.peak - spec.peak.def) / spec.peak.def
-      + Math.abs(d.bulk - spec.bulk.def) / spec.bulk.def
-      + Math.abs(d.proof - spec.proof.def) / spec.proof.def;
+  // Ist um diese Uhrzeit Zeit? Einmal je 5 Minuten nachgesehen, damit die Suche schnell bleibt.
+  function windowCheck() {
+    const seen = new Map();
+    return ms => { const k = Math.round(ms / 300000); let v = seen.get(k); if (v === undefined) { v = isInWorkWindow(new Date(k * 300000)); seen.set(k, v); } return v; };
   }
-
-  // Zielzeit oder Startzeit ist vorgegeben: die flexiblen Phasen werden so
-  // gewählt, dass möglichst alle Handgriffe in deine Fenster fallen.
-  function adaptPhases(r, spec, anchorMs, mode) {
-    const H = 3600000;
-    const peaks = gridValues(spec.peak), bulks = gridValues(spec.bulk), proofs = gridValues(spec.proof);
-    let best = null;
-    peaks.forEach(peak => bulks.forEach(bulk => proofs.forEach(proof => {
-      const d = { peak, bulk, proof };
-      const o = planOffsets(r, d);
-      const startMs = mode === 'rueckwaerts' ? round5(new Date(anchorMs - o.done * H)).getTime() : anchorMs;
-      const past = startMs < Date.now() - 60000 ? 1 : 0;
-      const miss = missesFor(r, startMs, d).length;
-      const cost = devCost(spec, d);
-      if (!best || past < best.past || (past === best.past && (miss < best.miss || (miss === best.miss && cost < best.cost)))) {
-        best = { startMs, d, past, miss, cost };
-      }
-    })));
+  // x: Einstieg { i, pause, start }. when: { t0 } fester Beginn oder { end } fester Schluss.
+  function planVariants(o, x, when, inWin) {
+    const { r, steps } = o, spec = specFor(r), kinds = steps.map(q => q.kind);
+    const keys = ['pre', 'peak', 'bulk', 'proof'].filter(k => spec[k] && steps.some((q, j) => j > x.i && q.flex === k));
+    let list = [defaultD(spec)];
+    keys.forEach(k => { const g = phaseGrid(spec[k]); list = list.flatMap(d => g.map(v => ({ ...d, [k]: v }))); });
+    const now = Date.now(), bulkMin = r.type.folds * 0.5 + 0.25;
+    return list.filter(d => d.bulk >= bulkMin).map(d => {
+      const at = stepAt(kinds, r, d), last = at[at.length - 1];
+      const t0 = when.end ? when.end - (last - at[x.i]) * H : when.t0;
+      const startMs = t0 - at[x.i] * H;
+      if (x.pause && startMs + at[x.i + 1] * H < now) return null; // Starter wäre schon früher reif gewesen
+      let miss = 0;
+      for (let j = x.i; j < at.length; j++) if ((j > x.i || t0 > now + 600000) && !inWin(startMs + at[j] * H)) miss += atNight(startMs + at[j] * H) ? 5 : 1;
+      return { d, startMs, t0, done: startMs + last * H, miss, cost: keys.reduce((a, k) => a + Math.abs(d[k] - spec[k].def) / spec[k].def, 0) };
+    }).filter(Boolean);
+  }
+  // Nachts aufstehen wiegt in der Bewertung so viel wie fünf unpassende Handgriffe am Tag
+  function atNight(ms) { const h = new Date(ms).getHours(); return h >= 23 || h < 5; }
+  const better = (a, b) => a.miss - b.miss || a.cost - b.cost || a.done - b.done;
+  function dayPart(ms) {
+    const h = new Date(ms).getHours();
+    return h < 5 ? 'nachts' : h < 11 ? 'früh' : h < 14 ? 'mittags' : h < 17 ? 'nachmittags' : h < 22 ? 'abends' : 'spät';
+  }
+  // Höchstens drei Vorschläge, je Tageszeit der beste
+  function planOptions(o, x, when) {
+    const all = planVariants(o, x, when, windowCheck()), byPart = {};
+    all.forEach(v => { const k = dayKey(new Date(v.done)) + dayPart(v.done); if (!byPart[k] || better(v, byPart[k]) < 0) byPart[k] = { ...v, id: k }; });
+    const list = Object.values(byPart).sort(better), day = list.filter(v => !/(nachts|spät)$/.test(v.id));
+    return (day.length ? day : list).slice(0, 3);
+  }
+  // Fertig um: beim Start von vorne rückwärts, sonst so nah wie möglich dran
+  function planForTarget(o, x, end) {
+    const inWin = windowCheck(), now = Date.now();
+    if (x.i === 0 && !x.pause) {
+      const ok = planVariants(o, x, { end }, inWin).filter(v => v.t0 >= now - 300000).sort(better);
+      if (ok.length) return [{ ...ok[0], id: 'ziel' }];
+    }
+    const near = v => Math.round(Math.abs(v.done - end) / 900000);
+    const all = planVariants(o, x, { t0: x.start || now }, inWin).sort((a, b) => near(a) - near(b) || better(a, b));
+    return all.length ? [{ ...all[0], id: 'ziel', off: Math.abs(all[0].done - end) > 30 * 60000 }] : [];
+  }
+  // Späterer Beginn mit weniger Handgriffen außerhalb deiner Zeiten (nächste 36 Stunden)
+  let betterMemo = { key: '', val: null };
+  function betterStart(o, x, miss) {
+    if (!miss || x.pause || (x.i !== 0 && x.id !== 'ripe')) return null;
+    let limit = Date.now() + 36 * H;
+    if (x.id === 'ripe') {
+      const s = o.r.starter;
+      if (!s || !s.lastFeed || s.storageMode !== 'raum') return null;
+      limit = new Date(s.lastFeed).getTime() + 1.3 * s.peakH * tempFactor(s) * H; // danach ist er überreif
+    }
+    const step = 30 * 60000, first = Math.ceil((Date.now() + 600000) / step) * step;
+    const key = JSON.stringify([x.id, x.i, state.bread, state.dayTypes, state.workWindows, state.freeWindows, state.workDays, first, miss]);
+    if (key === betterMemo.key) return betterMemo.val;
+    const inWin = windowCheck(); let best = null;
+    for (let t0 = first; t0 <= limit && !(best && !best.miss); t0 += step) {
+      if (!inWin(t0)) continue;
+      const v = planVariants(o, x, { t0 }, inWin).reduce((a, b) => (!a || better(b, a) < 0 ? b : a), null);
+      if (v && v.miss < miss && (!best || v.miss < best.miss)) best = v;
+    }
+    betterMemo = { key, val: best };
     return best;
   }
-  // Frühester Start ab jetzt. Stufe 1: alle Handgriffe in den Fenstern und
-  // Fertig im Wunschfenster. Stufe 2: nur alle Handgriffe in den Fenstern.
-  // Stufe 3: Backende darf außerhalb liegen.
-  function searchStart(r, spec, level) {
-    const H = 3600000;
-    const inWin = ms => isInWorkWindow(round5(new Date(ms)));
-    const peaks = gridValues(spec.peak), bulks = gridValues(spec.bulk), proofs = gridValues(spec.proof);
-    let t = round5(new Date(Date.now() + 5 * 60000)).getTime();
-    const limit = Date.now() + 4 * 24 * H;
-    for (; t < limit; t += 5 * 60000) {
-      if (!inWin(t)) continue;
-      let best = null, bestCost = Infinity;
-      for (const peak of peaks) {
-        const pre = r.pre || 0;
-        if (pre && !inWin(t + pre * H)) break;
-        const mixMs = t + (pre + peak) * H, ferm = r.type.ferm || 0, kneadMs = mixMs + ferm * H;
-        if (!inWin(mixMs) || !inWin(kneadMs)) continue;
-        let foldsOk = true;
-        for (let k = 1; k <= r.type.folds; k++) if (!inWin(kneadMs + 0.5 * k * H)) { foldsOk = false; break; }
-        if (!foldsOk) continue;
-        for (const bulk of bulks) {
-          if (!inWin(t + (pre + peak + ferm + bulk) * H)) continue;
-          for (const proof of proofs) {
-            const d = { peak, bulk, proof };
-            const o = planOffsets(r, d);
-            if (!inWin(t + o.preheat * H)) continue;
-            if (level <= 2 && !(inWin(t + o.bake * H) && inWin(t + o.done * H))) continue;
-            if (level === 1 && !inFinishWin(round5(new Date(t + o.done * H)))) continue;
-            const cost = devCost(spec, d);
-            if (cost < bestCost) { bestCost = cost; best = d; }
-          }
-        }
-      }
-      if (best) return { start: new Date(t), d: best, level };
-    }
-    return null;
-  }
-
-  // Wenn nichts komplett passt: wenigste Handgriffe außerhalb der Fenster
-  // (grobes Raster, damit die Suche auf dem Handy schnell bleibt)
-  function bestCompromise(r, spec) {
-    const H = 3600000;
-    const coarse = sp => {
-      const out = [];
-      for (let v = Math.ceil(sp.min * 2) / 2; v <= sp.max + 1e-9; v += 0.5) out.push(v);
-      return out.length ? out : [sp.def];
-    };
-    const peaks = coarse(spec.peak), bulks = coarse(spec.bulk), proofs = coarse(spec.proof);
-    let best = null;
-    let t = round5(new Date(Date.now() + 5 * 60000)).getTime();
-    const limit = Date.now() + 4 * 24 * H;
-    for (; t < limit; t += 15 * 60000) {
-      if (!isInWorkWindow(round5(new Date(t)))) continue;
-      peaks.forEach(peak => bulks.forEach(bulk => proofs.forEach(proof => {
-        const d = { peak, bulk, proof };
-        const miss = missesFor(r, t, d).length;
-        if (!best || miss < best.miss || (miss === best.miss && t === best.t && devCost(spec, d) < best.cost)) {
-          best = { t, d, miss, cost: devCost(spec, d) };
-        }
-      })));
-    }
-    return best ? { start: new Date(best.t), d: best.d, level: 4 } : null;
+  // Handgriffe, die dicht beieinander liegen, als ein Block "da musst du da sein"
+  const BLOCK_NAME = { feed: 'Starter füttern', quell: 'Saaten einweichen', sour: 'Sauerteig ansetzen', mix: 'Teig mischen', knead: 'kneten', fold: 'falten', shape: 'formen', preheat: 'Ofen an', bake: 'backen', lid: 'backen', cool: 'fertig' };
+  function planBlocks(o, x, v) {
+    const at = stepAt(o.steps.map(q => q.kind), o.r, v.d), out = [];
+    o.steps.forEach((q, j) => {
+      if (j < x.i || (x.pause && j === x.i)) return;
+      const t = v.startMs + at[j] * H, n = BLOCK_NAME[q.kind], miss = !(j === x.i && v.t0 <= Date.now() + 600000) && !isInWorkWindow(round5(new Date(t)));
+      const b = out[out.length - 1];
+      if (b && t - b.to <= 65 * 60000) { b.to = t; if (!b.names.includes(n)) b.names.push(n); b.miss = b.miss || miss; b.night = b.night || (miss && atNight(t)); }
+      else out.push({ from: t, to: t, names: [n], miss, night: miss && atNight(t) });
+    });
+    return out;
   }
   // ---------- Reste verwerten (aus v7) ----------
   const discardRecipes = {
@@ -1212,15 +1208,15 @@
 
     add({ kind: 'feed', at: 0, dur: HAND.feed / 60, hand: HAND.feed, label: plan.feed.label, desc: plan.feed.desc, tip: plan.feed.tip, items: items.feed,
       do: `${r.fridge ? 'Glas aus dem Kühlschrank nehmen. ' : ''}Altes Anstellgut abschöpfen, bis nur der Rest im Glas ist. Mehl und Wasser dazu, gut verrühren, warm stellen.`,
-      pause: 'Starter geht auf', look: 'Reif ist er, wenn er deutlich aufgegangen, gewölbt und voller Blasen ist.' });
+      pause: 'Starter geht auf' });
     if (plan.quell) add({ kind: 'quell', at: 0, dur: HAND.quell / 60, hand: HAND.quell, label: plan.quell.label, desc: plan.quell.desc, items: items.quell,
-      do: 'Saaten mit dem Wasser übergießen, abdecken und bis zum Teigmischen stehen lassen.', pause: 'Starter geht auf, Saaten quellen', look: 'Reif ist der Starter, wenn er deutlich aufgegangen, gewölbt und voller Blasen ist.' });
+      do: 'Saaten mit dem Wasser übergießen, abdecken und bis zum Teigmischen stehen lassen.', pause: 'Starter geht auf, Saaten quellen' });
     if (r.sour.direct) {
       add({ kind: 'wait', at: 0, dur: o.mix, wait: true, label: 'Warten, Starter geht auf', note: `bis zum Höhepunkt (${fmtRange(spec.peak)})`, desc: 'Nichts zu tun. Die Dauer hängt von der gemessenen Reifezeit deines Starters und der Raumtemperatur ab.' });
     } else {
       add({ kind: 'wait', at: 0, dur: o.sour, wait: true, label: 'Warten, Starter geht auf', note: 'bis zum Höhepunkt', desc: 'Nichts zu tun. Die Dauer hängt von der gemessenen Reifezeit deines Starters und der Raumtemperatur ab.' });
       add({ kind: 'sour', at: o.sour, dur: HAND.feed / 60, hand: HAND.feed, label: plan.sour.label, desc: plan.sour.desc, tip: plan.sour.tip, items: items.sour.concat(back), flex: 'pre',
-        do: 'Starter im Wasser auflösen, den Rest unterrühren und abdecken.', pause: 'Sauerteig reift', look: 'Fertig ist er, wenn er deutlich aufgegangen ist, Blasen zeigt und angenehm säuerlich riecht.' });
+        do: 'Starter im Wasser auflösen, den Rest unterrühren und abdecken.', pause: 'Sauerteig reift' });
       add({ kind: 'wait', at: o.sour, dur: d.peak, wait: true, label: 'Warten, Sauerteig reift', note: fmtRange(spec.peak), desc: 'Nichts zu tun. Die Dauer stammt aus dem Rezept und ist grob auf deine Raumtemperatur umgerechnet.' });
     }
     const bulkPause = t.folds ? 'Teig ruht bis zum Falten' : 'Teig ruht';
@@ -1228,7 +1224,7 @@
     const mixItems = r.sour.direct ? items.mix.concat(back) : items.mix;
     add({ kind: 'mix', at: o.mix, dur: HAND.mix / 60, hand: HAND.mix, label: plan.mix.label, note: t.ferm ? `dann ${fmtShort(t.ferm)} Ruhe` : 'Start der Stockgare', desc: plan.mix.desc, items: mixItems, flex: 'peak',
       do: t.ferm ? 'Alles grob vermischen, bis kein trockenes Mehl mehr da ist. Noch kein Salz. Abdecken.' : `${r.sour.direct ? 'Starter' : 'Sauerteig'} im Wasser verrühren, dann den Rest dazu. ${kneadDo}${t.rye ? ' Der Teig bleibt klebrig, das ist richtig so.' : ''}`,
-      pause: t.ferm ? 'Teig ruht ohne Salz' : bulkPause, look: t.ferm ? 'Das Mehl quillt in der Zeit.' : '' });
+      pause: t.ferm ? 'Teig ruht ohne Salz' : bulkPause });
     if (t.ferm) {
       add({ kind: 'wait', at: o.mix, dur: t.ferm, wait: true, label: 'Teig ruht ohne Salz', note: 'Mehl quillt', desc: 'Nichts zu tun.' });
       add({ kind: 'knead', at: o.knead, dur: HAND.mix / 60, hand: HAND.mix, label: plan.knead.label, note: 'Start der Stockgare', desc: plan.knead.desc, items: items.knead,
@@ -1243,23 +1239,23 @@
       add({ kind: 'fold', at: o.knead + 0.5 * i, dur: HAND.fold / 60, hand: HAND.fold, sub: true, label: `Falten ${i} von ${t.folds}`, note: i === 1 ? '30 Min nach dem Kneten, dann alle 30 Min' : '', desc: plan.fold.desc,
         items: i === 1 && items.fold1 ? items.fold1 : [],
         do: `Teig an einer Seite hochziehen und über sich falten, einmal rundherum.${i === 1 && r.nutG > 0 ? ' Dabei die Walnüsse einarbeiten.' : ''} Wieder abdecken.`,
-        pause: i < t.folds ? 'Teig ruht bis zum nächsten Falten' : 'Teig geht auf', look: i < t.folds ? '' : B.bulkText });
+        pause: i < t.folds ? 'Teig ruht bis zum nächsten Falten' : 'Teig geht auf' });
     }
     const shapeHand = t.pan ? HAND.shapeKasten : HAND.shapeKorb;
     add({ kind: 'shape', at: o.shape, dur: shapeHand / 60, hand: shapeHand, label: plan.shape.label, note: t.folds ? 'Ende der Stockgare' : 'Ende der Teigruhe', desc: plan.shape.desc, flex: 'bulk',
       do: t.pan ? 'Teig mit nassen Händen in die gefettete Kastenform geben und glatt streichen. Abdecken.' : 'Teig sanft auf die leicht bemehlte Fläche lösen, straff formen, mit der Naht nach oben in den bemehlten Gärkorb. Abdecken und in den Kühlschrank.',
-      pause: t.proof.fridge ? 'Teigling reift im Kühlschrank' : 'Teig geht in der Form auf', look: t.proof.fridge ? 'Länger macht das Brot saurer, kürzer milder.' : 'Der Ofen muss 45 Minuten vor dem Backen an, deshalb klingelt es etwas früher.' });
+      pause: t.proof.fridge ? 'Teigling reift im Kühlschrank' : 'Teig geht in der Form auf' });
     add({
       kind: 'proof', at: o.shape, dur: d.proof, wait: true,
       label: plan.proof.label, note: fmtRange(spec.proof), desc: plan.proof.desc, tip: plan.proof.tip
     });
     add({ kind: 'preheat', at: o.preheat, dur: 0.75, hand: HAND.preheat, label: plan.preheat.label, note: t.proof.fridge ? 'nach der Stückgare' : 'läuft in den letzten 45 Min der Stückgare', desc: plan.preheat.desc, flex: 'proof',
       do: t.pan ? 'Ofen auf 250 °C stellen, eine Schale für Dampf mit aufheizen.' : 'Ofen auf 250 °C stellen, Gusseisentopf mit Deckel hinein. Der Teigling bleibt so lange im Kühlschrank. Ohne Topf: Backstein oder Blech und eine Schale für Dampf.',
-      pause: 'Ofen heizt vor', look: t.pan ? B.proofText || '' : '' });
+      pause: 'Ofen heizt vor' });
     const open = B.bake.open;
     add({ kind: 'bake', at: o.bake, dur: r.bakeMin / 60, hand: HAND.bake, label: plan.bake.label, note: `ca. ${r.bakeMin} Min`, desc: plan.bake.desc,
       do: B.bake.first, pause: open ? 'Im Ofen, erster Teil' : 'Im Ofen' });
-    if (open) add({ kind: 'lid', at: o.bake + open.min / 60, dur: 2 / 60, hand: 2, sub: true, label: open.label, note: `nach ${open.min} Min`, desc: open.text, do: open.text, pause: 'Im Ofen, zweiter Teil', look: 'Fertig, wenn die Kruste kräftig braun ist und es beim Klopfen auf den Boden hohl klingt.' });
+    if (open) add({ kind: 'lid', at: o.bake + open.min / 60, dur: 2 / 60, hand: 2, sub: true, label: open.label, note: `nach ${open.min} Min`, desc: open.text, do: open.text, pause: 'Im Ofen, zweiter Teil' });
     const ryeRest = t.pan || t.rye;
     add({
       kind: 'cool', at: o.done, dur: ryeRest ? 12 : 1, wait: true, label: 'Herausnehmen und auskühlen',
@@ -1305,10 +1301,6 @@
   }
   function hydPct(r) { return Math.round(r.type.hydration * 100); }
   function defaultD(spec) { return { peak: spec.peak.def, bulk: spec.bulk.def, proof: spec.proof.def }; }
-  function breadKey() {
-    const s = breadStarter() || {};
-    return JSON.stringify([state.bread, state.corr, s.id, s.type, s.peakH, s.roomTemp, s.restG, s.feedFlour, s.feedWater, s.storageMode]);
-  }
   function recipeNotes(r) {
     const t = r.type, s = r.starter, g = n => Math.round(n), notes = [];
     if (state.bread.seeds && r.seeds.length === 0) notes.push(['warn', 'Wähle mindestens eine Saat aus. Bis dahin wird ohne Saaten gerechnet.']);
@@ -1328,63 +1320,6 @@
   // ===================================================================
   // TERMIN
   // ===================================================================
-  function planValid() { const p = state.plan; return !!(p.startMs && p.d && p.key === breadKey()); }
-  function computePlanFromTarget() {
-    const p = state.plan;
-    const anchor = p.target ? new Date(p.target).getTime() : NaN;
-    if (!isFinite(anchor)) { p.startMs = null; p.d = null; p.note = ''; p.key = ''; saveState(); return; }
-    const r = computeRecipe(), spec = durationSpec(r.type, r.starter);
-    if (p.adapt && hasWindows()) {
-      const res = adaptPhases(r, spec, anchor, p.mode);
-      p.startMs = res.startMs; p.d = res.d;
-    } else {
-      const d = defaultD(spec), o = planOffsets(r, d);
-      p.d = d;
-      p.startMs = p.mode === 'rueckwaerts' ? round5(new Date(anchor - o.done * H)).getTime() : anchor;
-    }
-    p.source = 'target'; p.level = null; p.note = '';
-    p.key = breadKey();
-    saveState();
-  }
-  function findOptimal() {
-    if (!hasWindows()) { showToast('Trag zuerst unter Mehr deine Arbeitszeitfenster ein.'); return; }
-    const r = computeRecipe(), spec = durationSpec(r.type, r.starter);
-    let res = null;
-    if (hasFinishWin()) res = searchStart(r, spec, 1);
-    if (!res) res = searchStart(r, spec, 2);
-    if (!res) res = searchStart(r, spec, 3);
-    if (!res) res = bestCompromise(r, spec);
-    const p = state.plan;
-    if (!res) { p.startMs = null; p.d = null; p.note = 'none'; p.key = breadKey(); saveState(); return; }
-    const o = planOffsets(r, res.d);
-    p.mode = 'rueckwaerts';
-    p.target = toLocalInput(round5(new Date(res.start.getTime() + o.done * H)));
-    p.startMs = res.start.getTime(); p.d = res.d; p.source = 'optimal'; p.level = res.level; p.note = '';
-    p.key = breadKey();
-    saveState();
-  }
-  const LEVEL_TEXT = {
-    1: 'Frühester Termin, bei dem alle Handgriffe in deinen Fenstern liegen und das Brot in deinem Fertig-Wunschfenster rauskommt.',
-    2: 'Frühester Termin, bei dem alle Handgriffe in deinen Fenstern liegen. Im Fertig-Wunschfenster geht es in den nächsten 4 Tagen nicht.',
-    3: 'Einschieben oder Herausnehmen liegt außerhalb deiner Fenster, alle anderen Handgriffe passen. Etwas Besseres gibt es in den nächsten 4 Tagen nicht.',
-    4: 'Kein Ablauf passt komplett in deine Fenster. Das ist der Kompromiss mit den wenigsten Handgriffen außerhalb, in den nächsten 4 Tagen.'
-  };
-  function windowsText() {
-    const w = state.workWindows.filter(x => x.start && x.end).map(x => `${x.start} bis ${x.end}`).join(', ');
-    return w || 'keine';
-  }
-  // Erklärt, warum Handgriffe außerhalb der Fenster liegen
-  function missExplain(r, spec, d, misses) {
-    const out = [];
-    const labels = misses.map(m => m.label);
-    if (labels.includes('Teig mischen')) out.push(`Mischen liegt eine feste Reifezeit nach dem Füttern (hier ${fmtShort(d.peak)}, möglich ${fmtRange(spec.peak)}). Mit deinen Fenstern (${windowsText()}) passt dieser Abstand zu diesem Termin nicht.`);
-    if (labels.some(l => l.startsWith('Falten'))) out.push('Die Faltrunden brauchen nach dem Mischen am Stück Zeit (alle 30 Min). Dafür muss das Fenster nach dem Mischen lang genug sein.');
-    if (labels.includes('Formen') || labels.includes('In die Form füllen')) out.push(`Formen kommt nach der Stockgare (${fmtShort(d.bulk)}, möglich ${fmtRange(spec.bulk)}).`);
-    if (labels.some(l => ['Ofen anheizen', 'Einschieben', 'Herausnehmen'].includes(l))) out.push(`Backen hängt an der Stückgare (${fmtShort(d.proof)}${r.type.proof.fridge ? ' im Kühlschrank' : ''}, möglich ${fmtRange(spec.proof)}). Länger oder kürzer würde das Brot über- oder untergären, deshalb geht es nicht weiter.`);
-    out.push('Probier "Optimalen Termin finden" oder ändere deine Fenster unter Mehr.');
-    return out;
-  }
-
   // ===================================================================
   // BACKEN (laufendes Brot)
   // ===================================================================
@@ -1394,8 +1329,7 @@
   // hold: feste Pausen (Falten, Ofen), die du verlängert oder verkürzt hast, in ms.
   function bakeData(bk) {
     const r = computeRecipe(bk.bread);
-    const spec = durationSpec(r.type, r.starter);
-    if (r.pre) spec.pre = { min: r.pre * 0.8, def: r.pre, max: r.pre * 1.3 };
+    const spec = specFor(r);
     const f = buildFlow(r, spec, bk.d);
     const steps = f.rows.filter(x => x.hand || x.kind === 'cool').map((x, i) => ({ ...x, i, t: bk.startMs + x.at * H + (bk.hold && i >= bk.holdFrom ? bk.hold : 0) }));
     if (!(bk.i >= 0) || bk.i >= steps.length) { // laufendes Brot aus v12 oder älter
@@ -1441,10 +1375,9 @@
   // Wo steigst du ein? Vorschläge nach Zustand des Starters
   function startOptions() {
     const r = computeRecipe(), spec = durationSpec(r.type, r.starter), d = defaultD(spec), s = r.starter;
-    const { steps, f } = bakeData({ bread: state.bread, d, startMs: Date.now(), i: 0, done: [], checks: {} });
+    const { steps } = bakeData({ bread: state.bread, d, startMs: Date.now(), i: 0, done: [], checks: {} });
     const idx = k => steps.findIndex(x => x.kind === k), now = Date.now();
     const name = s ? esc(s.name) : 'Starter', opts = [];
-    const fin = i => fmtDay(now + (f.total - steps[i].at) * H);
     const ripeI = r.sour.direct ? idx('mix') : idx('sour'), st = s && starterStatus(s);
     opts.push({ id: 'ripe', i: ripeI, title: `${name} ist reif`, text: `Direkt zu Schritt ${ripeI + 1}: ${steps[ripeI].label}. Du brauchst ${Math.round(r.sour.seedG)} g reifen Starter.` });
     if (s && s.lastFeed && s.storageMode === 'raum' && st.stage !== 'peak') {
@@ -1453,9 +1386,8 @@
     }
     if (!r.sour.direct) opts.push({ id: 'sour', i: idx('mix'), title: 'Sauerteig ist reif', text: `Direkt zu Schritt ${idx('mix') + 1}: ${steps[idx('mix')].label}.` });
     opts.push({ id: 'new', i: 0, title: 'Von vorne', text: `Schritt 1: ${esc(steps[0].label)}.` });
-    opts.forEach(x => { x.fin = x.pause ? fmtDay(x.start + f.total * H) : fin(x.i); });
     const best = st && st.stage === 'peak' ? 'ripe' : opts.some(x => x.id === 'rise') ? 'rise' : 'new';
-    return { r, d, steps, opts, best, fin };
+    return { r, d, steps, opts, best };
   }
 
   // ===================================================================
@@ -1571,7 +1503,7 @@
     const attrs = `data-form="${B.pan ? 'kasten' : 'topf'}" data-feel="${BREAD_FEEL[key] || 'normal'}" data-seeds="${b.seeds ? 'on' : 'off'}" data-nuts="${b.nuts ? 'on' : 'off'}" style="--rye:${rye};--whole:${whole};--weight:${Number(b.weight) || 750}"`;
     return BREAD_SVG.replace('<svg class="bread-art"', `<svg class="bread-art" ${attrs}`);
   }
-  const ui = { tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pizzaG: 250, add: null, startId: null, startStep: 0, bakeView: 'schritt', bakeOpen: false };
+  const ui = { tab: 'heute', stack: [], breadView: 'rezept', starterView: 'status', adjustView: 'teig', res: null, discard: 'pancakes', discardG: 150, pizzaG: 250, add: null, startId: null, startStep: 0, when: { mode: 'jetzt', later: '', target: '', pick: '' }, bakeView: 'schritt', bakeOpen: false };
   const $ = id => document.getElementById(id);
   const bar = btns => btns && btns.length ? `<div class="actionbar"><div class="actionbar-inner">${btns.join('')}</div></div>` : '';
   const head = (title, sub) => `<div class="pagehead"><button class="iconbtn" data-act="back" aria-label="Zurück"><svg class="sketch" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-back"/></svg></button><div class="grow"><h2>${title}</h2>${sub ? `<div class="meta" style="margin-top:4px">${sub}</div>` : ''}</div></div>`;
@@ -1604,10 +1536,7 @@
   function tabHeute() {
     let html = '<div class="stack">';
     if (state.bake) html += bakeCard();
-    else if (planValid() && state.plan.startMs > Date.now() - H) {
-      const r = computeRecipe(), o = planOffsets(r, state.plan.d);
-      html += `<button class="card tap card-accent" data-act="openPlan"><div class="label">Geplant</div><h2>${esc(breadTitle(state.bread))}</h2><p class="small" style="margin-top:6px">Start ${fmtDay(state.plan.startMs)}, fertig ${fmtDay(round5(new Date(state.plan.startMs + o.done * H)).getTime())}.</p></button>`;
-    } else html += `<div class="plain"><h2>Kein Teig unterwegs</h2><p class="muted" style="margin-top:4px">Such dir einen Teig aus. Danach führt dich die App hier Schritt für Schritt durch.</p><button class="btn" style="margin-top:14px" data-act="tab" data-arg="brot">Teig starten</button></div>`;
+    else html += `<div class="plain"><h2>Kein Teig unterwegs</h2><p class="muted" style="margin-top:4px">Such dir einen Teig aus. Danach führt dich die App hier Schritt für Schritt durch.</p><button class="btn" style="margin-top:14px" data-act="tab" data-arg="brot">Teig starten</button></div>`;
     const act = activeStarters();
     html += '<h3 class="section-head">Gläser</h3>';
     act.forEach(s => { html += starterRow(s, true); });
@@ -1625,7 +1554,7 @@
     return `<div class="card card-accent now"><div class="label">${esc(bk.name)} · Schritt ${step.i + 1} von ${steps.length}</div>
       ${wait ? `<h2>${esc(p.s.pause || 'Pause')}</h2><p class="now-line">Bis ${fmtDay(p.next.t)}, <b data-rel="${p.next.t}">${fmtRel(p.next.t)}</b></p><p class="muted">Danach: ${esc(p.next.label)}</p>`
         : `<div class="now-flag">${soon ? 'Geplant ' + fmtDay(cur.t) : 'Jetzt dran'}</div><h2>${esc(step.label)}</h2>`}
-      <button class="btn" style="margin-top:14px" data-act="bakeOpen">${wait ? 'Pause ansehen' : 'Weitermachen'}</button>
+      <button class="btn" style="margin-top:14px" data-act="bakeOpen">${wait ? 'Pause ansehen' : soon ? 'Ansehen' : 'Weitermachen'}</button>
       <p class="small muted" style="margin-top:10px">Fertig gebacken ca. ${fmtDay(last.t)}</p></div>`;
   }
 
@@ -1685,16 +1614,60 @@
   // ---------- Seite: Wo steigst du ein? ----------
   function pageStart() {
     const o = startOptions();
-    const cur = o.opts.find(x => x.id === ui.startId), custom = ui.startId === 'step';
-    const sel = custom ? { i: ui.startStep } : cur || o.opts.find(x => x.id === o.best);
+    const custom = ui.startId === 'step', sel = startEntry(o);
     const from = sel.pause ? sel.i + 1 : sel.i, quellI = o.steps.findIndex(x => x.kind === 'quell');
     let html = head('Wo steigst du ein?', `${esc(breadTitle(state.bread))} · ${Math.round(state.bread.weight)} g`);
-    html += o.opts.map(x => `<button class="opt${!custom && x === sel ? ' active' : ''}" data-act="startPick" data-arg="${x.id}"><span class="opt-top"><b>${x.title}</b></span><span class="opt-text">${x.text}</span><span class="opt-meta">Fertig gebacken ca. ${x.fin}</span></button>`).join('');
+    html += o.opts.map(x => `<button class="opt${!custom && x === sel ? ' active' : ''}" data-act="startPick" data-arg="${x.id}"><span class="opt-top"><b>${x.title}</b></span><span class="opt-text">${x.text}</span></button>`).join('');
     html += `<details class="more"${custom ? ' open' : ''}><summary>An einer anderen Stelle</summary><div class="chips">${o.steps.map((x, i) => `<button class="chip${custom && i === sel.i ? ' active' : ''}" data-act="startStep" data-arg="${i}">${i + 1}. ${esc(x.label)}</button>`).join('')}</div></details>`;
     if (quellI >= 0 && from > quellI && from <= o.steps.findIndex(x => x.kind === 'mix')) html += `<div class="note warn" style="margin-top:12px">Die Saaten müssen vorher quellen. Falls das noch fehlt: Steig oben bei "Quellstück ansetzen" ein. Wie kurz sie mindestens brauchen, habe ich nicht geprüft.</div>`;
     const list = totalItems(o.steps, from);
     if (list.length) html += `<h3 class="section-head">Leg dir bereit</h3><div class="rows">${list.map(x => `<div class="row"><span>${esc(x.name)}</span><span class="num">${fmtG(x.g)}</span></div>`).join('')}</div>`;
-    return { html, bar: ['<button class="btn" data-act="startGo">Los geht\'s</button>'] };
+    return { html, bar: ['<button class="btn" data-act="toWhen">Weiter</button>'] };
+  }
+  function startEntry(o) {
+    return ui.startId === 'step' ? { id: 'step', i: ui.startStep } : o.opts.find(x => x.id === ui.startId) || o.opts.find(x => x.id === o.best);
+  }
+
+  // ---------- Seite: Wann passt es dir? ----------
+  function whenData() {
+    const o = startOptions(), x = startEntry(o), w = ui.when, now = Date.now();
+    const pick = v => { const t = v ? new Date(v).getTime() : NaN; return isFinite(t) ? t : null; };
+    let list, t0 = x.start || now;
+    if (w.mode === 'ziel') { const e = pick(w.target); list = e ? planForTarget(o, x, e) : []; }
+    else {
+      if (w.mode === 'spaeter' && !x.pause) t0 = Math.max(now, pick(w.later) || now);
+      list = planOptions(o, x, { t0 });
+    }
+    return { o, x, list, sel: list.find(v => v.id === w.pick) || list[0] };
+  }
+  function pageWhen() {
+    const w = ui.when, { o, x, list, sel } = whenData(), future = sel && !x.pause && sel.t0 > Date.now() + 600000;
+    const modes = [['jetzt', x.pause ? 'Läuft schon' : 'Jetzt']].concat(x.pause ? [] : [['spaeter', 'Später']], [['ziel', 'Feste Zeit']]);
+    let html = head('Wann passt es dir?', `${esc(breadTitle(state.bread))} · ab ${esc(o.steps[x.pause ? x.i + 1 : x.i].label)}`);
+    html += seg('whenMode', w.mode, modes);
+    if (w.mode === 'spaeter') html += `<label class="field"><span>Anfangen um</span><input type="datetime-local" data-inp="whenLater" value="${esc(w.later)}"></label>`;
+    if (w.mode === 'ziel') html += `<label class="field"><span>Brot fertig gebacken um</span><input type="datetime-local" data-inp="whenTarget" value="${esc(w.target)}"></label>`;
+    // Tage, die der Ablauf berührt
+    const end = list.length ? Math.max(...list.map(v => v.done)) : Date.now(), days = [];
+    const d0 = new Date(sel ? Math.max(Date.now(), sel.t0) : Date.now()); d0.setHours(12, 0, 0, 0);
+    for (let k = 0; k < 3; k++) { const d = new Date(d0); d.setDate(d.getDate() + k); if (k === 0 || new Date(d).setHours(0, 0, 0, 0) <= end) days.push(d); }
+    html += `<div class="days">${days.map(d => { const f = isFree(d), n = fmtDay(d.getTime()).replace(/ \d\d:\d\d$/, ''); return `<div class="dayrow"><span>${n[0].toUpperCase() + n.slice(1)}<small>${windowsText(f ? state.freeWindows : state.workWindows)}</small></span><div class="two"><button class="${f ? '' : 'on'}" data-act="dayType" data-arg="${dayKey(d)}" data-v="arbeit" aria-pressed="${!f}">Arbeit</button><button class="${f ? 'on' : ''}" data-act="dayType" data-arg="${dayKey(d)}" data-v="frei" aria-pressed="${f}">Frei</button></div></div>`; }).join('')}</div>`;
+    if (!sel) return { html: html + '<p class="muted" style="margin-top:14px">Trag oben eine Uhrzeit ein.</p>' };
+    if (sel.off) html += `<div class="note warn" style="margin-top:14px">Genau dann geht es nicht. Das hier ist am nächsten dran.</div>`;
+    if (w.mode === 'ziel' && future) html += `<p style="margin-top:14px">Fang <b>${fmtDay(sel.t0)}</b> an.</p>`;
+    html += `<h3 class="section-head">${list.length > 1 ? 'Dann ist das Brot fertig' : 'So läuft es'}</h3>`;
+    html += list.map((v, k) => {
+      const on = v === sel, fridge = o.r.type.proof.fridge && o.steps.findIndex(q => q.kind === 'preheat') > x.i;
+      const blocks = planBlocks(o, x, v), out = blocks.filter(b => b.miss).length, night = blocks.filter(b => b.night).map(b => b.names.join(', '));
+      const miss = !v.miss ? 'Alles in deinen Zeiten' : night.length ? `Nachts: ${night.join(', ')}` : `${out} von ${blocks.length} Terminen außerhalb deiner Zeiten`;
+      return `<button class="opt plan${on ? ' active' : ''}" data-act="whenPick" data-arg="${v.id}" aria-pressed="${on}"><span class="opt-top"><b>${fmtDay(v.done)}</b>${k === 0 && list.length > 1 ? `<span class="tag best">${v.miss ? 'Passt am ehesten' : 'Passt am besten'}</span>` : ''}</span>
+        <span class="opt-text">${fridge ? `${fmtShortMin(Math.round(v.d.proof * 12) * 5)} im Kühlschrank · ` : ''}<span class="${v.miss ? 'bad' : ''}">${miss}</span></span>
+        ${on ? `<span class="blocks"><span class="opt-text">Da musst du da sein:</span>${blocks.map(b => { const e = b.to - b.from > 4 * 60000; return `<span class="block${b.miss ? ' miss' : ''}"><b>${fmtDay(b.from)}${e ? ' bis ' + hhmmStr(new Date(b.to)) : ''}</b><span>${b.names.join(', ')}</span></span>`; }).join('')}</span>` : ''}</button>`;
+    }).join('');
+    const alt = w.mode === 'jetzt' ? betterStart(o, x, list[0].miss) : null;
+    if (alt) html += `<div class="plain" style="margin-top:14px"><p>${alt.miss ? 'Mit späterem Beginn passt es besser in deine Zeiten.' : 'Mit späterem Beginn passt alles in deine Zeiten.'}</p><button class="btn ghost small" style="margin-top:8px" data-act="whenLater" data-arg="${toLocalInput(new Date(alt.t0))}">${fmtDay(alt.t0)[0].toUpperCase() + fmtDay(alt.t0).slice(1)} anfangen</button></div>`;
+    html += '<p class="footnote">Verändert werden nur Phasen, die im Rezept Spielraum haben, vor allem Kühlschrank und Teigruhe. Alle Zeiten sind Richtwerte, unterwegs kannst du jede Pause noch ändern.</p>';
+    return { html, bar: [`<button class="btn" data-act="whenGo">${future ? 'So einplanen' : 'Los geht\'s'}</button>`] };
   }
   const fmtG = g => g == null ? '' : (g < 20 ? g.toFixed(1).replace('.', ',').replace(',0', '') : Math.round(g)) + ' g';
   // Alle Zutaten ab einem Schritt, gleiche Namen zusammengezählt
@@ -1721,7 +1694,7 @@
   function pageBread() {
     const r = computeRecipe(), t = r.type, B = r.base, s = r.starter, g = n => Math.round(n);
     let html = head(esc(breadTitle(state.bread)), `${g(r.weight)} g · ${hydPct(r)} % Wasser · ${breadTags(state.bread, r).join(' · ')}`);
-    html += seg('breadView', ui.breadView, [['rezept', 'Rezept'], ['ablauf', 'Ablauf'], ['termin', 'Termin']], true);
+    html += seg('breadView', ui.breadView, [['rezept', 'Rezept'], ['ablauf', 'Ablauf']], true);
     let btns = [];
     if (ui.breadView === 'rezept') {
       html += `<div class="card">${stepper('weight', 'Gewicht', 'fertig gebacken')}
@@ -1746,8 +1719,8 @@
       if (s) {
         const st = starterStatus(s);
         now = s.storageMode === 'kuehlschrank' ? `${esc(s.name)} steht im Kühlschrank. Erster Schritt: rausnehmen und füttern.`
-          : st.cls === 'ok' ? `${esc(s.name)} ist gerade am Höhepunkt. Mit "Jetzt backen" kannst du direkt beim Teig einsteigen, wenn ${g(r.sour.seedG)} g davon da sind.`
-          : st.big === 'Wächst' || st.big === 'Frisch gefüttert' ? `${esc(s.name)} geht gerade auf. Mit "Jetzt backen" kannst du ab dieser Fütterung rechnen, wenn genug im Glas ist.`
+          : st.cls === 'ok' ? `${esc(s.name)} ist gerade am Höhepunkt. Mit "Backen" kannst du direkt beim Teig einsteigen, wenn ${g(r.sour.seedG)} g davon da sind.`
+          : st.big === 'Wächst' || st.big === 'Frisch gefüttert' ? `${esc(s.name)} geht gerade auf. Mit "Backen" kannst du ab dieser Fütterung rechnen, wenn genug im Glas ist.`
           : `${esc(s.name)}: ${st.big}.`;
       }
       html += `<div class="card" style="margin-top:14px"><div class="label">${sr.direct ? 'Starter' : 'Sauerteig'}</div><div class="rows">${sour.join('')}</div>
@@ -1770,7 +1743,7 @@
         ${corr ? `<div class="note ok" style="margin-top:10px">Deine Korrektur aus dem letzten Backen: ${corr > 0 ? '+' : '−'}${Math.abs(corr)} Punkte Wasser. Zurücksetzen unter Anpassen.</div>` : ''}
         <details class="more"><summary>Teig zu nass oder zu fest?</summary>${DOUGH_HELP.map(([q, a]) => `<div class="note"><b>${q}</b><br>${a}</div>`).join('')}</details>
         <details class="more"><summary>Hinweise und Annahmen</summary>${recipeNotes(r).map(([c, x]) => `<div class="note ${c}">${x}</div>`).join('')}</details></details>`;
-      btns = ['<button class="btn ghost" data-act="breadView" data-arg="termin">Termin planen</button>', '<button class="btn" data-act="bakeNow">Jetzt backen</button>'];
+      btns = ['<button class="btn" data-act="bakeNow">Backen</button>'];
     } else if (ui.breadView === 'ablauf') {
       const spec = durationSpec(t, s), d = defaultD(spec), f = buildFlow(r, spec, d);
       html += `<div class="card"><div class="metrics" style="margin-top:0">
@@ -1779,79 +1752,16 @@
           <div class="metric"><span class="num">${f.handCount}</span><span>Handgriffe</span></div>
         </div>
         <p class="small muted" style="margin-top:12px">Zeiten ab dem Füttern des Starters, ohne Termin. ${s ? `Starter ${esc(s.name)}: Reifezeit ${fmtShort(s.peakH)} bei 22 °C, Raum ${s.roomTemp || 22} °C.` : 'Standardwerte, kein aktiver Starter.'} Danach ${f.ryeRest ? '12 bis 24 Std. ruhen lassen' : 'mindestens 1 Std. auskühlen'}.</p></div>`;
-      html += `<div class="card">${stepsHtml(f.rows, null)}</div>`;
+      html += `<div class="card">${stepsHtml(f.rows)}</div>`;
       html += `<p class="footnote">Punkt vor dem Schritt: Handgriff. Darunter steht, wie weit die App eine Phase beim Planen strecken oder kürzen darf. Gare- und Backzeiten kommen aus dem Quellrezept und sind grob auf deine Raumtemperatur und dein Gewicht umgerechnet. Die Reifezeit des Starters kommt von dir. Handarbeit ist geschätzt.</p>`;
-      btns = ['<button class="btn ghost" data-act="breadView" data-arg="termin">Termin planen</button>', '<button class="btn" data-act="bakeNow">Jetzt backen</button>'];
-    } else {
-      const out = terminHtml(r);
-      html += out.html; btns = out.btns;
+      btns = ['<button class="btn" data-act="bakeNow">Backen</button>'];
     }
     return { html, bar: btns };
   }
-  // Schrittliste. times: Startzeitpunkt in ms oder null (dann +h:mm ab Start)
-  function stepsHtml(rows, startMs) {
-    return rows.map(x => {
-      const tms = startMs ? round5(new Date(startMs + x.at * H)).getTime() : null;
-      const miss = startMs && hasWindows() && (x.hand || x.kind === 'cool') && !isInWorkWindow(new Date(tms));
-      const cls = `step${x.hand ? ' hand' : ''}${x.wait ? ' wait' : ''}${x.sub ? ' sub' : ''}${miss ? ' miss' : ''}`;
-      const at = startMs ? fmtWhen(tms) : '+' + fmtAt(x.at);
-      const note = [x.note, miss ? 'außerhalb deiner Fenster' : ''].filter(Boolean).join(' · ');
-      return `<details class="${cls}"><summary><span class="at">${at}</span><span class="lbl">${esc(x.label)}${note ? `<small>${note}</small>` : ''}</span><span class="dur">${fmtShort(x.dur)}</span></summary>
-        ${x.desc || x.tip ? `<div class="body">${x.desc}${x.tip ? `<div class="note" style="margin-top:8px">${x.tip}</div>` : ''}</div>` : ''}</details>`;
-    }).join('');
-  }
-  function quickTargets() {
-    let hh = '18:00';
-    if (hasFinishWin() && !(hh >= state.finishWin.start && hh <= state.finishWin.end)) hh = state.finishWin.start;
-    const [h, m] = hh.split(':').map(Number);
-    const out = [];
-    for (let k = 1; k <= 4; k++) {
-      const d = new Date(); d.setDate(d.getDate() + k); d.setHours(h, m, 0, 0);
-      out.push([toLocalInput(d), (k === 1 ? 'Morgen' : k === 2 ? 'Übermorgen' : WD[d.getDay()]) + ' ' + hh]);
-    }
-    return out;
-  }
-  function terminHtml(r) {
-    const p = state.plan;
-    if (p.target && !planValid() && p.note !== 'none') computePlanFromTarget();
-    let html = `<div class="card">${seg('planMode', p.mode, [['rueckwaerts', 'Fertig um'], ['vorwaerts', 'Starten um']])}
-      <label class="field"><span>${p.mode === 'rueckwaerts' ? 'Brot fertig gebacken um' : 'Starter füttern um'}</span><input type="datetime-local" data-inp="planTarget" value="${esc(p.target)}"></label>
-      <div class="chips" style="margin-top:10px">${quickTargets().map(([v, l]) => `<button class="chip${p.target === v ? ' active' : ''}" data-act="planQuick" data-arg="${v}">${l}</button>`).join('')}</div>
-      ${hasWindows() ? `<div style="margin-top:8px">${toggle('planAdapt', p.adapt, 'An meine Fenster anpassen', 'Hält deine Zeit fest und verschiebt Sauerteig-Reife, Stockgare und Stückgare, bis die Handgriffe in deine Fenster fallen.')}</div>` : ''}
-      <button class="btn ghost small" style="margin-top:12px" data-act="optimal">Optimalen Termin finden</button>
-      <p class="small muted" style="margin-top:8px">Optimal sucht ab jetzt den frühesten Termin, bei dem alle Handgriffe in deine Fenster fallen (${windowsText()}${hasFinishWin() ? `, fertig zwischen ${state.finishWin.start} und ${state.finishWin.end}` : ''}). Fenster änderst du unter Mehr, Arbeitszeitfenster.</p></div>`;
-    if (p.note === 'none') {
-      html += `<div class="note warn">In den nächsten 4 Tagen passt kein Ablauf in deine Fenster. Trag mehr oder längere Fenster ein, vor allem am Abend.</div>`;
-      return { html, btns: [] };
-    }
-    if (!planValid()) {
-      html += `<p class="small muted" style="padding:4px 4px 0">Wähle oben eine Zeit oder lass den optimalen Termin suchen.</p>`;
-      return { html, btns: [] };
-    }
-    const spec = durationSpec(r.type, r.starter), d = p.d, o = planOffsets(r, d);
-    const doneMs = round5(new Date(p.startMs + o.done * H)).getTime();
-    const misses = hasWindows() ? missesFor(r, p.startMs, d) : [];
-    html += `<div class="card card-accent"><div class="when"><span class="label">Start</span><span class="num">${fmtDay(p.startMs)}</span><span class="label">Fertig</span><span class="num">${fmtDay(doneMs)}</span></div>`;
-    if (p.startMs < Date.now() - 5 * 60000) html += `<div class="note warn" style="margin-top:12px">Der Start liegt in der Vergangenheit. Wähle eine spätere Zeit, oder tipp unter Rezept auf "Jetzt backen".</div>`;
-    if (p.source === 'optimal' && p.level) html += `<div class="note" style="margin-top:12px">${LEVEL_TEXT[p.level]}</div>`;
-    html += '</div>';
-    // Gewählte Phasen
-    const ph = [['peak', r.sour.direct ? 'Starter geht auf' : 'Sauerteig reift'], ['bulk', 'Stockgare'], ['proof', r.type.proof.fridge ? 'Stückgare (Kühlschrank)' : 'Stückgare']];
-    const changed = ph.some(([k]) => Math.abs(d[k] - spec[k].def) > 0.04);
-    html += `<div class="card"><div class="label">Gewählte Phasen</div><div class="rows">${ph.map(([k, l]) => {
-      const diff = d[k] - spec[k].def;
-      const txt = Math.abs(diff) < 0.04 ? 'Standard' : `${diff > 0 ? '+' : '−'}${fmtShort(Math.abs(diff))} zum Standard`;
-      return `<div class="row"><span>${l}<br><span class="small muted">${txt}, möglich ${fmtRange(spec[k])}</span></span><span class="num">${fmtShort(d[k])}</span></div>`;
-    }).join('')}</div>
-      ${changed ? '<p class="small muted" style="margin-top:6px">Abweichungen vom Standard hat die App gewählt, damit die Handgriffe in deine Fenster fallen. Sie bleibt dabei in der möglichen Spanne.</p>' : ''}</div>`;
-    if (hasWindows()) {
-      html += misses.length === 0
-        ? `<div class="note ok">Alle Handgriffe liegen in deinen Fenstern.</div>`
-        : `<div class="note warn"><b>Außerhalb deiner Fenster:</b> ${misses.map(m => `${m.label} ${fmtWhen(m.t.getTime())}`).join(', ')}.</div>` + missExplain(r, spec, d, misses).map(x => `<div class="note">${x}</div>`).join('');
-    }
-    const f = buildFlow(r, spec, d);
-    html += `<div class="card"><div class="card-head"><div class="label">Zeitplan</div><button class="linkbtn" data-act="copyPlan">Kopieren</button></div>${stepsHtml(f.rows, p.startMs)}</div>`;
-    return { html, btns: ['<button class="btn" data-act="bakePlan">Mit diesem Termin starten</button>'] };
+  // Schrittliste mit Zeiten ab Start
+  function stepsHtml(rows) {
+    return rows.map(x => `<details class="step${x.hand ? ' hand' : ''}${x.wait ? ' wait' : ''}${x.sub ? ' sub' : ''}"><summary><span class="at">+${fmtAt(x.at)}</span><span class="lbl">${esc(x.label)}${x.note ? `<small>${x.note}</small>` : ''}</span><span class="dur">${fmtShort(x.dur)}</span></summary>
+        ${x.desc || x.tip ? `<div class="body">${x.desc}${x.tip ? `<div class="note" style="margin-top:8px">${x.tip}</div>` : ''}</div>` : ''}</details>`).join('');
   }
 
   // ---------- Seite: Anpassen ----------
@@ -1897,6 +1807,46 @@
   }
 
   // ---------- Backmodus ----------
+  // Handschriftliche Notizen zum Mitlernen: see = woran du es erkennst, why = was passiert.
+  // Allgemeines Bäckerwissen, nicht einzeln an einer Quelle geprüft (steht so unter "Über die Werte").
+  function learnNotes(s, r, pause) {
+    const t = r.type, B = r.base, rye = t.rye, lastFold = s.kind === 'fold' && s.at >= planOffsets(r, { peak: 0, bulk: 0, proof: 0, pre: r.pre }).knead + t.folds * 0.5;
+    const net = { see: 'Zieh ein Stück Teig zwischen den Fingern dünn. Reißt es nicht sofort, ist er gut geknetet.', why: 'Kneten ordnet den Kleber zu einem dehnbaren Netz, das später das Gas festhält. Salz macht dieses Netz fester und bringt Geschmack.' };
+    const rest = { see: 'Der Teig ist weicher und etwas breiter gelaufen.', why: 'Der Kleber entspannt sich, dadurch lässt sich der Teig beim Falten gut ziehen. Gleichzeitig fangen die Hefen an, Gas zu bilden.' };
+    const ryeRest = { see: 'Die Oberfläche wölbt sich leicht und zeigt erste kleine Löcher.', why: 'Das Mehl quillt nach und der Sauerteig beginnt zu treiben. Roggen hält Wasser vor allem mit seinen Schleimstoffen, weniger mit Kleber.' };
+    const rise = { see: 'Der Starter ist deutlich aufgegangen, gewölbt und voller Blasen. Fällt er schon ein, ist er drüber.', why: 'Die Hefen fressen Zucker aus dem Mehl und machen Gas, deshalb steigt er. Die Bakterien bilden Säure, daher der Geruch. Am Höhepunkt hat er am meisten Kraft.' };
+    const doing = {
+      feed: { see: 'Ein dicker Brei ohne trockene Stellen. Ein Gummiband ums Glas zeigt dir später, wie weit er gestiegen ist.', why: 'Frisches Mehl ist Futter. Der Rest im Glas bringt die Hefen und Milchsäurebakterien mit, die sich jetzt darin vermehren.' },
+      quell: { see: 'Später ist kaum noch freies Wasser in der Schüssel.', why: 'Saaten ziehen viel Wasser. Quellen sie vorher, nehmen sie es dem Teig nicht weg und das Brot bleibt saftig.' },
+      sour: { see: 'Ein gleichmäßiger, dicker Brei ohne Klumpen.', why: 'Du vermehrst den Starter auf die Menge, die der Teig braucht. Bei viel Roggen sorgt die Säure dafür, dass die Krume nicht klebrig bleibt.' },
+      mix: t.ferm ? { see: 'Zottelig und rau ist richtig. Nur trockene Mehlnester sollen weg.', why: 'Sobald Mehl nass wird, bildet sich Kleber von allein. Salz würde den Teig jetzt schon straffen, deshalb kommt es erst später dazu.' }
+        : rye ? { see: 'Klebrig und schwer, überall gleich feucht.', why: 'Roggen bildet kaum ein Klebernetz wie Weizen. Langes Kneten bringt deshalb wenig, gleichmäßig vermischen reicht.' } : net,
+      knead: net,
+      fold: { see: 'Nach jeder Runde steht der Teig höher und läuft langsamer breit.', why: 'Falten gibt dem Teig Spannung, ohne das Gas herauszudrücken. So kann er später nach oben wachsen.' },
+      shape: t.pan ? { see: 'Die Oberfläche ist glatt, am Rand sind keine großen Löcher.', why: 'Die Form gibt dem Brot den Halt, den ein Roggenteig allein nicht hat.' }
+        : { see: 'Der Teigling bleibt rund stehen. Drückst du leicht hinein, kommt die Delle langsam zurück.', why: 'Die gespannte Haut hält das Brot hoch. Ohne sie läuft es im Ofen in die Breite.' },
+      preheat: { see: t.pan ? 'Die Ofenlampe geht oft früh aus. Nimm dir trotzdem die ganze Zeit.' : 'Die Ofenlampe geht oft früh aus, der Topf braucht länger. Nimm dir die ganze Zeit.', why: 'Gespeicherte Hitze gibt dem Brot gleich am Anfang den Schub nach oben.' },
+      bake: B.pan ? { why: B.bake.open ? 'Dampf hält die Oberfläche weich, damit das Brot noch wachsen kann, bevor die Kruste fest wird.' : 'Die Hitze am Anfang lässt das Gas im Teig wachsen, bevor die Kruste fest wird.' }
+        : { see: 'Schneide zügig und etwa einen Zentimeter tief.', why: 'Der Schnitt gibt vor, wo das Brot aufreißt. Dampf hält die Haut weich, damit es noch wachsen kann.' },
+      lid: { see: 'Das Brot ist aufgegangen, aber noch blass.', why: 'Jetzt soll der Dampf weg. Die Oberfläche trocknet und wird zur Kruste.' },
+      cool: { see: 'Beim Klopfen auf den Boden klingt es hohl.', why: 'Innen verteilt sich noch Feuchtigkeit und die Krume wird fest. Schneidest du zu früh, klebt sie.' }
+    };
+    const waiting = {
+      feed: rise, quell: rise,
+      sour: { see: 'Deutlich aufgegangen, Blasen an der Oberfläche, angenehm säuerlicher Geruch.', why: 'Die Bakterien säuern den Teig, die Hefen machen ihn locker. Wärmer geht es schneller, kühler langsamer.' },
+      mix: t.ferm ? { see: 'Der Teig ist glatter und lässt sich weiter ziehen als vorher.', why: 'Das Mehl saugt sich voll und der Kleber verbindet sich, ganz ohne Kneten.' } : rye ? ryeRest : rest,
+      knead: rye ? ryeRest : rest,
+      fold: lastFold ? { see: `${B.bulkText.startsWith('Fertig') ? B.bulkText + ' ' : ''}Die Oberfläche ist gewölbt, am Rand siehst du Blasen, und beim Rütteln wackelt er.`, why: 'Jetzt arbeitet der Teig allein. Das Gas sammelt sich im Klebernetz und es entsteht Geschmack. In einer warmen Küche geht es schneller.' } : rest,
+      shape: t.proof.fridge ? { see: 'Er wächst nur wenig, das ist normal. Kalt lässt er sich später sauber einschneiden.', why: 'Kälte bremst die Hefen, die Säure entwickelt sich langsam weiter. Das bringt Geschmack und dir Zeit. Länger wird das Brot saurer, kürzer milder.' }
+        : { see: B.proofText || '', why: 'Der Teig füllt sich mit Gas. Bekommt er zu viel Zeit, kann er sich nicht mehr tragen und fällt im Ofen ein.' },
+      preheat: t.pan ? { see: B.proofText || '', why: 'Der Teig geht weiter, während der Ofen heizt. Ist er früher so weit, schieb ihn ein, sobald der Ofen heiß ist.' } : { why: 'Der Topf nimmt die Hitze langsam auf. Der Teigling bleibt kalt, damit er beim Einschneiden fest ist.' },
+      bake: { why: 'Das Gas dehnt sich aus und das Brot geht noch einmal auf. Bäcker nennen das Ofentrieb.' + (B.bake.open ? ' Lass den Ofen so lange zu.' : ''), see: B.bake.open ? '' : 'Fertig, wenn die Kruste braun ist und es beim Klopfen auf den Boden hohl klingt.' },
+      lid: { see: 'Die Kruste ist kräftig braun, und beim Klopfen auf den Boden klingt es hohl.', why: 'Innen wird die Krume fest, außen entstehen Farbe und Röstgeschmack.' }
+    };
+    const n = (pause ? waiting : doing)[s.kind];
+    if (!n) return '';
+    return `<div class="ck-learn">${n.see ? `<p><small>Woran du es erkennst</small>${n.see}</p>` : ''}${n.why ? `<p><small>Was gerade passiert</small>${n.why}</p>` : ''}</div>`;
+  }
   // Aufbau wie im Futterassi: ein Handgriff pro Bildschirm, Mengen zum Abhaken,
   // Übersicht und Zutaten oben. Dazu die Pausen, die es beim Kochen nicht gibt.
   function cookItem(x, key, on) {
@@ -1922,14 +1872,15 @@
     if (view === 'uebersicht') {
       body = `<ol class="ck-list">${steps.map((x, i) => `<li><button data-act="bakeJump" data-arg="${i}" class="${i === bk.i ? 'cur' : ''}${bk.done.includes(i) ? ' done' : ''}"><span class="num">${i + 1}</span><span>${esc(x.label)}</span><span class="num t">${bk.done.includes(i) ? 'erledigt' : fmtWhen(x.t)}</span></button></li>`).join('')}</ol>
         <p class="ck-small">Tipp auf einen Schritt, um dort weiterzumachen. Die Uhrzeiten rechnen sich neu, sobald du ihn abhakst.</p>
-        <button class="btn ghost" style="margin-top:16px" data-act="bakeEnd">Backen beenden</button>`;
+        <button class="btn ghost" style="margin-top:16px" data-act="copyPlan">Zeitplan kopieren</button>
+        <button class="btn ghost" style="margin-top:10px" data-act="bakeEnd">Backen beenden</button>`;
       prim = 'Zurück zum Schritt';
     } else if (view === 'zutaten') {
       const groups = steps.filter(x => x.items.some(y => y.g != null));
       body = groups.map(x => `<h3 class="ck-group">${esc(x.label)}</h3>${x.items.filter(y => y.g != null).map(y => `<div class="ck-item flat"><span class="ck-name">${esc(y.name)}</span><span class="num">${fmtG(y.g)}</span></div>`).join('')}`).join('');
       prim = 'Zurück zum Schritt';
     } else if (p) {
-      const outside = p.key && p.gap >= 2 && hasWindows() && !isInWorkWindow(new Date(p.next.t));
+      const outside = p.key && p.gap >= 2 && !isInWorkWindow(new Date(p.next.t));
       const off = p.key && (p.gap < p.min - 0.01 || p.gap > p.max + 0.01);
       body = `<div class="ck-kicker">${over ? 'Pause vorbei' : 'Pause'}</div>
         <h2 class="ck-title">${esc(p.s.pause || 'Teig ruht')}</h2>
@@ -1939,7 +1890,7 @@
         ${off ? '<p class="ck-warn">Das liegt außerhalb der Spanne aus dem Rezept. Geh nach dem Teig.</p>' : ''}
         ${over ? '' : timerLink(p.next.t)}
         ${outside && !over ? `<p class="ck-warn">Der nächste Handgriff (${fmtDay(p.next.t)}) liegt außerhalb deiner Zeiten. Mit − und + kannst du ihn verschieben.</p>` : ''}
-        ${p.s.look ? `<p class="ck-look">${p.s.look}</p>` : ''}
+        ${learnNotes(p.s, data.r, true)}
         <div class="ck-next"><small>Danach</small>${esc(p.next.label)}</div>
         <label class="ck-since">Pause läuft seit <input type="time" data-inp="pauseStart" value="${hhmmStr(new Date(p.s.t))}"></label>
         <p class="ck-small">Fertig gebacken ca. ${fmtDay(last.t)}. <button class="ck-link" data-act="push" data-arg="timer">Timer geht nicht?</button></p>`;
@@ -1949,7 +1900,9 @@
       body = `${early ? `<div class="ck-kicker">Geplant ${fmtDay(s.t)}</div>` : ''}
         <h2 class="ck-title">${esc(s.label)}</h2>
         <p class="ck-do">${s.do || s.desc}</p>
+        ${early && s.t < Date.now() + 23.9 * H ? `<div style="margin-top:14px">${timerLink(s.t)}</div>` : ''}
         ${s.items.length ? `<div class="ck-items">${s.items.map((x, k) => cookItem(x, `${s.i}:${k}`, !!bk.checks[`${s.i}:${k}`])).join('')}</div>` : ''}
+        ${learnNotes(s, data.r, false)}
         ${s.tip || s.kind === 'knead' || s.kind === 'mix' ? `<details class="more"><summary>Tipp</summary><div class="ck-tip">${s.tip ? `<p>${s.tip}</p>` : DOUGH_HELP.map(([q, a]) => `<p><b>${q}</b><br>${a}</p>`).join('')}</div></details>` : ''}
         ${next ? `<div class="ck-next"><small>Als Nächstes</small>${next.t - s.t > 2 * 60000 ? `${fmtShortMin(Math.round((next.t - s.t) / 60000))} Pause, dann ${esc(next.label)}` : esc(next.label)}</div>` : ''}`;
       prim = next ? 'Erledigt' : 'Brot ist fertig';
@@ -2080,25 +2033,22 @@
 
   // ---------- Rezepte: weitere Seiten (früher Mehr) ----------
   function moreList() {
-    const fw = hasFinishWin() ? ` · fertig ${state.finishWin.start} bis ${state.finishWin.end}` : '';
     const items = [
       ['timer', 'iPhone-Timer', `Kurzbefehl "${esc(state.shortcut || 'Timer')}", einmal einrichten`, 'sb-clock'],
       ['discard', 'Reste verwerten', 'Pfannkuchen und Cracker aus Anstellgut', 'sb-pancake'],
       ['pizza', 'Sauerteig für Pizza', 'Menge, bis die Pizzateige hier einziehen', 'sb-pizza'],
-      ['windows', 'Arbeitszeitfenster', windowsText() + fw, 'sb-clock'],
+      ['windows', 'Deine Zeiten', 'Wann du an Arbeitstagen und freien Tagen backen kannst', 'sb-clock'],
       ['about', 'Über die Werte', 'Was geschätzt ist und was nicht', 'sb-info']
     ];
     return `<div>${items.map(([k, l, sub, ic]) => `<button class="listbtn" data-act="push" data-arg="${k}"><svg class="sketch" viewBox="0 0 48 48" aria-hidden="true"><use href="#${ic}"/></svg><span>${l}<small>${sub}</small></span></button>`).join('')}</div><p class="footnote">DoughBoi ${VERSION}. Gare- und Backzeiten sind Richtwerte. Deine Daten liegen nur auf diesem Gerät.</p>`;
   }
   function pageWindows() {
-    const f = state.finishWin || { start: '', end: '' };
-    return {
-      html: head('Arbeitszeitfenster') + `<div class="card"><p class="small muted">Wann du Hand anlegen kannst. Füttern, Mischen, Falten, Formen, Ofen anheizen, Einschieben und Herausnehmen sollen da hineinfallen.</p>
-        ${state.workWindows.map((w, i) => `<div class="winrow" style="margin-top:12px"><label class="field" style="margin:0"><span>Von</span><input type="time" data-inp="win" data-arg="${i}" data-k="start" value="${esc(w.start || '')}"></label><label class="field" style="margin:0"><span>Bis</span><input type="time" data-inp="win" data-arg="${i}" data-k="end" value="${esc(w.end || '')}"></label><button class="iconbtn" data-act="winDel" data-arg="${i}" aria-label="Fenster entfernen" ${state.workWindows.length <= 1 ? 'disabled' : ''}><svg class="sketch" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-x"/></svg></button></div>`).join('')}
-        <button class="btn ghost small" style="margin-top:14px" data-act="winAdd">Fenster hinzufügen</button></div>
-        <div class="card"><div class="label">Fertig-Wunsch</div><p class="small muted" style="margin-top:6px">Wann das Brot am liebsten aus dem Ofen kommt. Beide Felder leer lassen, wenn es egal ist.</p>
-        <div class="winrow" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="field"><span>Ab</span><input type="time" data-inp="fin" data-k="start" value="${esc(f.start || '')}"></label><label class="field"><span>Bis</span><input type="time" data-inp="fin" data-k="end" value="${esc(f.end || '')}"></label></div></div>`
-    };
+    const X = '<svg class="sketch" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-x"/></svg>';
+    const block = (title, key) => `<h3 class="section-head">${title}</h3>${state[key].map((w, i) => `<div class="winrow" style="margin-top:10px"><label class="field" style="margin:0"><span>Von</span><input type="time" data-inp="win" data-list="${key}" data-arg="${i}" data-k="start" value="${esc(w.start || '')}"></label><label class="field" style="margin:0"><span>Bis</span><input type="time" data-inp="win" data-list="${key}" data-arg="${i}" data-k="end" value="${esc(w.end || '')}"></label><button class="iconbtn" data-act="winDel" data-list="${key}" data-arg="${i}" aria-label="Zeit entfernen" ${state[key].length <= 1 ? 'disabled' : ''}>${X}</button></div>`).join('')}
+      <button class="btn ghost small" style="margin-top:12px" data-act="winAdd" data-arg="${key}">Weitere Zeit</button>`;
+    return { html: head('Deine Zeiten') + `<p class="muted">Danach richten sich die Vorschläge. Einzelne Tage kannst du beim Backen umschalten.</p>
+      <h3 class="section-head">Das sind Arbeitstage</h3><div class="chips" style="margin-top:8px">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="chip${state.workDays.includes(d) ? ' active' : ''}" data-act="workDay" data-arg="${d}">${WD[d]}</button>`).join('')}</div>
+      ${block('An Arbeitstagen', 'workWindows')}${block('An freien Tagen', 'freeWindows')}` };
   }
   const PROBLEMS = [
     ['Flüssigkeit oben auf dem Starter (Hooch)', '<b>Ursache:</b> Der Starter ist hungrig, die letzte Fütterung liegt zu lange zurück.<br><b>Lösung:</b> Flüssigkeit abgießen oder unterrühren, danach normal füttern. Passiert das öfter, Fütterungsintervall verkürzen oder Anteil an Vollkornmehl senken.'],
@@ -2140,12 +2090,12 @@
       html: head('Über die Werte') + `<div class="card"><div class="label">Grundteige</div><p class="small" style="margin-top:6px">Jeder Teig beruht auf einem veröffentlichten Rezept. Die Zahl rechts ist Wasser zu Mehl, Sauerteig mitgerechnet.</p>
         <div class="rows" style="margin-top:8px">${BASE_ORDER.map(row).join('')}</div>
         <p class="small muted" style="margin-top:10px">Wo die App von der Quelle abweicht, steht es beim Rezept unter Grundlage. Beim Vollkornteig habe ich das Weizenschrot durch Vollkornmehl ersetzt und das Wasser gesenkt, das ist nicht getestet.</p></div>
-        <div class="card"><div class="label">Geschätzt, nicht aus einer Quelle</div><p class="small" style="margin-top:6px">Umrechnung auf dein Gewicht, Backzeit bei anderem Gewicht, Zeiten bei anderer Raumtemperatur, Walnuss- und Saatenanteil, Backverlust (12 %) und die Handarbeitsminuten. Die Quellen backen oft bei anderen Temperaturen, und jedes Mehl nimmt anders Wasser auf. Deshalb hält die App bei Weizenteigen etwas Restwasser zurück und lernt aus deinen Rückmeldungen nach dem Backen.</p></div>`
+        <div class="card"><div class="label">Geschätzt, nicht aus einer Quelle</div><p class="small" style="margin-top:6px">Umrechnung auf dein Gewicht, Backzeit bei anderem Gewicht, Zeiten bei anderer Raumtemperatur, Walnuss- und Saatenanteil, Backverlust (12 %) und die Handarbeitsminuten. Die handschriftlichen Notizen im Kochmodus sind allgemeines Bäckerwissen, ich habe sie nicht einzeln an einer Quelle geprüft. Die Quellen backen oft bei anderen Temperaturen, und jedes Mehl nimmt anders Wasser auf. Deshalb hält die App bei Weizenteigen etwas Restwasser zurück und lernt aus deinen Rückmeldungen nach dem Backen.</p></div>`
     };
   }
 
   const TABS = { starter: tabStarter, heute: tabHeute, brot: tabBrot, problem: tabProblem };
-  const PAGES = { config: pageConfig, start: pageStart, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, about: pageAbout };
+  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, about: pageAbout };
   function pageOr() { const top = ui.stack[ui.stack.length - 1]; return top ? PAGES[top.page](top) : { html: '' }; }
 
   let lastPushKey = '', lastCookKey = '';
@@ -2271,7 +2221,6 @@
     push: a => push(a),
     openPreset: id => { const p = findPreset(id); if (!p) return; state.bread = presetBread(p); saveState(); ui.breadView = 'rezept'; push('bread'); },
     openBread: () => { ui.breadView = 'rezept'; push('bread'); },
-    openPlan: () => { ui.breadView = 'termin'; ui.tab = 'brot'; ui.stack = []; push('bread'); },
     breadView: v => { ui.breadView = v; render(); $('push').scrollTop = 0; },
     adjust: () => { ui.adjustView = 'teig'; push('adjust'); },
     adjustView: v => { ui.adjustView = v; render(); },
@@ -2313,26 +2262,27 @@
       state.presets = state.presets.filter(x => x.id !== p.id);
       state.bread.presetId = null; saveState(); render();
     },
-    planMode: m => { state.plan.mode = m; state.plan.key = ''; if (state.plan.target) computePlanFromTarget(); saveState(); render(); },
-    planQuick: v => { state.plan.target = v; state.plan.mode = 'rueckwaerts'; computePlanFromTarget(); render(); },
-    planAdapt: () => { state.plan.adapt = !state.plan.adapt; computePlanFromTarget(); render(); },
-    optimal: () => { showToast('Suche den nächsten passenden Termin…'); setTimeout(() => { findOptimal(); render(); }, 30); },
     copyPlan: () => {
-      const r = computeRecipe(), spec = durationSpec(r.type, r.starter), f = buildFlow(r, spec, state.plan.d);
-      const text = [`DoughBoi: ${breadTitle(state.bread)}, ${Math.round(r.weight)} g`].concat(f.rows.map(x => `${fmtWhen(round5(new Date(state.plan.startMs + x.at * H)).getTime())}  ${x.label}`)).join('\n');
+      const { steps } = bakeData(state.bake);
+      const text = [`DoughBoi: ${state.bake.name}`].concat(steps.map(x => `${fmtWhen(x.t)}  ${x.label}`)).join('\n');
       const done = () => showToast('Zeitplan kopiert.');
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
       else fallbackCopy(text, done);
     },
-    bakePlan: () => { if (planValid()) startBake(state.plan.startMs, state.plan.d); },
     bakeNow: () => { ui.startId = null; ui.startStep = 0; push('start'); },
     startPick: id => { ui.startId = id; render(); },
     startStep: i => { ui.startId = 'step'; ui.startStep = Number(i); render(); },
-    startGo: () => {
-      const o = startOptions();
-      const x = ui.startId === 'step' ? { i: ui.startStep } : o.opts.find(y => y.id === ui.startId) || o.opts.find(y => y.id === o.best);
-      startBake(x.pause ? x.start : Date.now() - o.steps[x.i].at * H, o.d, x);
+    toWhen: () => {
+      const at = (days, h) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return toLocalInput(d); };
+      ui.when = { mode: 'jetzt', later: toLocalInput(new Date(Math.ceil((Date.now() + H) / (30 * 60000)) * 30 * 60000)), target: at(new Date().getHours() < 12 ? 1 : 2, 9), pick: '' };
+      push('when');
     },
+    whenMode: m => { ui.when.mode = m; ui.when.pick = ''; render(); },
+    whenPick: id => { ui.when.pick = id; render(); },
+    whenLater: v => { ui.when.mode = 'spaeter'; ui.when.later = v; ui.when.pick = ''; render(); },
+    dayType: (k, el) => { state.dayTypes[k] = el.dataset.v; const t = dayKey(new Date()); Object.keys(state.dayTypes).forEach(x => { if (x < t) delete state.dayTypes[x]; }); ui.when.pick = ''; saveState(); render(); },
+    workDay: d => { d = Number(d); state.workDays = state.workDays.includes(d) ? state.workDays.filter(x => x !== d) : state.workDays.concat(d); saveState(); render(); },
+    whenGo: () => { const { x, sel } = whenData(); if (sel) startBake(sel.startMs, sel.d, x); },
     bakeWith: id => { state.bread.starterId = id; state.activeStarterId = id; saveState(); ACT.tab('brot'); },
     bakeOpen: () => { ui.bakeView = 'schritt'; ui.bakeOpen = true; render(); },
     bakeClose: () => { ui.bakeOpen = false; ui.stack = []; ui.tab = 'heute'; render(); },
@@ -2479,8 +2429,8 @@
       ui.stack = []; ui.tab = s.starterActive ? 'heute' : 'starter';
       if (!s.starterActive) push('starter', { id: s.id }); else render();
     },
-    winAdd: () => { state.workWindows.push({ start: '12:00', end: '13:00' }); state.plan.key = ''; saveState(); render(); },
-    winDel: i => { if (state.workWindows.length <= 1) return; state.workWindows.splice(Number(i), 1); state.plan.key = ''; saveState(); render(); },
+    winAdd: key => { state[key].push({ start: '12:00', end: '13:00' }); saveState(); render(); },
+    winDel: (i, el) => { const l = state[el.dataset.list]; if (l.length <= 1) return; l.splice(Number(i), 1); saveState(); render(); },
     discard: k => { ui.discard = k; render(); }
   };
   function fallbackCopy(text, done) {
@@ -2514,9 +2464,9 @@
       const s = bakeData(bk).steps[bk.i], hold = bk.hold;
       bk.startMs = d.getTime() - s.at * H; bk.hold = hold; saveState(); render();
     }
-    else if (k === 'planTarget') { state.plan.target = el.value; computePlanFromTarget(); render(); }
-    else if (k === 'win') { state.workWindows[Number(el.dataset.arg)][el.dataset.k] = el.value; state.plan.key = ''; saveState(); }
-    else if (k === 'fin') { state.finishWin[el.dataset.k] = el.value; state.plan.key = ''; saveState(); }
+    else if (k === 'whenLater') { ui.when.later = el.value; ui.when.pick = ''; render(); }
+    else if (k === 'whenTarget') { ui.when.target = el.value; render(); }
+    else if (k === 'win') { state[el.dataset.list][Number(el.dataset.arg)][el.dataset.k] = el.value; saveState(); }
     else if (k === 'day') { const s = curStarter(); if (s) { s.ansetzenLog[el.dataset.arg] = el.checked; saveState(); render(); } }
   });
 

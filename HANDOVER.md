@@ -171,11 +171,16 @@ Reihenfolge, die ich vorschlage. Vor dem Umbau Leonart kurz die Punkte unter "R�
 
 - v13 (28.12.2026): erste Stufe der Zusammenführung mit DoughBoi. App heißt jetzt DoughBoi, Look aus DoughBoi (Stein, Ziegelrot, Serifen, Navigation unten) mit den Bleistiftzeichnungen aus SourBoi. Reiter Jetzt, Teige, Gläser, Mehr. Neuer Kochmodus nach Futterassi: ein Handgriff pro Bildschirm, Mengen je Schritt (`stepItems`), Übersicht und Zutaten oben, dazwischen eigene Pausen-Ansicht. Uhrzeiten hängen am Abhaken (`anchorStep`), flexible Phasen und feste Pausen sind per − und + änderbar (`pauseAdj`). Einstieg mitten im Ablauf (`startOptions`, `pageStart`). iPhone-Timer über einen Kurzbefehl, Standardname `Timer` (`state.shortcut`), gleicher Aufruf wie in DoughBoi. Der Kochmodus trägt Füttern und Kühlschrank beim Starter ein. Backen ist in Einschieben und Deckel ab geteilt.
 
+- v14 (28.12.2026): Planung beim Brot neu. Die Terminseite (Rückwärts, Optimal, Fertig-Wunsch) ist weg. Stattdessen: Einstieg wählen (`pageStart`), dann "Wann passt es dir?" (`pageWhen`) mit Jetzt, Später, Feste Zeit. `planVariants` variiert nur die Phasen mit Spielraum, `planOptions` zeigt je Tageszeit den besten Ablauf (höchstens drei), `planBlocks` fasst Handgriffe zu Terminen zusammen, `betterStart` schlägt einen späteren Beginn vor. Nachts (23 bis 5 Uhr) zählt fünffach. Zeiten getrennt für Arbeitstage (`workWindows`) und freie Tage (`freeWindows`), `workDays` legt die Wochentage fest, `dayTypes` schaltet einzelne Tage um. Dazu handschriftliche Lernnotizen zu jedem Handgriff und jeder Pause (`learnNotes`), allgemeines Bäckerwissen ohne Einzelquelle.
+
 ### Entscheidungen von Leonart (28.12.2026)
+- Pizza wird vom Essen rückwärts geplant, Brot vom Moment, in dem man loslegt.
+- Blechpizza bleibt beim Hefeteig. Sauerteig wäre eine spätere Option. Fund aus einer Suche, Seite selbst nicht gelesen (Host gesperrt): brotdoc.com, "Sauerteig-Pizza: Rezept für Pizzateig ohne Hefe", 02.08.2020, für den Stein. Ein geprüftes Blechrezept nur mit Sauerteig wurde nicht gefunden.
+- Notizen zum Mitlernen (woran erkenne ich es, was passiert gerade, warum) gefallen ihm und gehören auch in die Pizzateige.
 - Eine App für alle Teige: Brot, Pizza mit Poolish, Pizza mit Sauerteig, Blechpizza. Keine Kuchen. Name DoughBoi. Futterassi bleibt eigenständig.
 - Poolish nur für Pizza.
 - Pizzateig-Rechnung aus der alten DoughBoi-App unverändert übernehmen. Laut Leonart stammt sie aus der Ooni-App und funktioniert gut. In den Code von DoughBoi ist keine Quelle eingetragen.
-- Nächste Stufe: Pizzateige aus `smt-esz/doughboi` in den Kochmodus holen, danach mehrere Teige parallel, dann Termin und Ablauf kürzen. Ob Blechpizza auch mit Sauerteig gehen soll, ist offen.
+- Nächste Stufe: Pizzateige aus `smt-esz/doughboi` in den Kochmodus holen, danach mehrere Teige parallel, dann den Ablauf kürzen.
 - Alte DoughBoi-App bleibt online, bis die Pizzateige hier laufen.
 
 ### Rückmeldung 11.12.2026: Rezepte stimmen nicht
