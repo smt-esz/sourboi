@@ -27,7 +27,7 @@ Daten liegen in `localStorage` unter `sourboi_v3` (alter Key `sourboi_v2` wird e
 - Farben: Flour White `#FAF6EE`, Sour Amber `#D97706`, Crust Brown `#3B1E08`, Bubble Mint `#14B8A6`, Charcoal `#18181B`. Warnrot `#B91C1C`.
 - Schrift: Logo 'Permanent Marker', UI 'Space Grotesk' 700.
 - Form: Neo-Brutalismus, 3 bis 4 px Ränder, harte Schlagschatten, Sticker-Badges.
-- Icon: Weckglas mit orangem Sauerteig und mintfarbenen Blasen auf cremefarbenem Grund. Liegt als `icon-512.png`, `icon-192.png`, `icon-180.png` im Repo (mit ca. 14 % Rand für iOS).
+- Icon (seit v22): schlafender Teig auf rotem Grund und Holztisch, nach einer Vorlage von Leonart. Der Teig allein liegt als `dough.png` in der Kopfzeile. Icons: `icon-512.png`, `icon-192.png`, `icon-180.png` im Repo (mit ca. 14 % Rand für iOS).
 - Leonart will das Design und den Funktionsumfang jetzt neu denken (siehe "Auftrag"). Die Farben und das Icon sind vermutlich Ausgangspunkt, das Layout nicht.
 
 ## 4. Aktueller Funktionsstand (Version v6)

@@ -1,11 +1,12 @@
-const CACHE_NAME = 'sourboi-cache-v21';
+const CACHE_NAME = 'sourboi-cache-v22';
 const FILES_TO_CACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon-180.png',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './dough.png'
 ];
 
 self.addEventListener('install', (event) => {
