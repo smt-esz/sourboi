@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi (früher SourBoi) v22: Brot und Pizzateige, Brot-Baukasten. Look aus DoughBoi
-  (Stein, Ziegelrot) mit den Bleistiftzeichnungen aus SourBoi.
+  DoughBoi v23: Brot und Pizzateige, Brot-Baukasten. Look in Stein und
+  Ziegelrot mit Bleistiftzeichnungen.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
 <html lang="de">
@@ -532,9 +532,9 @@
 <script>
 (function () {
   'use strict';
-  const STORAGE_KEY = 'sourboi_v3';
+  const STORAGE_KEY = 'sourboi_v3'; // alter Name bleibt: hier liegen die Nutzerdaten
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v22';
+  const VERSION = 'v23';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -2608,7 +2608,7 @@
 
   // ---------- Seite: iPhone-Timer ----------
   function pageTimer() {
-    const n = state.shortcut || 'Timer', known = ['Timer', 'Küchentimer', 'SourBoi Timer'];
+    const n = state.shortcut || 'Timer', known = ['Timer', 'Küchentimer'];
     return { html: head('iPhone-Timer') + `<p>Die App darf den Wecker nicht selbst stellen. Das macht ein Kurzbefehl, den du einmal anlegst. Danach klingelt es auch bei gesperrtem Handy.</p>
       <h3 class="section-head">Hast du schon einen?</h3><p class="small muted">Die Pizza-App nutzt "Timer", Futterassi "Küchentimer". Beide funktionieren hier.</p>
       <div class="chips" style="margin-top:8px">${known.concat(known.includes(n) ? [] : [n]).map(x => `<button class="chip${x === n ? ' active' : ''}" data-act="shortcutSet" data-arg="${esc(x)}">${esc(x)}</button>`).join('')}<button class="chip" data-act="shortcutOther">Anderer Name</button></div>

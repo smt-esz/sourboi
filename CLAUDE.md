@@ -4,7 +4,7 @@ Hintergrund, Code-Landkarte und offene Punkte stehen in `HANDOVER.md`. Vor grö�
 
 ## Projekt
 - PWA ohne Build-Schritt: `index.html` (CSS, HTML, JS in einer IIFE), `sw.js`, `manifest.webmanifest`, Icons. Läuft auf GitHub Pages.
-- Daten in `localStorage` unter `sourboi_v3`. Bei Änderungen am State-Format eine Migration schreiben, keine Nutzerdaten verlieren.
+- Daten in `localStorage` unter `sourboi_v3` (alter Name, nicht umbenennen). Bei Änderungen am State-Format eine Migration schreiben, keine Nutzerdaten verlieren.
 - Bei jeder Änderung, die ausgeliefert wird, `CACHE_NAME` in `sw.js` hochzählen.
 
 ## Nutzer

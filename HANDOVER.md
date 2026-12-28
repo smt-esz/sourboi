@@ -1,8 +1,8 @@
-# SourBoi: Übergabe für die Arbeit im GitHub-Repo
+# DoughBoi (früher SourBoi): Übergabe für die Arbeit im GitHub-Repo
 
-Stand: 11.12.2026. Diese Datei gehört ins Repo (Wurzel). Sie erklärt, was SourBoi ist, was schon gebaut wurde, wie der Code funktioniert, was Leonart nicht gefällt und was als Nächstes passieren soll. Zum Weiterarbeiten: Repo mit Claude Code verbinden, diese Datei lesen lassen, dann den Abschnitt "Auftrag" abarbeiten.
+Stand: 11.12.2026. Diese Datei gehört ins Repo (Wurzel). Sie erklärt, was DoughBoi (früher SourBoi) ist, was schon gebaut wurde, wie der Code funktioniert, was Leonart nicht gefällt und was als Nächstes passieren soll. Zum Weiterarbeiten: Repo mit Claude Code verbinden, diese Datei lesen lassen, dann den Abschnitt "Auftrag" abarbeiten.
 
-## 1. Was SourBoi ist
+## 1. Was DoughBoi ist
 
 Eine Sauerteig-App als Pendant zu DoughBoi (Leonarts Pizzateig-App). Gleiche Optik und gleiche Logik, aber für Sauerteig: Starter ansetzen und füttern, Probleme lösen, Brot planen.
 
@@ -229,3 +229,16 @@ Leonart hat ein Brot nach den Vorgaben der App angesetzt und musste deutlich Wei
 - Veraltete Felder `feedRatio` und `starterAmount` stehen noch im Starter-Objekt (nur wegen alter Daten). Beim Umbau mit Migration aufräumen.
 - Die Pizza-Brücke ist nicht auf die neuen Rest-Fütterungsdaten abgestimmt.
 - Nach dem Hochladen einer neuen Version kam bei Leonart zeitweise noch die alte (Service-Worker-Cache, jetzt Netzwerk zuerst). Wenn das wieder passiert: App komplett schließen und neu öffnen, im Zweifel vom Home-Bildschirm löschen und neu hinzufügen (Daten im `localStorage` können dabei verloren gehen, vorher notieren).
+
+## Umzug auf den Namen doughboi (vorbereitet mit v23, noch nicht ausgeführt)
+
+Ziel: App unter `smt-esz.github.io/doughboi/`. Reihenfolge:
+1. Leonart macht in der App eine Sicherung.
+2. Repo `doughboi` (alte Pizza-App) in `doughboi-alt` umbenennen, später archivieren. Nicht löschen.
+3. Repo `sourboi` in `doughboi` umbenennen. In den Einstellungen unter Pages prüfen, ob `main` noch ausgewählt ist.
+4. Neues öffentliches Repo `smt-esz.github.io` anlegen, Ordner `umzug/sourboi/` als `sourboi/` hineinlegen, Pages einschalten. Kein neues Repo `sourboi` anlegen: laut GitHub-Doku enden dann die Weiterleitungen des umbenannten Repos.
+5. Neue Adresse in Safari öffnen, zum Home-Bildschirm, Sicherung einspielen, erst dann die alte App löschen.
+6. Danach `umzug/` hier entfernen und in `HANDOVER.md` die Adressen anpassen.
+
+GitHub leitet Repo-Links nach dem Umbenennen weiter, Pages-Adressen nicht (docs.github.com, "Renaming a repository"). Dass `smt-esz.github.io/sourboi/` aus dem Repo `smt-esz.github.io` kommt, sobald kein Repo `sourboi` mehr existiert, ist erwartet, aber nicht ausprobiert.
+`localStorage` bleibt bei `sourboi_v3`. Test: `node tests/umzug.js`.
