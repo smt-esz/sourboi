@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi (früher SourBoi) v20: Brot und Pizzateige, Brot-Baukasten. Look aus DoughBoi
+  DoughBoi (früher SourBoi) v21: Brot und Pizzateige, Brot-Baukasten. Look aus DoughBoi
   (Stein, Ziegelrot) mit den Bleistiftzeichnungen aus SourBoi.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -535,7 +535,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3';
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v20';
+  const VERSION = 'v21';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -625,6 +625,27 @@
     yeast: 'trocken'
   };
 
+  // Nach dem Einspielen einer Sicherung: startet die App damit nicht, kommt der Stand von vorher zurück
+  const PREV_KEY = STORAGE_KEY + '_vorher', PROBE_KEY = STORAGE_KEY + '_probe';
+  let frozen = false;
+  function rollback() {
+    try {
+      const old = localStorage.getItem(PREV_KEY);
+      localStorage.removeItem(PROBE_KEY);
+      if (old === null) return false;
+      localStorage.setItem(STORAGE_KEY, old); localStorage.removeItem(PREV_KEY); sessionStorage.setItem('db_msg', 'Mit dieser Sicherung startet die App nicht. Dein Stand von vorher ist wieder da.');
+      return true;
+    } catch (e) { return false; }
+  }
+  try {
+    const probe = localStorage.getItem(PROBE_KEY);
+    if (probe === '2') rollback(); // der letzte Start kam nicht bis zum Ende
+    else if (probe === '1') {
+      localStorage.setItem(PROBE_KEY, '2');
+      window.addEventListener('error', () => { if (localStorage.getItem(PROBE_KEY) && rollback()) { frozen = true; window.location.reload(); } });
+    }
+  } catch (e) { /* Speicher gesperrt */ }
+
   function loadState() {
     let raw = null;
     // Sicherheitskopie der alten Daten: vor dem ersten Start ab v17 und bei unlesbarem Speicher
@@ -642,7 +663,7 @@
     } catch (e) { keep('_defekt'); /* mit Standard starten, die Rohdaten bleiben liegen */ }
     return JSON.parse(JSON.stringify(defaultState));
   }
-  function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* Speicher gesperrt: läuft ohne Sichern weiter */ } }
+  function saveState() { if (frozen) return; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* Speicher gesperrt: läuft ohne Sichern weiter */ } }
 
   let state = loadState();
   if (state.bread && state.bread.rye === undefined && state.bread.type) {
@@ -2075,6 +2096,7 @@
     run.sort((a, b) => (a.p ? a.p.ev.t : a.data.steps[a.bk.i].t) - (b.p ? b.p.ev.t : b.data.steps[b.bk.i].t));
     if (run.length) html += run.map(bakeCard).join('') + '<button class="btn ghost" data-act="tab" data-arg="brot">Noch einen Teig starten</button>';
     else html += `<div class="plain"><h2>Kein Teig unterwegs</h2><p class="muted" style="margin-top:4px">Such dir einen Teig aus. Danach führt dich die App hier Schritt für Schritt durch.</p><button class="btn" style="margin-top:14px" data-act="tab" data-arg="brot">Teig starten</button></div>`;
+    if (!run.length && newSince() >= (state.savedAt ? 5 : 3)) html += `<button class="listbtn" data-act="push" data-arg="backup"><span>Daten sichern<small>${newSince()} neue Einträge im Logbuch sind noch nicht gesichert</small></span></button>`;
     const act = activeStarters();
     html += '<h3 class="section-head">Gläser</h3>';
     act.forEach(s => { html += starterRow(s, true); });
@@ -2689,6 +2711,7 @@
   // ---------- Rezepte: weitere Seiten (früher Mehr) ----------
   function moreList() {
     const items = [
+      ['backup', 'Daten sichern', savedText(), 'sb-info'],
       ['log', 'Logbuch', 'Was du gebacken und gefüttert hast', 'sb-loaf'],
       ['yeast', 'Hefe umrechnen', 'Trockenhefe in frische Hefe und zurück', 'sb-pancake'],
       ['timer', 'iPhone-Timer', `Kurzbefehl "${esc(state.shortcut || 'Timer')}", einmal einrichten`, 'sb-clock'],
@@ -2696,7 +2719,52 @@
       ['windows', 'Deine Zeiten', 'Wann du backen kannst und wann es Pizza gibt', 'sb-clock'],
       ['about', 'Über die Werte', 'Was geschätzt ist und was nicht', 'sb-info']
     ];
-    return `<div>${items.map(([k, l, sub, ic]) => `<button class="listbtn" data-act="push" data-arg="${k}"><svg class="sketch" viewBox="0 0 48 48" aria-hidden="true"><use href="#${ic}"/></svg><span>${l}<small>${sub}</small></span></button>`).join('')}</div><p class="footnote">DoughBoi ${VERSION}. Gare- und Backzeiten sind Richtwerte. Deine Daten liegen nur auf diesem Gerät.</p>`;
+    return `<div>${items.map(([k, l, sub, ic]) => `<button class="listbtn" data-act="push" data-arg="${k}"><svg class="sketch" viewBox="0 0 48 48" aria-hidden="true"><use href="#${ic}"/></svg><span>${l}<small>${sub}</small></span></button>`).join('')}</div><p class="footnote">DoughBoi ${VERSION}. Gare- und Backzeiten sind Richtwerte. </p>`;
+  }
+  // ---------- Seite: Daten sichern ----------
+  const newSince = () => state.bakeLog.filter(x => x.t > (state.savedAt || 0)).length;
+  const savedText = () => state.savedAt ? `Zuletzt gesichert: ${fmtDay(state.savedAt)}` : 'Noch nie gesichert';
+  const countText = s => {
+    const n = (x, one, many) => `${x} ${x === 1 ? one : many}`, l = x => Array.isArray(x) ? x.length : 0;
+    return `${n(l(s.starters), 'Glas', 'Gläser')}, ${n(l(s.presets), 'eigenes Rezept', 'eigene Rezepte')} und ${n(l(s.bakeLog), 'Eintrag', 'Einträge')} im Logbuch`;
+  };
+  function pageBackup() {
+    let prev = false; try { prev = localStorage.getItem(PREV_KEY) !== null; } catch (e) { /* gesperrt */ }
+    return { html: head('Daten sichern', savedText()) + `<p>Deine Daten liegen nur auf diesem Handy. Löschst du die App oder wechselst das Gerät, sind sie ohne Sicherung weg.</p>
+      <p class="muted" style="margin-top:8px">In die Datei kommen ${countText(state)}, dazu laufende Teige und deine Zeiten.</p>
+      <p class="muted" style="margin-top:8px">Leg sie am besten in iCloud Drive oder schick sie dir selbst.</p>
+      <h3 class="section-head">Sicherung einspielen</h3><p class="muted">Die Datei ersetzt alles, was gerade in der App steht. Vorher siehst du, was drin ist.</p>
+      <button class="btn ghost" style="margin-top:12px" data-act="backupLoad">Datei auswählen</button>
+      ${prev ? '<button class="btn ghost" style="margin-top:10px" data-act="backupPrev">Stand vor dem Einspielen zurückholen</button>' : ''}`, bar: ['<button class="btn" data-act="backupSave">Jetzt sichern</button>'] };
+  }
+  // Prüft den Inhalt, bevor irgendetwas ersetzt wird. Gibt die Daten zurück oder null.
+  function readBackup(text) {
+    try {
+      const f = JSON.parse(text), s = f && f.app === 'DoughBoi' && f.data;
+      const obj = x => !!x && typeof x === 'object' && !Array.isArray(x), list = (x, ok) => x === undefined || (Array.isArray(x) && x.every(y => obj(y) && ok(y)));
+      const id = x => typeof x === 'string' && /^[\w-]+$/.test(x), time = t => isFinite(new Date(t).getTime());
+      const ok = obj(s) && Array.isArray(s.starters) && list(s.starters, x => id(x.id) && typeof x.name === 'string' && list(x.log, e => time(e.t)) && list(x.feedHistory, () => true))
+        && list(s.presets, x => id(x.id)) && list(s.bakeLog, x => typeof x.t === 'number' && isFinite(x.t) && typeof x.name === 'string') && list(s.parked, x => id(x.id)) && (!s.bake || (obj(s.bake) && id(s.bake.id)));
+      return ok ? { at: time(f.at) ? new Date(f.at).getTime() : 0, data: s } : null;
+    } catch (e) { return null; }
+  }
+  function replaceAll(raw, msg) {
+    try {
+      const now = JSON.stringify(state);
+      localStorage.setItem(PREV_KEY, now); localStorage.setItem(PROBE_KEY, '1'); localStorage.setItem(STORAGE_KEY, raw);
+      sessionStorage.setItem('db_msg', msg);
+    } catch (e) { // Speicher voll: alles bleibt, wie es war
+      try { localStorage.removeItem(PROBE_KEY); localStorage.removeItem(PREV_KEY); } catch (x) { /* gesperrt */ }
+      saveState(); showToast('Der Speicher reicht dafür nicht. Es wurde nichts geändert.'); return;
+    }
+    frozen = true; window.location.reload();
+  }
+  async function openBackup(file) {
+    let text = ''; try { text = await file.text(); } catch (e) { /* unlesbar */ }
+    const b = readBackup(text);
+    if (!b) { await dialog('Das ist keine Sicherung von DoughBoi, oder die Datei ist beschädigt. Es wurde nichts geändert.', [{ label: 'Okay', value: true }]); return; }
+    const old = b.at && state.bakeLog.some(x => x.t > b.at) ? ' Dein Logbuch hat neuere Einträge, die in der Datei fehlen.' : '';
+    if (await askYes(`Sicherung${b.at ? ` vom ${new Date(b.at).toLocaleDateString('de-DE')}` : ''}: ${countText(b.data)}.${old} Damit alles ersetzen?`, 'Einspielen', true)) replaceAll(JSON.stringify(b.data), 'Sicherung eingespielt.');
   }
   function pageWindows() {
     const X = '<svg class="sketch" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#sb-x"/></svg>';
@@ -2810,14 +2878,38 @@
   }
 
   const TABS = { starter: tabStarter, heute: tabHeute, brot: tabBrot, problem: tabProblem };
-  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, shift: pageShift, yeast: pageYeast, log: pageLog, round: pageRound, about: pageAbout };
+  const PAGES = { config: pageConfig, start: pageStart, when: pageWhen, timer: pageTimer, bread: pageBread, adjust: pageAdjust, result: pageResult, starter: pageStarter, add: pageAdd, windows: pageWindows, help: pageHelp, discard: pageDiscard, pizza: pagePizza, pwhen: pagePizzaWhen, shift: pageShift, yeast: pageYeast, log: pageLog, round: pageRound, backup: pageBackup, about: pageAbout };
   function pageOr() { const top = ui.stack[ui.stack.length - 1]; return top ? PAGES[top.page](top) : { html: '' }; }
 
   let lastPushKey = '', lastCookKey = '';
+  // Das Feld, das gerade offen ist (Kalender, Uhrzeit, Tastatur). Es darf beim Neuzeichnen nicht ersetzt werden,
+  // sonst klappt am iPhone der Kalender zu und die Auswahl geht verloren.
+  const openField = box => { const a = document.activeElement; return a && box.contains(a) && a.matches('[data-inp]:is(input, textarea):not([type="checkbox"], [type="range"])') ? a : null; };
+  let redraw = false;
+  // Inhalt neu setzen. Ist ein Feld offen, bleibt es mit allen Elternteilen stehen, nur das Drumherum wird erneuert.
+  function setHtml(box, html, after) {
+    const live = openField(box), next = live ? document.createElement('div') : box;
+    next.innerHTML = html; if (after) after(next);
+    if (!live) return;
+    const same = [...next.querySelectorAll('[data-inp]')].find(x => ['inp', 'k', 'list', 'arg'].every(k => x.dataset[k] === live.dataset[k]));
+    const path = (el, top) => { const p = []; for (; el && el !== top; el = el.parentNode) p.unshift(el); return p; };
+    const a = path(live, box), b = same ? path(same, next) : [];
+    if (a.length !== b.length || a.some((x, i) => x.tagName !== b[i].tagName)) { redraw = true; return; } // erst neu zeichnen, wenn das Feld zu ist
+    a.forEach((x, i) => {
+      const from = b[i], mom = x.parentNode;
+      [...mom.childNodes].forEach(c => { if (c !== x) c.remove(); });
+      let before = true;
+      [...from.parentNode.childNodes].forEach(c => { if (c === from) before = false; else if (before) mom.insertBefore(c, x); else mom.appendChild(c); });
+      if (x !== live) { x.className = from.className; if (from.hasAttribute('style')) x.setAttribute('style', from.getAttribute('style')); }
+    });
+  }
+  document.addEventListener('focusout', () => { setTimeout(() => { if (redraw && !openField(document.body)) render(); }, 350); });
+
   function render() {
+    redraw = false;
     document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.arg === ui.tab));
     const t = TABS[ui.tab]();
-    $('main').innerHTML = t.html;
+    setHtml($('main'), t.html);
     const mb = $('mainbar');
     mb.classList.toggle('hidden', !t.bar);
     mb.firstElementChild.innerHTML = (t.bar || []).join('');
@@ -2827,11 +2919,12 @@
       const key = ui.stack.length + top.page + (top.id || '');
       const keep = key === lastPushKey ? push.scrollTop : 0;
       const p = pageOr();
-      push.innerHTML = `<div class="app">${p.html}</div>${bar(p.bar)}`;
       push.classList.remove('hidden');
       // Reiter fest an die Kopfzeile hängen: ein gemeinsamer Block, der oben stehen bleibt
-      const ph = push.querySelector('.pagehead'), sg = ph && ph.nextElementSibling;
-      if (sg && sg.classList.contains('seg-sticky')) { const w = document.createElement('div'); w.className = 'pagetop'; ph.before(w); w.append(ph, sg); }
+      setHtml(push, `<div class="app">${p.html}</div>${bar(p.bar)}`, box => {
+        const ph = box.querySelector('.pagehead'), sg = ph && ph.nextElementSibling;
+        if (sg && sg.classList.contains('seg-sticky')) { const w = document.createElement('div'); w.className = 'pagetop'; ph.before(w); w.append(ph, sg); }
+      });
       push.scrollTop = keep;
       lastPushKey = key;
     } else {
@@ -2840,7 +2933,7 @@
     const bake = $('bake');
     if (ui.bakeOpen && state.bake) {
       const old = $('ck-body'), pos = old ? old.scrollTop : 0;
-      bake.innerHTML = renderBake(); bake.classList.remove('hidden');
+      setHtml(bake, renderBake()); bake.classList.remove('hidden');
       const key = [ui.bakeView, state.bake.id, state.bake.i, state.bake.phase, Object.keys(state.bake.subs || {}).length].join();
       $('ck-body').scrollTop = key === lastCookKey ? pos : 0;
       lastCookKey = key;
@@ -2963,6 +3056,29 @@
     resHand: () => { ui.res.flour = Math.min(300, ui.res.flour + 30); render(); },
     resLearn: () => { ui.res.learn = !ui.res.learn; render(); },
     logOpen: t => { const e = state.bakeLog.find(x => String(x.t) === t); if (e) openResult(e, true); },
+    backupSave: async () => {
+      const now = Date.now(), name = `DoughBoi-${dayKey(new Date(now))}.json`;
+      const file = new File([JSON.stringify({ app: 'DoughBoi', version: VERSION, at: new Date(now).toISOString(), data: { ...state, savedAt: now } })], name, { type: 'application/json' });
+      const done = text => { state.savedAt = now; saveState(); render(); showToast(text); };
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); done('Sicherung weitergegeben.'); return; }
+        catch (e) { if (e && e.name === 'AbortError') { showToast('Nicht gesichert.'); return; } }
+      }
+      const a = document.createElement('a'), url = URL.createObjectURL(file);
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      done('Datei erstellt. Schau kurz nach, ob sie bei deinen Downloads liegt.');
+    },
+    backupLoad: () => {
+      // Hängt nicht an der Seite: die wird neu gezeichnet, sobald die Dateiauswahl zugeht
+      const old = $('backup-file'); if (old) old.remove();
+      const inp = document.createElement('input'); inp.type = 'file'; inp.id = 'backup-file'; inp.hidden = true;
+      inp.onchange = () => { const f = inp.files[0]; inp.remove(); if (f) openBackup(f); };
+      document.body.appendChild(inp); inp.click();
+    },
+    backupPrev: async () => {
+      const raw = localStorage.getItem(PREV_KEY); if (raw === null) return;
+      if (await askYes('Den Stand vor dem Einspielen zurückholen? Der jetzige wird dafür beiseitegelegt.', 'Zurückholen')) replaceAll(raw, 'Der Stand von vorher ist wieder da.');
+    },
     logView: v => { ui.logView = v; render(); },
     logAdd: async () => {
       const name = ((await askText('Was hast du gebacken?', '')) || '').trim(); if (!name) return;
@@ -3272,6 +3388,7 @@
     const fn = ACT[el.dataset.act];
     if (!fn) return;
     const url = el.tagName === 'A' ? el.href : ''; // vor dem Neuzeichnen merken
+    const field = openField(document.body); if (field && field !== el) field.blur(); // Tipp auf einen Knopf: Feld ist fertig
     e.preventDefault(); fn(el.dataset.arg, el);
     if (url) window.location.href = url; // z. B. Kurzbefehl für den iPhone-Timer
   });
@@ -3309,6 +3426,7 @@
 
   // ---------- Start ----------
   render();
+  try { localStorage.removeItem(PROBE_KEY); const m = sessionStorage.getItem('db_msg'); if (m) { sessionStorage.removeItem('db_msg'); showToast(m); } } catch (e) { /* Speicher gesperrt */ }
   setInterval(tickLive, 1000);
   setInterval(() => { if (!ui.stack.length && !ui.bakeOpen && !document.hidden && (ui.tab === 'heute' || ui.tab === 'starter')) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });

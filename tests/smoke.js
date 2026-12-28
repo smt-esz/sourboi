@@ -12,7 +12,7 @@ const URL = process.env.SOURBOI_URL || 'http://localhost:8765/index.html';
 const part = process.argv[2];
 if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
   const { spawn } = require('child_process');
-  Promise.all(['a', 'b', 'c', 'd', 'e'].map(p => new Promise(ok => spawn(process.execPath, [__filename, p], { stdio: 'inherit' }).on('exit', ok)))).then(c => process.exit(c.some(Boolean) ? 1 : 0));
+  Promise.all(['a', 'b', 'c', 'd', 'e', 'f'].map(p => new Promise(ok => spawn(process.execPath, [__filename, p], { stdio: 'inherit' }).on('exit', ok)))).then(c => process.exit(c.some(Boolean) ? 1 : 0));
 } else (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 360, height: 780 } });
@@ -633,6 +633,83 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     if (await page.evaluate(() => localStorage.sourboi_v3_defekt) !== raw) fail('Keine Kopie der defekten Daten');
     if (!(await page.textContent('#main')).includes('Kein Teig unterwegs')) fail('App startet mit defekten Daten nicht');
   }
+  }
+  if (part === 'f') { // Offene Datumsfelder bleiben beim Neuzeichnen dasselbe Element (sonst klappt am iPhone der Kalender zu)
+    let hits = 0;
+    const hold = async (where, sel, vals) => {
+      await page.focus(sel); await page.evaluate(s => { window.__f = document.querySelector(s); }, sel);
+      for (const v of vals) {
+        await page.evaluate(v => { window.__f.value = v; ['input', 'change'].forEach(t => window.__f.dispatchEvent(new Event(t, { bubbles: true }))); document.dispatchEvent(new Event('visibilitychange')); }, v);
+        const r = await page.evaluate(s => ({ same: document.querySelector(s) === window.__f && document.activeElement === window.__f, val: window.__f.value, n: document.querySelectorAll(s).length }), sel);
+        if (!r.same || r.val !== v || r.n !== 1) fail(`${where}: Feld bleibt nicht offen ` + JSON.stringify(r));
+      }
+      hits++;
+    };
+    const day = (d, t) => { const x = new Date(Date.now() + d * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}T${t}`; };
+    await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3 || '{}'), t = new Date(Date.now() - 4 * 864e5).toISOString(); s.starters = [{ id: 'z1', name: 'Zeno', type: 'weizen', starterActive: true, storageMode: 'raum', lastFeed: t, feedHistory: [], log: [{ t, k: 'feed', where: 'raum' }] }]; s.bakeLog = [{ t: Date.now() - 864e5, name: 'Brot', base: 'weiss', weight: 750 }]; localStorage.sourboi_v3 = JSON.stringify(s); });
+    await page.reload(); const go = t => page.click(`.tabs [data-arg="${t}"]`);
+    await go('problem'); await page.click('#main [data-arg="log"]'); await page.click('#push [data-arg="glas"]'); await page.click('#push [data-act="roundOpen"]');
+    await hold('Glas-Eintrag', '#push [data-inp="round"][data-k="fridge"]', [day(-3, '10:55'), day(-3, '17:55'), '', day(-3, '20:30')]);
+    if (await page.locator('#push [data-act="roundClear"]').count() !== 1) fail('Rest der Seite wird bei offenem Feld nicht erneuert');
+    await page.click('#push [data-act="roundSave"]');
+    if (await page.evaluate(() => new Date(JSON.parse(localStorage.sourboi_v3).starters[0].fridgeSince).getHours()) !== 20) fail('Letzte Auswahl geht verloren');
+    await page.click('#push [data-arg="back"][data-act="logView"]'); await page.click('#push [data-act="logOpen"]'); await hold('Logbuch', '#push [data-inp="resWhen"]', [day(-2, '10:00'), day(-2, '11:00')]); await page.click('#push [data-act="back"]'); await page.click('#push [data-act="back"]');
+    await page.click('#main [data-arg="windows"]'); await hold('Deine Zeiten', '#push [data-list="freeWindows"][data-k="end"]', ['23:00', '00:00']); await page.click('#push [data-act="back"]');
+    await go('brot'); await page.click('#main [data-act="openPizza"][data-arg="poolish"]'); await page.click('#push [data-act="bakeNow"], #push .actionbar .btn'); await hold('Pizza essen', '#push [data-inp="pzEat"]', [day(2, '17:30'), day(3, '18:00')]); await go('brot').catch(() => {}); await page.reload();
+    await go('brot'); await page.click('#main [data-act="openPreset"] >> nth=0'); await page.click('#push [data-act="bakeNow"]'); await page.click('#push [data-act="startPick"][data-arg="new"]'); await page.click('#push [data-act="toWhen"]');
+    for (const m of ['spaeter', 'ziel']) { await page.click(`#push [data-arg="${m}"]`); await hold('Wann, ' + m, `#push [data-inp="${m === 'ziel' ? 'whenTarget' : 'whenLater'}"]`, [day(2, '10:00'), day(3, '16:00')]); }
+    await page.click('#push [data-arg="jetzt"], #push [data-arg="now"]'); await page.click('#push [data-act="whenGo"]'); await page.click('#bake [data-act="bakeNext"]');
+    await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3), b = s.bake; b.phase = 'pause'; b.startMs = Date.now() - 36e5; localStorage.sourboi_v3 = JSON.stringify(s); }); await page.reload(); await page.click('#main [data-act="bakeOpen"]');
+    for (let i = 0; i < 3 && !(await page.locator('#bake [data-inp="pauseStart"]').count()); i++) await page.click('#bake button:has-text("Schon vorbei"), #bake button:has-text("anpassen"), #bake summary').catch(() => {});
+    if (await page.locator('#bake [data-inp="pauseStart"]').count()) { await page.evaluate(() => document.querySelectorAll('#bake details').forEach(d => { d.open = true; })); const hm = n => { const d = new Date(Date.now() - n * 6e4); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }; await hold('Pause seit', '#bake [data-inp="pauseStart"]', [hm(30), hm(90)]); }
+    await page.click('#bake [data-act="bakeClose"]'); await page.click('#main [data-act="shift"], #main button:has-text("Verschieben")'); await hold('Verschieben', '#push [data-inp="shiftAt"]', [day(1, '18:00'), day(1, '19:00')]);
+    console.log(`Teil f: ${hits} Datumsfelder geprüft`);
+    await page.evaluate(() => localStorage.clear()); await page.reload();
+  }
+  if (part === 'f') { // Datensicherung: sichern, einspielen, zurückholen, kaputte Dateien
+    const fs = require('fs'), LS = k => page.evaluate(x => localStorage.getItem(x), k), S0 = async () => JSON.parse(await LS('sourboi_v3'));
+    const more = async () => { await page.click('.tabs [data-arg="problem"]'); await page.click('#main [data-arg="backup"]'); };
+    const load = async text => { const [c] = await Promise.all([page.waitForEvent('filechooser'), page.click('#push [data-act="backupLoad"]')]);
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // wie am iPhone: Seite wird vorher neu gezeichnet
+      await c.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(text) }); await page.waitForSelector('#dlg button'); };
+    const boot = async click => { await Promise.all([page.waitForEvent('load'), page.click(click)]); await page.waitForSelector('#main h2'); };
+    await page.evaluate(() => { const s = JSON.parse(localStorage.sourboi_v3 || '{}'), n = Date.now(), t = new Date(n - 9e6).toISOString();
+      Object.assign(s, { starters: [{ id: 'g1', name: 'Öfchen <b>', type: 'weizen', starterActive: true, storageMode: 'raum', lastFeed: t, feedHistory: [{ time: t }], log: [{ t, k: 'feed', where: 'raum' }] }], bakeLog: [1, 2, 3].map(i => ({ t: n - i * 1e7, name: 'Brot ' + i, base: 'weiss', weight: 750 })) }); localStorage.sourboi_v3 = JSON.stringify(s); });
+    await page.reload(); if (!(await page.textContent('#main')).includes('3 neue Einträge')) fail('Hinweis auf fehlende Sicherung');
+    await overflow('Jetzt mit Hinweis'); await more(); await overflow('Daten sichern');
+    await page.evaluate(() => { navigator.canShare = () => false; });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#push [data-act="backupSave"]')]);
+    const text = fs.readFileSync(await dl.path(), 'utf8'), a = await S0();
+    if (!/^DoughBoi-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename())) fail('Dateiname ' + dl.suggestedFilename());
+    if (JSON.stringify(JSON.parse(text).data) !== JSON.stringify(a)) fail('Datei enthält nicht den ganzen Stand');
+    // Teilen: Abbruch zählt nicht als gesichert, ein Fehler führt zum Download
+    for (const [err, saved] of [['AbortError', false], ['NotAllowedError', true], ['', true]]) {
+      await page.evaluate(e => { navigator.canShare = () => true; navigator.share = async () => { if (e) throw new DOMException('x', e); }; }, err);
+      const b = (await S0()).savedAt; await page.waitForTimeout(20);
+      const d = err === 'NotAllowedError' ? page.waitForEvent('download') : null;
+      await page.click('#push [data-act="backupSave"]'); if (d) await d; await page.waitForTimeout(80);
+      if (((await S0()).savedAt !== b) !== saved) fail(`Teilen ${err || 'ok'}: falsch als gesichert vermerkt`);
+    }
+    // Falsche Dateien ändern nichts
+    const c0 = await LS('sourboi_v3'), J = JSON.parse(text), bad = (k, v) => JSON.stringify({ ...J, data: { ...J.data, [k]: v } });
+    for (const t of ['', 'quatsch', '{}', 'null', text.slice(0, -40), JSON.stringify(J.data), bad('starters', null), bad('bakeLog', [null]), bad('bakeLog', [{ t: 'x', name: 'y' }]), bad('starters', [{ id: '"><img>', name: 'x' }]), bad('bake', 5)]) {
+      await load(t); if (!(await page.textContent('#dlg')).includes('keine Sicherung')) fail('Falsche Datei angenommen: ' + t.slice(0, 40)); await page.click('#dlg button');
+    }
+    if (await LS('sourboi_v3') !== c0) fail('Falsche Datei hat Daten verändert');
+    // Leere App: Einspielen bringt alles zurück, danach geht es auch wieder rückwärts
+    await page.evaluate(() => localStorage.clear()); await page.reload(); await more(); await load(text);
+    const q = await page.textContent('#dlg'); if (!q.includes('1 Glas') || !q.includes('3 Einträge')) fail('Vorschau: ' + q);
+    await page.click('#dlg button >> nth=1'); if (await page.evaluate(() => (JSON.parse(localStorage.sourboi_v3 || '{}').starters || []).length)) fail('Abbrechen spielt trotzdem ein');
+    await load(text); await overflow('Einspielen'); await boot('#dlg button >> nth=0');
+    if (JSON.stringify((await S0()).bakeLog) !== JSON.stringify(a.bakeLog) || (await S0()).starters[0].name !== 'Öfchen <b>') fail('Einspielen unvollständig');
+    if (!(await page.textContent('#toast')).includes('eingespielt') || await LS('sourboi_v3_probe') !== null) fail('Meldung oder Probe nach dem Einspielen');
+    await more(); await page.click('#push [data-act="backupPrev"]'); await boot('#dlg button >> nth=0'); if ((await S0()).starters.length) fail('Zurückholen');
+    await more(); await page.click('#push [data-act="backupPrev"]'); await boot('#dlg button >> nth=0'); if ((await S0()).starters.length !== 1) fail('Zurückholen, zweites Mal');
+    // Eine Sicherung, mit der die App abstürzt, nimmt sich selbst zurück
+    const n0 = errors.length; await more(); await load(bad('bake', { id: 'kaputt', phase: 'do', i: 0 })); await page.click('#dlg button >> nth=0');
+    await page.waitForFunction(() => /startet die App nicht/.test(document.getElementById('toast').textContent), null, { timeout: 5000 }).catch(() => fail('Kaputte Sicherung wird nicht zurückgenommen'));
+    if (errors.length === n0) fail('Absturz-Test hat keinen Absturz ausgelöst'); errors.length = n0;
+    if ((await S0()).starters.length !== 1 || (await S0()).bake) fail('Stand nach Rücknahme');
   }
   errors.forEach(e => fail('JS: ' + e));
   console.log(`Teil ${part}: ${checked} Rezepte geprüft, ${fails} Fehler`);
