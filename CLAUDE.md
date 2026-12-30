@@ -5,7 +5,7 @@ Hintergrund, Code-Landkarte und offene Punkte stehen in `HANDOVER.md`. Vor grö�
 ## Projekt
 - PWA ohne Build-Schritt: `index.html` (CSS, HTML, JS in einer IIFE), `sw.js`, `manifest.webmanifest`, Icons. Läuft auf GitHub Pages.
 - Daten in `localStorage` unter `sourboi_v3` (alter Name, nicht umbenennen). Bei Änderungen am State-Format eine Migration schreiben, keine Nutzerdaten verlieren.
-- Bei jeder Änderung, die ausgeliefert wird, `CACHE_NAME` in `sw.js` hochzählen.
+- Bei jeder Änderung, die ausgeliefert wird, `VERSION` in `sw.js` und in `index.html` gleich hochzählen. Die App startet aus dem Zwischenspeicher, ohne neue Nummer kommt kein Update an.
 
 ## Nutzer
 - Leonart, arbeitet am iPhone (Safari, Home-Bildschirm). Testbreite 360 px.
@@ -18,4 +18,5 @@ Hintergrund, Code-Landkarte und offene Punkte stehen in `HANDOVER.md`. Vor grö�
 
 ## Testen
 - `python3 -m http.server 8765` im Repo-Ordner, dann `node tests/smoke.js` (Playwright, Chromium, 360 px).
-- Prüft JS-Fehler, Überlauf nach rechts und die Summenprobe (Zutaten ergeben Teiggewicht) für alle Vorlagen und Gewichte.
+- `node tests/start.js` (Start ohne Netz, Updates) und `node tests/umzug.js`, eigener Server.
+- `smoke.js` prüft JS-Fehler, Überlauf nach rechts und die Summenprobe (Zutaten ergeben Teiggewicht) für alle Vorlagen und Gewichte.

@@ -23,7 +23,7 @@ const server = http.createServer((q, r) => {
   await p.reload(); // schreibt den vollständigen Stand
   map = { sourboi: path.join(root, 'umzug/sourboi'), doughboi: root };
   // Alte App vom Home-Bildschirm: Umzugsseite mit Sicherung
-  await p.goto(U + '/sourboi/?app'); await p.waitForSelector('#save');
+  await p.goto(U + '/sourboi/?app'); await p.waitForSelector('#save'); await p.waitForTimeout(300);
   if (await p.evaluate(() => document.documentElement.scrollWidth) > 320) fail('Umzugsseite läuft über');
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   await p.evaluate(() => { navigator.canShare = () => false; });

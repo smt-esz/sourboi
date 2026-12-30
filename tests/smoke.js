@@ -740,6 +740,7 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     // Eine Sicherung, mit der die App abstürzt, nimmt sich selbst zurück
     const n0 = errors.length; await more(); await load(bad('bake', { id: 'kaputt', phase: 'do', i: 0 })); await page.click('#dlg button >> nth=0');
     await page.waitForFunction(() => /startet die App nicht/.test(document.getElementById('toast').textContent), null, { timeout: 5000 }).catch(() => fail('Kaputte Sicherung wird nicht zurückgenommen'));
+    for (let k = 0; k < 20 && errors.length === n0; k++) await page.waitForTimeout(100); // Fehlermeldung kommt unter Last etwas später an
     if (errors.length === n0) fail('Absturz-Test hat keinen Absturz ausgelöst'); errors.length = n0;
     if ((await S0()).starters.length !== 1 || (await S0()).bake) fail('Stand nach Rücknahme');
   }
