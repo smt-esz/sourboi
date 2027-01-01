@@ -698,6 +698,20 @@ if (!part) { // ohne Angabe laufen alle Teile gleichzeitig
     console.log('Teil f: echte Zeiten geprüft');
     await page.evaluate(() => localStorage.clear()); await page.reload();
   }
+  if (part === 'f') { // Hungriges Glas meldet sich, ein sattes nicht
+    await page.evaluate(() => localStorage.clear()); await page.reload();
+    const add = async (n, where) => { await page.click('.tabs [data-arg="starter"]'); await page.click('[data-act="addStarter"]:visible >> nth=0'); await page.fill('[data-inp="addName"]', n); await page.click('[data-act="addNext"]'); await page.click('[data-act="addOrigin"][data-arg="existing"]'); await page.click(`[data-act="addStorage"][data-arg="${where}"]`); await page.click('[data-act="addFinish"]'); if (await page.locator('#push [data-act="back"]').count()) await page.click('#push [data-act="back"]'); };
+    await add('Warm', 'raum'); await add('Kalt', 'kuehlschrank');
+    const age = async (w, k) => { await page.evaluate(([w, k]) => { const s = JSON.parse(localStorage.sourboi_v3); s.starters.forEach(x => { const t = new Date(Date.now() - (x.name === 'Warm' ? w : k) * 36e5).toISOString(); x.lastFeed = t; x.feedHistory = [{ time: t }]; x.log = [{ t, k: 'feed', where: x.name === 'Warm' ? 'raum' : 'kalt' }]; }); localStorage.sourboi_v3 = JSON.stringify(s); }, [w, k]); await page.reload(); };
+    const rows = () => page.evaluate(() => [...document.querySelectorAll('#main .srow')].map(r => [r.querySelector('h3').textContent, (r.querySelector('.hungry') || {}).textContent || '', [...r.querySelectorAll('.btn')].map(b => b.dataset.act).join()]));
+    const is = async (w, k, want, label) => { await age(w, k); const r = await rows(), got = r.filter(x => x[1]).map(x => x[0]).join(); if (got !== want) fail(`Hunger ${label}: ${JSON.stringify(r)}`); return r; };
+    await is(23, 24 * 6.9, '', 'zu früh'); let r = await is(25, 24 * 6.9, 'Warm', 'Raum'); if (!/^feed$/.test(r[0][2])) fail('Hungriges Glas bietet nicht Füttern an: ' + r[0][2]);
+    r = await is(5, 24 * 7.1, 'Kalt', 'Kühlschrank'); if (r[0][0] !== 'Kalt' || r[0][2] !== 'feedOut,feed') fail('Hungriges Glas nicht oben oder Knöpfe falsch: ' + JSON.stringify(r));
+    r = await is(5, 24 * 16.1, 'Kalt', 'lange'); if (!r[0][1].includes('seit 16 Tagen')) fail('Lange hungrig: ' + r[0][1]); await overflow('Hungriges Glas');
+    await page.click('#main [data-act="feed"]'); if ((await rows()).some(x => x[1])) fail('Nach dem Füttern immer noch Hunger');
+    if ((await page.evaluate(() => JSON.parse(localStorage.sourboi_v3).starters.find(x => x.name === 'Kalt').storageMode)) !== 'kuehlschrank') fail('Glas bleibt nicht kalt');
+    console.log('Teil f: Hunger geprüft'); await page.evaluate(() => localStorage.clear()); await page.reload();
+  }
   if (part === 'f') { // Datensicherung: sichern, einspielen, zurückholen, kaputte Dateien
     const fs = require('fs'), LS = k => page.evaluate(x => localStorage.getItem(x), k), S0 = async () => JSON.parse(await LS('sourboi_v3'));
     const more = async () => { await page.click('.tabs [data-arg="problem"]'); await page.click('#main [data-arg="backup"]'); };

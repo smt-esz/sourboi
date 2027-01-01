@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DoughBoi v25: Brot und Pizzateige, Brot-Baukasten. Look in Stein und
+  DoughBoi v26: Brot und Pizzateige, Brot-Baukasten. Look in Stein und
   Ziegelrot mit Bleistiftzeichnungen.
   Reiter: Jetzt, Teige, Gläser, Mehr. Kochmodus nach dem Vorbild Futterassi.
 -->
@@ -251,6 +251,9 @@
   .srow-tap .chev { width: .55rem; height: .55rem; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); margin-right: 4px; }
   .srow-tap:active { opacity: .7; }
   .srow .btn { margin-top: 10px; width: 100%; }
+  /* Das Glas meldet sich, wenn es lange nichts bekommen hat */
+  .hungry { position: relative; margin: 0 0 14px; padding: 9px 14px 10px; border-radius: 14px; background: var(--crust); color: #fff; font: 1.35rem/1.22 var(--pencil); }
+  .hungry::after { content: ""; position: absolute; left: 30px; bottom: -9px; border: solid transparent; border-width: 10px 9px 0; border-top-color: var(--crust); }
 
   /* Brot-Skizze */
   .bread-art { width: 100%; max-width: 330px; display: block; margin: 0 auto 6px; overflow: visible; color: var(--ink); }
@@ -551,7 +554,7 @@
   'use strict';
   const STORAGE_KEY = 'sourboi_v3'; // alter Name bleibt: hier liegen die Nutzerdaten
   const LEGACY_KEY = 'sourboi_v2';
-  const VERSION = 'v25';
+  const VERSION = 'v26';
   const H = 3600000;
 
   const typeLabels = { weizen: 'Weizen', roggen: 'Roggen', dinkel: 'Dinkel', sonstiges: 'Sonstiges' };
@@ -1962,6 +1965,15 @@
   // ===================================================================
   // STARTER-STATUS
   // ===================================================================
+  // Wann ein Glas sich meldet: Kühlschrank nach 7 Tagen, Raumtemperatur nach einem Tag, frühestens wenn es überreif ist. Richtwerte.
+  const hungryAt = s => { const t = new Date(s.lastFeed).getTime(); return s.storageMode === 'kuehlschrank' ? t + 7 * 24 * H : t + Math.max(24, 1.3 * s.peakH * 22 / (s.roomTemp || 22)) * H; };
+  const isHungry = s => !!s.lastFeed && Date.now() > hungryAt(s);
+  function hungryHtml(s) {
+    if (!isHungry(s)) return '';
+    const last = new Date(s.lastFeed).getTime(), days = Math.floor((Date.now() - last) / (24 * H)), long = Date.now() - last > 2 * (hungryAt(s) - last);
+    const text = long ? `Hallo? Ich hab seit ${days} Tagen nichts gegessen. Fütter mich bitte.` : ['Hallo, ich hab Hunger. Fütterst du mich mal wieder?', 'Mir knurrt der Magen. Gibt es bald Mehl?'][days % 2];
+    return `<p class="hungry">${text}</p>`;
+  }
   function starterStatus(s) {
     if (!s.lastFeed) return { stage: 'leer', big: 'Noch nicht gefüttert', sub: 'Tipp auf "Jetzt gefüttert", sobald du ihn fütterst. Ab dann zeigt die App, wann er backbereit ist.' };
     const last = new Date(s.lastFeed).getTime();
@@ -2052,6 +2064,7 @@
   // Der nächste sinnvolle Schritt für die Liste: raus, Höhepunkt oder Kühlschrank
   function nextStep(s, st) {
     if (!s.lastFeed) return ['feed', 'Jetzt gefüttert', ''];
+    if (isHungry(s) && s.storageMode !== 'kuehlschrank') return ['feed', 'Jetzt gefüttert', ''];
     if (s.storageMode === 'kuehlschrank') return ['feedOut', 'Raus und gefüttert', st.cls === 'warn' ? '' : ' ghost'];
     const r = starterRounds(s), cur = r[r.length - 1];
     if ((cur && cur.peak) || st.stage === 'ueberreif') return ['toFridge', 'In den Kühlschrank', ''];
@@ -2062,7 +2075,7 @@
     const ripe = bake && st.stage === 'peak';
     const when = s.lastFeed ? `gefüttert ${fmtRel(new Date(s.lastFeed).getTime())}` : 'noch nicht gefüttert';
     const tags = [typeLabelFor(s)];
-    return `<div class="card srow${st.cls === 'ok' ? ' card-ok' : st.cls === 'warn' ? ' card-warn' : ''}">
+    return `<div class="card srow${st.cls === 'ok' ? ' card-ok' : st.cls === 'warn' ? ' card-warn' : ''}">${hungryHtml(s)}
       <button class="srow-tap" data-act="goFeed" data-arg="${s.id}" aria-label="${esc(s.name)} öffnen">
         <span data-stage="${st.stage}">${JAR_SVG}</span>
         <span><h3>${esc(s.name)}</h3><span class="tags">${tags.map(t => `<span class="tag">${t}</span>`).join('')}</span>
@@ -2071,6 +2084,7 @@
       </button>
       ${ripe ? `<button class="btn small" data-act="bakeWith" data-arg="${s.id}">Damit backen</button>` : ''}
       <button class="btn small${ripe ? ' ghost' : cls}" data-act="${act}" data-arg="${s.id}">${label}</button>
+      ${act === 'feedOut' && isHungry(s) ? `<button class="btn small ghost" data-act="feed" data-arg="${s.id}">Gefüttert, bleibt kalt</button>` : ''}
     </div>`;
   }
   function starterCard(s, opts) {
@@ -2078,6 +2092,7 @@
     const st = starterStatus(s);
     let html = `<div class="card${st.cls === 'ok' ? ' card-ok' : st.cls === 'warn' ? ' card-warn' : ''}">`;
     if (opts.switcher) html += opts.switcher;
+    html += hungryHtml(s);
     html += `<div class="label">Starter · ${esc(s.name)} · ${typeLabelFor(s)}${s.storageMode === 'kuehlschrank' ? ' · Kühlschrank' : ''}</div>`;
     html += `<div class="jar-box" data-stage="${st.stage}">${JAR_SVG}<div class="jar-notes"><div class="status-big ${st.cls || ''}">${st.big}</div>`;
     if (st.since) html += `<p class="small muted" style="margin-top:4px">Gefüttert <span data-rel="${st.since}">${fmtRel(st.since)}</span></p>`;
@@ -2159,7 +2174,7 @@
     if (run.length) html += run.map(bakeCard).join('') + '<button class="btn ghost" data-act="tab" data-arg="brot">Noch einen Teig starten</button>';
     else html += `<div class="plain"><h2>Kein Teig unterwegs</h2><p class="muted" style="margin-top:4px">Such dir einen Teig aus. Danach führt dich die App hier Schritt für Schritt durch.</p><button class="btn" style="margin-top:14px" data-act="tab" data-arg="brot">Teig starten</button></div>`;
     if (!run.length && newSince() >= (state.savedAt ? 5 : 3)) html += `<button class="listbtn" data-act="push" data-arg="backup"><span>Daten sichern<small>${newSince()} neue Einträge im Logbuch sind noch nicht gesichert</small></span></button>`;
-    const act = activeStarters();
+    const act = activeStarters().slice().sort((a, b) => isHungry(b) - isHungry(a)); // wer Hunger hat, steht oben
     html += '<h3 class="section-head">Gläser</h3>';
     act.forEach(s => { html += starterRow(s, true); });
     state.starters.filter(x => !x.starterActive).forEach(x => {

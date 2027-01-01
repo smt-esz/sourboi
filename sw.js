@@ -1,5 +1,5 @@
 // VERSION muss zu VERSION in index.html passen, sonst wird das Update nicht übernommen.
-const VERSION = 'v25';
+const VERSION = 'v26';
 // Name nach Adresse: /sourboi/ und /doughboi/ teilen sich den Speicher des Browsers
 const APP = self.registration.scope.endsWith('/sourboi/') ? 'sourboi' : 'doughboi';
 const CACHE_NAME = `${APP}-cache-${VERSION}`;
